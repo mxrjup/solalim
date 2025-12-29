@@ -1,9 +1,16 @@
-version: '3.8'
+version: '3'
 services:
-  frontend:
-    build:
-      context: ./front
-      dockerfile: dockerfile
-    ports:
-      - "8080:80"
+
+  solalim:
+    build: ./front
     restart: always
+
+  nginx:
+    image: nginx:1.15-alpine
+    ports:
+      - "80:80"
+    volumes:
+      - ./nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./front/dist/client:/usr/share/nginx/html:ro
+    depends_on:
+      - solalim
