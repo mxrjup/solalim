@@ -1,5 +1,13 @@
 html {
-    scroll-behavior: smooth;
     font-family: Verdana, Geneva, Tahoma, sans-serif;
-    background-color: var(--main-color);
+    height: 100%; 
+}
+
+body {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+    min-height: 100vh;
+    background: linear-gradient(to bottom, white, var(--color-2));
+    background-attachment: fixed; 
 }

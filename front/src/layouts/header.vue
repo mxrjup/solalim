@@ -17,7 +17,7 @@
     justify-content: space-between;
     align-items: center;
     padding: 1rem 2rem;
-    background-color: var(--color-1);
+    background-color: white;
 }
 .nav-links a {
     margin-left: 1.5rem;

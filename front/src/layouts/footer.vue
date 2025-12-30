@@ -1,12 +1,16 @@
+<script setup lang="ts">
+    import { RouterLink } from 'vue-router';
+</script>
+
 <template>
   <footer class="footer">
-    <div class="right-footer-content">
+    <div class="left-footer-content">
         <p>&copy; 2025 Solalim. All rights reserved.</p>
     </div>
-    <div class="left-footer-content">
-        <a href="/contact">Contact</a>
-        <a href="/privacy">Privacy Policy</a>
-    </div>
+    <nav class="right-footer-content">
+        <RouterLink to="/contact">Contact</RouterLink>
+        <RouterLink to="/privacy">Privacy Policy</RouterLink>
+    </nav>
   </footer>
 </template>
 
@@ -16,17 +20,20 @@
     justify-content: space-between;
     align-items: center;
     padding: 1rem 2rem;
-    background-color: var(--color-1);
-    color: white;
+    background-color: var(--main-color);
+    color: var(--color-4);
 }
 
 .left-footer-content a {
     margin-right: 1rem;
-    color: white;
+    color: var(--color-4);
     text-decoration: none;
 }
 
 .right-footer-content p {
     margin: 0;
+    display: flex;
+    align-items: center;
+    flex-direction: column;
 }
 </style>

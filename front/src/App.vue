@@ -1,18 +1,17 @@
 <script setup lang="ts">
 
-import main from './assets/main.css';
-import variable from './assets/variable.css';
-
 import Appfooter from './layouts/footer.vue';
 import Appheader from './layouts/header.vue';
 
 </script>
 
 <template>
-    <div class = "app-layout">
-      <Appheader />
-      <RouterView />
-      <Appfooter />
+    <div class="app-layout">
+      <Appheader class="layout-header" />     
+      <main class="main-content">
+        <RouterView />
+      </main>
+      <Appfooter class="layout-footer" />
     </div>
 </template>
 
@@ -20,11 +19,27 @@ import Appheader from './layouts/header.vue';
 .app-layout {
   display: flex;
   flex-direction: column;
-  min-height: 100vh;
+  min-height: 100vh; 
 }
 
-main {
+.main-content {
   flex: 1; 
   padding: 1rem;
+  display: flex; 
+  flex-direction: column;
+}
+
+.layout-header {
+  flex-shrink: 0;
+  position: relative; 
+  z-index: 10; 
+  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+}
+
+.layout-footer {
+  flex-shrink: 0;
+  position: relative;
+  z-index: 10;
+  box-shadow: 0 -4px 6px -1px rgba(0, 0, 0, 0.1);
 }
 </style>
