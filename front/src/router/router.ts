@@ -3,19 +3,27 @@ import { createRouter as _createRouter, createMemoryHistory, createWebHistory } 
 const routes = [
   { 
     path: '/', 
-    component: () => import('./views/Home.vue') 
+    component: () => import('../views/Home.vue') 
   },
   { 
     path: '/about', 
-    component: () => import('./views/About.vue') 
+    component: () => import('../views/About.vue') 
   },
   {
     path: '/login',
-    component: () => import('./views/Login.vue')
+    component: () => import('../views/Login.vue')
   },
   {
     path: '/register',
-    component: () => import('./views/Register.vue')
+    component: () => import('../views/Register.vue')
+  },
+  {
+    path: '/contact',
+    component: () => import('../views/Contact.vue')
+  },
+  {
+    path: '/privacy',
+    component: () => import('../views/Privacy.vue')
   },
   {
     path: '/:pathMatch(.*)*',

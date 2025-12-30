@@ -8,6 +8,6 @@ body {
     padding: 0;
     box-sizing: border-box;
     min-height: 100vh;
-    background: linear-gradient(to bottom, white, var(--color-2));
+    background: var(--color-2);
     background-attachment: fixed; 
 }
