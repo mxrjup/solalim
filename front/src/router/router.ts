@@ -26,6 +26,14 @@ const routes = [
     component: () => import('../views/Privacy.vue')
   },
   {
+    path: '/map-network',
+    component: () => import('../views/MapNetwork.vue')
+  },
+  {
+    path: '/found-network',
+    component: () => import('../views/FoundNetwork.vue')
+  },
+  {
     path: '/:pathMatch(.*)*',
     redirect: '/'
   }

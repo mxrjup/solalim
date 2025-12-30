@@ -10,6 +10,8 @@
         </div>
         <nav class="nav-links">
             <RouterButton to="/" img="/home.png">Accueil</RouterButton>
+            <RouterButton to="/map-network" img="/map.png">Carte des Réseaux</RouterButton>
+            <RouterButton to="/found-network" img="/network.png">Réseaux</RouterButton>
             <RouterButton to="/login" img="/login.png">Connexion</RouterButton>
             <RouterButton to="/register" img="/register.png">Inscription</RouterButton>
         </nav>

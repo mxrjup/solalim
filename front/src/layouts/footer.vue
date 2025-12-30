@@ -5,11 +5,11 @@
 <template>
   <footer class="footer">
     <div class="left-footer-content">
-        <p>&copy; 2025 Solalim. All rights reserved.</p>
+        <p>&copy; 2025 Solalim - Tous droits réservés.</p>
     </div>
     <nav class="right-footer-content">
         <RouterLink to="/contact"><p>Contact</p></RouterLink>
-        <RouterLink to="/privacy"><p>Privacy Policy</p></RouterLink>
+        <RouterLink to="/privacy"><p>Politique de Confidentialité</p></RouterLink>
     </nav>
   </footer>
 </template>
@@ -41,5 +41,14 @@
     color: var(--color-4);
     text-decoration: none;
 
+}
+
+a {
+    color: var(--color-4);
+    text-decoration: none;
+}
+
+a:hover {
+    text-decoration: underline;
 }
 </style>
