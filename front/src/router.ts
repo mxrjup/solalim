@@ -1,6 +1,5 @@
 import { createRouter as _createRouter, createMemoryHistory, createWebHistory } from 'vue-router'
 
-// Définissez vos routes ici
 const routes = [
   { 
     path: '/', 
@@ -9,6 +8,14 @@ const routes = [
   { 
     path: '/about', 
     component: () => import('./views/About.vue') 
+  },
+  {
+    path: '/login',
+    component: () => import('./views/Login.vue')
+  },
+  {
+    path: '/register',
+    component: () => import('./views/Register.vue')
   },
   {
     path: '/:pathMatch(.*)*',

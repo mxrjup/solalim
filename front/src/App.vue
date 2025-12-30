@@ -1,16 +1,30 @@
 <script setup lang="ts">
+
+import main from './assets/main.css';
+import variable from './assets/variable.css';
+
+import Appfooter from './layouts/footer.vue';
+import Appheader from './layouts/header.vue';
+
 </script>
 
 <template>
-  <nav>
-    <RouterLink to="/">Accueil</RouterLink> |
-    <RouterLink to="/about">À propos</RouterLink>
-  </nav>
-  <RouterView />
+    <div class = "app-layout">
+      <Appheader />
+      <RouterView />
+      <Appfooter />
+    </div>
 </template>
 
 <style scoped>
-nav {
+.app-layout {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+}
+
+main {
+  flex: 1; 
   padding: 1rem;
 }
 </style>
