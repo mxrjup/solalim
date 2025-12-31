@@ -24,12 +24,6 @@
     color: var(--color-4);
 }
 
-.left-footer-content a {
-    margin-right: 1rem;
-    color: var(--color-4);
-    text-decoration: none;
-}
-
 .right-footer-content {
     display: flex;
     gap: 1.5rem;
