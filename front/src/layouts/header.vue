@@ -1,0 +1,133 @@
+<script setup lang="ts">
+    import { ref } from 'vue';
+    import RouterButton from '@/router/RouterButton.vue';
+
+    const isMenuOpen = ref(false);
+
+    const closeMenu = () => {
+        isMenuOpen.value = false;
+    };
+</script>
+
+<template>
+    <header class="header">
+        <div class="logo">
+            <img src="/plante.png" alt="Solalim Logo" height="40" />
+            <p><strong>Solalim</strong></p>
+        </div>
+
+        <button class="hamburger" @click="isMenuOpen = !isMenuOpen" aria-label="Menu">
+            <span class="bar"></span>
+            <span class="bar"></span>
+            <span class="bar"></span>
+        </button>
+
+
+        <nav class="nav-links" :class="{ 'active': isMenuOpen}">
+            <div @click="closeMenu" class="nav-wrapper"> 
+                <RouterButton to="/" img="/home.png">Accueil</RouterButton>
+                <RouterButton to="/map-network" img="/map.png">Carte des Réseaux</RouterButton>
+                <RouterButton to="/found-network" img="/network.png">Réseaux</RouterButton>
+                <RouterButton to="/login" img="/login.png">Connexion</RouterButton>
+                <RouterButton to="/register" img="/register.png">Inscription</RouterButton>
+            </div>
+        </nav>
+    </header>
+</template>
+
+<style scoped>
+.header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 1rem 2rem;
+    background-color: white;
+    position: relative;
+}
+.logo {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    z-index: 20;
+}
+
+.logo img {
+    height: 40px;
+}
+
+
+.nav-links{
+    flex :1;
+    display: flex;
+    justify-content: flex-end;
+}
+
+.nav-wrapper {
+    display: flex;
+    align-items: center;
+    flex-direction: row;
+    gap: 1rem;
+}
+
+.hamburger {
+    display: none;
+    flex-direction: column;
+    gap: 5px;
+    background: none;
+    border: none;
+    cursor: pointer;
+    z-index: 20;
+}
+
+.bar {
+    width: 25px;
+    height: 3px;
+    background-color: var(--color-4, #333);
+    border-radius: 2px;
+    transition: 0.3s;
+}
+
+@media (max-width: 768px) {
+    .header {
+        padding: 1rem;
+    }
+
+    .hamburger {
+        display: flex;
+    }
+
+    .nav-links {
+        position: absolute;
+        top: 100%;
+        left: 0;
+        width: 100%;
+        background-color: white;
+        flex-direction: column;
+        align-items: center;
+        padding: 0;
+        
+        max-height: 0;
+        overflow: hidden;
+        transition: max-height 0.3s ease-out, box-shadow 0.3s ease;
+        box-shadow: none;
+    }
+
+    .nav-links.active {
+        max-height: 400px;
+        box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+        border-top: 1px solid #eee;
+    }
+
+    .nav-wrapper {
+        flex-direction: column;
+        width: 100%;
+        padding: 1rem 0;
+        gap: 1rem;
+    }
+
+    :deep(.router-button) {
+        width: 80%;
+        justify-content: center;
+    }
+}
+</style>
