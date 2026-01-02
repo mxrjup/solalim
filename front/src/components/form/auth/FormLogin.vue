@@ -13,7 +13,7 @@ function onSubmit() {
 }
 </script>
 <template>
-  <BaseForm title="Connexion" submitLabel="Se connecter" @submit="onSubmit">
+  <BaseForm title="Connexion" submitLabel="Se connecter" :function="onSubmit">
     <ElementForm
       title="Email"
       v-model="formData.email"

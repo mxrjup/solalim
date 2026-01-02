@@ -1,8 +1,9 @@
 <script setup lang="ts">
 
 const props = defineProps<{
-  title: string;
-  submitLabel?: string;
+    title: string;
+    function: () => void;
+    submitLabel?: string;
 }>();
 
 let message = 'Tous les champs sont obligatoires.';
@@ -12,7 +13,13 @@ const emit = defineEmits<{
 }>();
 
 function handleSubmit(e: Event) {
-  e.preventDefault(); 
+  e.preventDefault();
+  try {
+    props.function();
+  } catch (error) {
+    message = 'Une erreur est survenue lors de la soumission du formulaire.';
+    return;
+  } 
   emit('submit');     
 }
 </script>

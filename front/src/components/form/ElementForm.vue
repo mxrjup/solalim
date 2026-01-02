@@ -1,4 +1,6 @@
 <script setup lang="ts">
+    import { ref, onMounted } from 'vue';
+
     const props = withDefaults(defineProps<{
         title: string;
         modelValue: string | number | boolean;
@@ -12,7 +14,14 @@
     });
 
     // Génère un ID unique pour l'input et la gestion de l'accessibilité
-    const inputId = props.id || `input-${Math.random().toString(36).substr(2, 9)}`;
+    const inputId = ref(props.id || '');
+
+    onMounted(() => {
+        // On génère l'ID aléatoire uniquement côté client
+        if (!inputId.value) {
+            inputId.value = `input-${Math.random().toString(36).substr(2, 9)}`;
+        }
+    });
 
     const emit = defineEmits<{
         (e: 'update:modelValue', value: string | number | boolean): void;
@@ -26,10 +35,10 @@
 
 <template>
     <div class="form-element">
-        <label :for="inputId">{{ title }}</label>
+        <label :for="inputId || undefined">{{ title }}</label>
         <input
-            :id="inputId"
-            :type="type || 'text'"
+            :id="inputId || undefined"
+            :type="type"
             :value="modelValue"
             :required="obligatory"
             @input="updateValue"

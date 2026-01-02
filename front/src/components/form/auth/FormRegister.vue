@@ -18,7 +18,7 @@
 </script>
 
 <template>
-    <BaseForm title="Inscription" submitLabel="S'inscrire" @submit="onSubmit">
+    <BaseForm title="Inscription" submitLabel="S'inscrire" :function="onSubmit">
         <ElementForm
             title="Nom d'utilisateur"
             v-model="formData.username"
