@@ -1,0 +1,28 @@
+<script setup lang="ts">
+import { ref } from 'vue';
+import BaseForm from '../BaseForm.vue';
+import ElementForm from '../ElementForm.vue';
+
+const formData = ref({
+  email: '',
+  password: ''
+});
+
+function onSubmit() {
+  console.log('Form submitted with:', formData.value);
+}
+</script>
+<template>
+  <BaseForm title="Connexion" submitLabel="Se connecter" @submit="onSubmit">
+    <ElementForm
+      title="Email"
+      v-model="formData.email"
+      type="email"
+    />
+    <ElementForm
+      title="Mot de passe"
+      v-model="formData.password"
+      type="password"
+    />
+  </BaseForm>
+</template>

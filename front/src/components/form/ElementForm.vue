@@ -1,0 +1,53 @@
+<script setup lang="ts">
+    const props = defineProps<{
+        title: string;
+        modelValue: string | number | boolean;
+        type?: 'text' | 'number' | 'checkbox' | 'password' | 'email' | 'tel';
+        id?: string;
+    }>();
+
+    // Génère un ID unique si aucun n'est fourni pour garantir l'accessibilité
+    const inputId = props.id || `input-${Math.random().toString(36).substr(2, 9)}`;
+
+    const emit = defineEmits<{
+        (e: 'update:modelValue', value: string | number | boolean): void;
+    }>();
+
+    function updateValue(event: Event) {
+        const target = event.target as HTMLInputElement;
+        emit('update:modelValue', target.value);
+    }
+</script>
+
+<template>
+    <div class="form-element">
+        <label :for="inputId">{{ title }}</label>
+        <input
+            :id="inputId"
+            :type="type || 'text'"
+            :value="modelValue"
+            @input="updateValue"
+        />
+    </div>
+</template>
+
+<style scoped>
+    .form-element {
+        margin-bottom: 1rem;
+        display: flex;
+        flex-direction: column;
+    }
+
+    input {
+        padding: 0.5rem;
+        font-size: 1rem;
+        border: 1px solid #ccc;
+        border-radius: 12px;
+    }
+
+    label {
+        margin-bottom: 0.2rem;
+        padding-left: 0.3rem;
+        font-weight: bold;
+    }
+</style>

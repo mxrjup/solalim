@@ -1,3 +1,3 @@
 <template>
-    <h1>Map Network</h1>
+    <h1>Carte des réseaux</h1>
 </template>
