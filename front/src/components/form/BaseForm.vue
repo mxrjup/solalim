@@ -1,26 +1,34 @@
 <script setup lang="ts">
 
+import { ref } from 'vue';
+
 const props = defineProps<{
     title: string;
-    function: () => void;
+    function: () => Promise<void>;
+    note?: string;
     submitLabel?: string;
 }>();
 
-let message = 'Tous les champs sont obligatoires.';
+const message = ref('');
+const isError = ref(false);
 
 const emit = defineEmits<{
   (e: 'submit'): void;
 }>();
 
-function handleSubmit(e: Event) {
+async function handleSubmit(e: Event) {
   e.preventDefault();
+  
+  message.value = '';
+  isError.value = false;
+
   try {
-    props.function();
-  } catch (error) {
-    message = 'Une erreur est survenue lors de la soumission du formulaire.';
-    return;
+    await props.function();
+    emit('submit');
+  } catch (error: any) {
+    isError.value = true;
+    message.value = error.message || 'Une erreur est survenue lors de la soumission.';
   } 
-  emit('submit');     
 }
 </script>
 
@@ -30,7 +38,8 @@ function handleSubmit(e: Event) {
         
         <slot></slot>
 
-        <p>{{ message }}</p>
+        <p>{{ note }}</p>
+        <p v-if="message" :class="{ 'error-msg': isError }">{{ message }}</p>
         <button type="submit">{{ submitLabel || 'Envoyer' }}</button>
     </form>
 </template>
@@ -62,5 +71,10 @@ button {
     font-size: 1.7rem;
     font-weight: bold;
     color: var(--color-4);
+}
+.error-msg {
+    color: red;
+    font-size: 0.9rem;
+    text-align: center;
 }
 </style>

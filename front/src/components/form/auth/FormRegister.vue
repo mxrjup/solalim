@@ -1,10 +1,10 @@
 <script setup lang="ts">
-    import { ref } from 'vue';
+import { ref } from 'vue';
 
-    import BaseForm from '../BaseForm.vue';
-    import ElementForm from '../ElementForm.vue';
+import BaseForm from '../BaseForm.vue';
+import ElementForm from '../ElementForm.vue';
 
-    const formData = ref({
+const formData = ref({
         username: '',
         email: '',
         telephone: '',
@@ -12,13 +12,13 @@
         confirmPassword: ''
     });
 
-    function onSubmit() {
+async function onSubmit() {
         console.log('Form submitted with:', formData.value);
     }
 </script>
 
 <template>
-    <BaseForm title="Inscription" submitLabel="S'inscrire" :function="onSubmit">
+    <BaseForm title="Inscription" submitLabel="S'inscrire" note="Tout les champs sont obligatoires":function="onSubmit">
         <ElementForm
             title="Nom d'utilisateur"
             v-model="formData.username"

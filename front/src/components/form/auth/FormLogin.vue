@@ -8,12 +8,12 @@ const formData = ref({
   password: ''
 });
 
-function onSubmit() {
+async function onSubmit() {
   console.log('Form submitted with:', formData.value);
 }
 </script>
 <template>
-  <BaseForm title="Connexion" submitLabel="Se connecter" :function="onSubmit">
+  <BaseForm title="Connexion" submitLabel="Se connecter" note="Tout les champs sont obligatoires":function="onSubmit">
     <ElementForm
       title="Email"
       v-model="formData.email"
