@@ -1,12 +1,17 @@
 <script setup lang="ts">
-    const props = defineProps<{
+    const props = withDefaults(defineProps<{
         title: string;
         modelValue: string | number | boolean;
         type?: 'text' | 'number' | 'checkbox' | 'password' | 'email' | 'tel';
+        obligatory?: boolean;
         id?: string;
-    }>();
+    }>(), {
+        modelValue: '',
+        type: 'text',
+        obligatory : false
+    });
 
-    // Génère un ID unique si aucun n'est fourni pour garantir l'accessibilité
+    // Génère un ID unique pour l'input et la gestion de l'accessibilité
     const inputId = props.id || `input-${Math.random().toString(36).substr(2, 9)}`;
 
     const emit = defineEmits<{
@@ -26,6 +31,7 @@
             :id="inputId"
             :type="type || 'text'"
             :value="modelValue"
+            :required="obligatory"
             @input="updateValue"
         />
     </div>

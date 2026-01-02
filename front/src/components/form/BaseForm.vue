@@ -5,6 +5,8 @@ const props = defineProps<{
   submitLabel?: string;
 }>();
 
+let message = 'Tous les champs sont obligatoires.';
+
 const emit = defineEmits<{
   (e: 'submit'): void;
 }>();
@@ -17,10 +19,11 @@ function handleSubmit(e: Event) {
 
 <template>
     <form @submit="handleSubmit" class="base-form">
-        <h2>{{ title }}</h2>
+        <p class="title">{{ title }}</p>
         
         <slot></slot>
 
+        <p>{{ message }}</p>
         <button type="submit">{{ submitLabel || 'Envoyer' }}</button>
     </form>
 </template>
@@ -38,7 +41,6 @@ form {
     box-sizing: border-box;
 
 }
-
 button {
     flex: 1;
     padding: 10px 15px;
@@ -48,5 +50,10 @@ button {
     border-radius: 6rem;
     cursor: pointer;
     font-size: 1rem;
+}
+.title {
+    font-size: 1.7rem;
+    font-weight: bold;
+    color: var(--color-4);
 }
 </style>

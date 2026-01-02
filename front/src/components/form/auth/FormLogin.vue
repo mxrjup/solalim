@@ -18,11 +18,13 @@ function onSubmit() {
       title="Email"
       v-model="formData.email"
       type="email"
+      :obligatory="true"
     />
     <ElementForm
       title="Mot de passe"
       v-model="formData.password"
       type="password"
+      :obligatory="true"
     />
   </BaseForm>
 </template>

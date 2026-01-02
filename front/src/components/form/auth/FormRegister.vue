@@ -23,26 +23,31 @@
             title="Nom d'utilisateur"
             v-model="formData.username"
             type="text"
+            :obligatory="true"
         />
         <ElementForm
             title="Email"
             v-model="formData.email"
             type="email"
+            :obligatory="true"
         />
         <ElementForm
             title="Téléphone"
             v-model="formData.telephone"
             type="tel"
+            :obligatory="true"
         />
         <ElementForm
             title="Mot de passe"
             v-model="formData.password"
             type="password"
+            :obligatory="true"
         />
         <ElementForm
             title="Confirmer le mot de passe"
             v-model="formData.confirmPassword"
             type="password"
+            :obligatory="true"
         />
     </BaseForm>
 </template>
