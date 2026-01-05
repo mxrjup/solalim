@@ -1,7 +1,7 @@
 <script setup lang="ts">
 
-import Appfooter from './layouts/footer.vue';
-import Appheader from './layouts/header.vue';
+import Appfooter from './layouts/AppFooter.vue';
+import Appheader from './layouts/AppHeader.vue';
 
 </script>
 

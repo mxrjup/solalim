@@ -1,6 +1,6 @@
 <script setup lang="ts">
 
-const prop = defineProps<{
+defineProps<{
     to: string;
     img: string;
 }>();

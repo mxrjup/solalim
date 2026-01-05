@@ -25,9 +25,13 @@ async function handleSubmit(e: Event) {
   try {
     await props.function();
     emit('submit');
-  } catch (error: any) {
+  } catch (error : unknown) {
     isError.value = true;
-    message.value = error.message || 'Une erreur est survenue lors de la soumission.';
+    if (error instanceof Error) {
+      message.value = error.message;
+    } else {
+      message.value = String(error) || 'Une erreur est survenue lors de la soumission.';
+    }
   } 
 }
 </script>

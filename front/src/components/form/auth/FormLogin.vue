@@ -13,7 +13,7 @@ async function onSubmit() {
 }
 </script>
 <template>
-  <BaseForm title="Connexion" submitLabel="Se connecter" note="Tout les champs sont obligatoires":function="onSubmit">
+  <BaseForm title="Connexion" submitLabel="Se connecter" note="Tout les champs sont obligatoires" :function="onSubmit">
     <ElementForm
       title="Email"
       v-model="formData.email"

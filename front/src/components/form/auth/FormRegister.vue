@@ -18,7 +18,7 @@ async function onSubmit() {
 </script>
 
 <template>
-    <BaseForm title="Inscription" submitLabel="S'inscrire" note="Tout les champs sont obligatoires":function="onSubmit">
+    <BaseForm title="Inscription" submitLabel="S'inscrire" note="Tout les champs sont obligatoires" :function="onSubmit">
         <ElementForm
             title="Nom d'utilisateur"
             v-model="formData.username"

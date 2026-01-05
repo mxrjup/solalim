@@ -3,35 +3,35 @@ import { createRouter as _createRouter, createMemoryHistory, createWebHistory } 
 const routes = [
   { 
     path: '/', 
-    component: () => import('../views/Home.vue') 
+    component: () => import('../views/PageHome.vue') 
   },
   { 
     path: '/about', 
-    component: () => import('../views/About.vue') 
+    component: () => import('../views/PageAbout.vue') 
   },
   {
     path: '/login',
-    component: () => import('../views/Login.vue')
+    component: () => import('../views/PageLogin.vue')
   },
   {
     path: '/register',
-    component: () => import('../views/Register.vue')
+    component: () => import('../views/PageRegister.vue')
   },
   {
     path: '/contact',
-    component: () => import('../views/Contact.vue')
+    component: () => import('../views/PageContact.vue')
   },
   {
     path: '/privacy',
-    component: () => import('../views/Privacy.vue')
+    component: () => import('../views/PagePrivacy.vue')
   },
   {
     path: '/map-network',
-    component: () => import('../views/MapNetwork.vue')
+    component: () => import('../views/PageMapNetwork.vue')
   },
   {
     path: '/found-network',
-    component: () => import('../views/FoundNetwork.vue')
+    component: () => import('../views/PageSearchNetwork.vue')
   },
   {
     path: '/:pathMatch(.*)*',
