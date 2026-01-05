@@ -1,5 +1,5 @@
 <template>
-    <h1>Privacy Policy</h1>
+    <h1>Politique de Confidentialité</h1>
     <h2>RGPD</h2>
     <p>Conformément à la RGPD, voici les informations que le site retiendra à votre propos, et les raisons pour lesquelles il le fait. À l'exception de votre numéro de téléphone, ces informations sont indipensables au fonctionnement du service.</p>
     <ul>
