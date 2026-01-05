@@ -1,55 +1,54 @@
 <script setup lang="ts">
+  import { ref } from 'vue'
 
-import { ref } from 'vue';
+  const props = defineProps<{
+    title: string
+    function: () => Promise<void>
+    note?: string
+    submitLabel?: string
+  }>()
 
-const props = defineProps<{
-    title: string;
-    function: () => Promise<void>;
-    note?: string;
-    submitLabel?: string;
-}>();
+  const message = ref('')
+  const isError = ref(false)
 
-const message = ref('');
-const isError = ref(false);
+  const emit = defineEmits<{
+    (e: 'submit'): void
+  }>()
 
-const emit = defineEmits<{
-  (e: 'submit'): void;
-}>();
+  async function handleSubmit(e: Event) {
+    e.preventDefault()
 
-async function handleSubmit(e: Event) {
-  e.preventDefault();
-  
-  message.value = '';
-  isError.value = false;
+    message.value = ''
+    isError.value = false
 
-  try {
-    await props.function();
-    emit('submit');
-  } catch (error : unknown) {
-    isError.value = true;
-    if (error instanceof Error) {
-      message.value = error.message;
-    } else {
-      message.value = String(error) || 'Une erreur est survenue lors de la soumission.';
+    try {
+      await props.function()
+      emit('submit')
+    } catch (error: unknown) {
+      isError.value = true
+      if (error instanceof Error) {
+        message.value = error.message
+      } else {
+        message.value = String(error) || 'Une erreur est survenue lors de la soumission.'
+      }
     }
-  } 
-}
+  }
 </script>
 
 <template>
-    <form @submit="handleSubmit" class="base-form">
-        <p class="title">{{ title }}</p>
-        
-        <slot></slot>
+  <form @submit="handleSubmit" class="base-form">
+    <p class="title">{{ title }}</p>
 
-        <p>{{ note }}</p>
-        <p v-if="message" :class="{ 'error-msg': isError }">{{ message }}</p>
-        <button type="submit">{{ submitLabel || 'Envoyer' }}</button>
-    </form>
+    <slot></slot>
+
+    <p>{{ note }}</p>
+    <p v-if="message" :class="{ 'error-msg': isError }">{{ message }}</p>
+    <button type="submit">{{ submitLabel || 'Envoyer' }}</button>
+  </form>
 </template>
 
 <style scoped>
-form {
+  form {
     display: flex;
     padding: 20px;
     border: 1px solid #ccc;
@@ -59,9 +58,8 @@ form {
     flex-direction: column;
     gap: 1rem;
     box-sizing: border-box;
-
-}
-button {
+  }
+  button {
     flex: 1;
     padding: 10px 15px;
     background-color: var(--main-color);
@@ -70,15 +68,15 @@ button {
     border-radius: 6rem;
     cursor: pointer;
     font-size: 1rem;
-}
-.title {
+  }
+  .title {
     font-size: 1.7rem;
     font-weight: bold;
     color: var(--color-4);
-}
-.error-msg {
+  }
+  .error-msg {
     color: red;
     font-size: 0.9rem;
     text-align: center;
-}
+  }
 </style>

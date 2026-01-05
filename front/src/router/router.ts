@@ -1,48 +1,48 @@
 import { createRouter as _createRouter, createMemoryHistory, createWebHistory } from 'vue-router'
 
 const routes = [
-  { 
-    path: '/', 
-    component: () => import('../views/PageHome.vue') 
+  {
+    path: '/',
+    component: () => import('../views/PageHome.vue'),
   },
-  { 
-    path: '/about', 
-    component: () => import('../views/PageAbout.vue') 
+  {
+    path: '/about',
+    component: () => import('../views/PageAbout.vue'),
   },
   {
     path: '/login',
-    component: () => import('../views/PageLogin.vue')
+    component: () => import('../views/PageLogin.vue'),
   },
   {
     path: '/register',
-    component: () => import('../views/PageRegister.vue')
+    component: () => import('../views/PageRegister.vue'),
   },
   {
     path: '/contact',
-    component: () => import('../views/PageContact.vue')
+    component: () => import('../views/PageContact.vue'),
   },
   {
     path: '/privacy',
-    component: () => import('../views/PagePrivacy.vue')
+    component: () => import('../views/PagePrivacy.vue'),
   },
   {
     path: '/map-network',
-    component: () => import('../views/PageMapNetwork.vue')
+    component: () => import('../views/PageMapNetwork.vue'),
   },
   {
     path: '/found-network',
-    component: () => import('../views/PageSearchNetwork.vue')
+    component: () => import('../views/PageSearchNetwork.vue'),
   },
   {
     path: '/:pathMatch(.*)*',
-    redirect: '/'
-  }
+    redirect: '/',
+  },
 ]
 
 export function createRouter() {
   return _createRouter({
     // On utilise createMemoryHistory sur le serveur et createWebHistory sur le client
     history: import.meta.env.SSR ? createMemoryHistory() : createWebHistory(),
-    routes
+    routes,
   })
 }
