@@ -1,4 +1,4 @@
-.PHONY: help install dev build-prod start-prod stop-prod logs clean
+.PHONY: help install dev dev-front dev-back build-prod start-prod stop-prod logs clean
 
 # Affiche l'aide par défaut
 help:
@@ -15,7 +15,15 @@ install:
 	cd front && npm install
 
 dev:
+	$(MAKE) -s dev-back & \
+	$(MAKE) -s dev-front & \
+	wait
+	
+dev-front:
 	cd front && npm run dev
+
+dev-back:
+	cd back && npm run start:dev
 
 build-prod:
 	docker-compose build --no-cache
