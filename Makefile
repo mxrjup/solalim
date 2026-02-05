@@ -25,6 +25,9 @@ dev-front:
 dev-back:
 	cd back && npm run start:dev
 
+dev-db:
+	docker-compose up solalim-db
+
 build-prod:
 	docker-compose build --no-cache
 
