@@ -4,7 +4,7 @@ import { AppController } from './app.controller';
 import { AppService } from './app.service';
 import { ConfigModule } from '@nestjs/config';
 import { NetworkModule } from './network/network.module';
-import configuration from 'src/config/configuration';
+import { configuration } from 'src/config/configuration';
 import validate from 'src/config/validation/env.validation';
 
 @Module({

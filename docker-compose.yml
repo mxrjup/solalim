@@ -21,7 +21,7 @@ services:
   solalim-back:
     build: ./back
     ports:
-      - "${BACK_PORT}:3000"
+      - "${BACK_PORT}:3001"
     environment:
       NODE_ENV: ${NODE_ENV}
       POSTGRES_HOST: ${POSTGRES_HOST}
@@ -55,5 +55,20 @@ services:
       timeout: 5s
       retries: 5
 
+  minIO:
+    image: minio/minio:latest
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD}
+    command: server /data
+    ports:
+      - "${MINIO_PORT_S3}:9000"
+      - "${MINIO_CONSOLE_PORT}:9001"
+    volumes:
+      - minio_data:/data
+
+
 volumes:
   pgdata:
+  minio_data:
+    driver: local
