@@ -33,14 +33,9 @@ class EnvironmentVariables {
 
     @IsString()
     POSTGRES_NAME: string;
-
-    @IsString()
-    DATABASE_URL: string;
 }
 
 export default function validate(config: Record<string, unknown>) {
-
-    console.debug(config);
 
     const validatedConfig = plainToInstance(
         EnvironmentVariables, 
