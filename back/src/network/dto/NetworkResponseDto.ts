@@ -5,4 +5,5 @@ export interface NetworkResponseDto {
     location: string;
     createdAt: Date;
     updatedAt: Date;
+    imageUrl: string;
 }

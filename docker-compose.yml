@@ -60,6 +60,10 @@ services:
     environment:
       MINIO_ROOT_USER: ${MINIO_ROOT_USER}
       MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD}
+      USE_SSL: "false"
+      MINIO_PORT_S3: ${MINIO_PORT_S3}
+      MINIO_CONSOLE_PORT: ${MINIO_CONSOLE_PORT}
+      MINIO_HOST: ${MINIO_HOST}
     command: server /data
     ports:
       - "${MINIO_PORT_S3}:9000"

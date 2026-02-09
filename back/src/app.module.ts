@@ -5,6 +5,7 @@ import { AppService } from './app.service';
 import { ConfigModule } from '@nestjs/config';
 import { NetworkModule } from './network/network.module';
 import { configuration } from 'src/config/configuration';
+import { MinioModule } from './minio/minio.module';
 import validate from 'src/config/validation/env.validation';
 
 @Module({
@@ -15,7 +16,7 @@ import validate from 'src/config/validation/env.validation';
     load: [configuration],
     envFilePath: [path.join(process.cwd(), '../.env')]
   }), 
-  NetworkModule
+  NetworkModule, MinioModule
 ],
   controllers: [AppController],
   providers: [AppService],

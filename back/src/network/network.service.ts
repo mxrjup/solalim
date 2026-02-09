@@ -1,10 +1,12 @@
-import { Injectable } from '@nestjs/common';
+import { BadRequestException, Inject, Injectable } from '@nestjs/common';
 import { PrismaService } from 'src/prisma.service';
 import { Network, Prisma } from 'generated/prisma/client';
+import { MinioService } from 'src/minio/minio.service';
 
 @Injectable()
 export class NetworkService {
-  constructor(private readonly prisma: PrismaService) {}
+
+    constructor(private readonly prisma: PrismaService, @Inject('MinioService') private readonly minioService: MinioService) {}
 
     private async network(
         networkWhereUniqueInput: Prisma.NetworkWhereUniqueInput,
@@ -32,7 +34,6 @@ export class NetworkService {
     }
 
     async getNetwork(id: number): Promise<Network | null> {
-        console.debug(`Fetching network with id: ${id}`);
         return this.network({ id });
     }
 
@@ -41,21 +42,66 @@ export class NetworkService {
         return this.networks({ skip: (page - 1) * nbByPage, take: nbByPage });
     }
 
-    async createNetwork(data: Prisma.NetworkCreateInput): Promise<Network> {
-        return this.prisma.network.create({
-            data,
-        });
+    async createNetwork(network : Omit<Network, "id" | "createdAt" | "updatedAt" | "imageUrl">, file: Express.Multer.File): Promise<Network> {
+        let createdNetwork: Network | null = null;
+        let originalname: string = `${Date.now()}_${network.name}`
+        try {
+
+            if(!file) throw new BadRequestException('File is required for network creation');
+
+            file.originalname = originalname;
+            await this.minioService.uploadFile(file);
+
+            const prismaInput: Prisma.NetworkCreateInput = {
+                name: network.name,
+                description: network.description,
+                location: network.location,
+                imageUrl: file.originalname,
+            };
+
+            createdNetwork = await this.prisma.network.create({
+                data: prismaInput,
+            });
+
+            return createdNetwork;
+        } catch (error) {
+            if(file) await this.minioService.deleteFile(file.originalname);
+            throw error;
+        }
+
     }
 
     async updateNetwork(params: {
         where: Prisma.NetworkWhereUniqueInput;
         data: Prisma.NetworkUpdateInput;
-    }): Promise<Network> {
+    }, file?: Express.Multer.File): Promise<Network> {
         const { where, data } = params;
-        return this.prisma.network.update({
-            data,
-            where,
-        });
+        let network: Network | null = null;
+        try {
+
+            network = await this.prisma.network.update({
+                        data,
+                        where,
+                    });
+
+            if(file) {
+                file.originalname = `${Date.now()}_${network.name}`;
+                await this.minioService.uploadFile(file);
+
+                data.imageUrl = file.originalname;
+
+                if (network.imageUrl) {
+                    await this.minioService.deleteFile(network.imageUrl);
+                }
+            }
+        } catch (error) {
+            if(file) {
+                await this.minioService.deleteFile(file.originalname);
+            }
+            throw error;
+        }
+
+        return network;
     }
 
     async deleteNetwork(params: { where: Prisma.NetworkWhereUniqueInput }): Promise<Network> {
