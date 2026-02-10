@@ -66,7 +66,7 @@ export class MinioService implements OnModuleInit {
             file.size,
             { 'Content-Type': file.mimetype }
         );
-        return fileName;
+        return this.getFileUrl(fileName);
     }
 
     async deleteFile(fileName: string): Promise<void> {
@@ -81,7 +81,13 @@ export class MinioService implements OnModuleInit {
         const host = this.minIOConfiguration.hostMinIO;
         const port = this.minIOConfiguration.portS3;
         
-        return `${protocol}://${host}:${port}/${bucket}/${fileName}`;
+        const nodeEnv = this.configService.get<string>('nodeEnv');
+        if (nodeEnv === 'production') {
+            return `http://localhost/image/${bucket}/${fileName}`; 
+        }
+        else {
+            return `${protocol}://${host}:${port}/${bucket}/${fileName}`;
+        }
     }
 
     async getValidBucketName(bucketName: string): Promise<string> {

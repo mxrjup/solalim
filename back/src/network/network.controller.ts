@@ -45,8 +45,6 @@ export class NetworkController {
     @Put('/:id')
     @UseInterceptors(FileInterceptor('file'))
     async updateNetwork(@Param('id', ParseIntPipe) id: number, @Body() updateNetworkDto: NetworkRequestDto, @UploadedFile() file: Express.Multer.File) : Promise<NetworkResponseDto | {}> {
-        if (!updateNetworkDto.name) throw new BadRequestException('Network name is required');
-        if (!file) throw new BadRequestException('File is required for network update');
 
         const updatedNetwork = await this.networkService.updateNetwork({ where: { id }, data: NetworkMapper.toEntity(updateNetworkDto).network }, file);
 
@@ -60,7 +58,6 @@ export class NetworkController {
         try {
             const deleted = await this.networkService.deleteNetwork({ where: { id } });
             if (!deleted) throw new NotFoundException('Network not found');
-
             return { message: 'Network deleted successfully' };
         } catch (error) {
             if (error.code === 'P2025') throw new NotFoundException('Network not found');

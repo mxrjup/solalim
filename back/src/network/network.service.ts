@@ -50,13 +50,13 @@ export class NetworkService {
             if(!file) throw new BadRequestException('File is required for network creation');
 
             file.originalname = originalname;
-            await this.minioService.uploadFile(file);
+            const url =await this.minioService.uploadFile(file);
 
             const prismaInput: Prisma.NetworkCreateInput = {
                 name: network.name,
                 description: network.description,
                 location: network.location,
-                imageUrl: file.originalname,
+                imageUrl: url,
             };
 
             createdNetwork = await this.prisma.network.create({
@@ -80,19 +80,25 @@ export class NetworkService {
         try {
 
             network = await this.prisma.network.update({
-                        data,
                         where,
+                        data,
                     });
 
             if(file) {
-                file.originalname = `${Date.now()}_${network.name}`;
-                await this.minioService.uploadFile(file);
 
-                data.imageUrl = file.originalname;
-
-                if (network.imageUrl) {
+                if (network?.imageUrl) {
                     await this.minioService.deleteFile(network.imageUrl);
                 }
+
+                file.originalname = `${Date.now()}_${network?.name}`;
+                const url = await this.minioService.uploadFile(file);
+
+                data.imageUrl = url;
+
+                network = await this.prisma.network.update({ // Update the network with the new image URL
+                    data,
+                    where,
+                });
             }
         } catch (error) {
             if(file) {
@@ -106,8 +112,23 @@ export class NetworkService {
 
     async deleteNetwork(params: { where: Prisma.NetworkWhereUniqueInput }): Promise<Network> {
         const { where } = params;
-        return this.prisma.network.delete({
-            where,
-        });
+
+        try {
+            const network = await this.prisma.network.delete({
+                where,
+            });
+
+            if (network?.imageUrl) {
+
+                const fileName = network.imageUrl.split('/').pop(); 
+                if(fileName) await this.minioService.deleteFile(fileName);
+            }
+
+            return network
+
+        } catch (error) {
+            console.debug('Error deleting network:', error);
+            throw error;
+        }
     }
 }
