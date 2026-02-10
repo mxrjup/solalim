@@ -4,7 +4,11 @@ WORKDIR /usr/src/app
 
 COPY package*.json ./
 
+COPY prisma ./prisma/
+
 RUN npm install
+
+RUN npx prisma generate
 
 COPY . .
 
@@ -15,11 +19,16 @@ FROM node:24-alpine AS runtime
 
 WORKDIR /usr/src/app
 
-COPY --from=build /usr/src/app/dist ./dist
 COPY --from=build /usr/src/app/package*.json ./
 
-RUN npm install --production
+COPY --from=build /usr/src/app/node_modules ./node_modules
 
-EXPOSE 3000
+COPY --from=build /usr/src/app/prisma.config.ts ./
 
-CMD ["node", "dist/src/main.js"]
+# Copie du build JS
+COPY --from=build /usr/src/app/dist ./dist
+COPY --from=build /usr/src/app/prisma ./prisma
+
+EXPOSE 3001
+
+CMD ["sh", "-c", "npx prisma migrate deploy && node dist/src/main.js"]

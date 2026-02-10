@@ -17,6 +17,7 @@ class EnvironmentVariables {
     @Max(65535)
     BACK_PORT: number;
 
+
     @IsString()
     POSTGRES_HOST: string;
 
@@ -33,6 +34,28 @@ class EnvironmentVariables {
 
     @IsString()
     POSTGRES_NAME: string;
+
+    @IsString()
+    MINIO_HOST: string;
+
+    @IsString()
+    MINIO_ROOT_USER: string;
+
+    @IsString()
+    MINIO_ROOT_PASSWORD: string;
+
+    @IsNumber()
+    @Min(1024)
+    @Max(65535)
+    MINIO_PORT_S3: number;
+
+    @IsNumber()
+    @Min(1024)
+    @Max(65535)
+    MINIO_CONSOLE_PORT: number;
+
+    @IsString()
+    USE_SSL: string;
 }
 
 export default function validate(config: Record<string, unknown>) {
