@@ -7,12 +7,16 @@ const port = process.env.PORT || 3000
 const base = process.env.BASE || '/'
 
 // Cached production assets
-const templateHtml = isProduction
-  ? await fs.readFile('./dist/client/index.html', 'utf-8')
-  : ''
+const templateHtml = isProduction ? await fs.readFile('./dist/client/index.html', 'utf-8') : ''
 
 // Create http server
 const app = express()
+
+if (!isProduction) {
+  console.log('Enabling CORS for development')
+  const cors = (await import('cors')).default
+  app.use(cors())
+}
 
 // Add Vite or respective production middlewares
 /** @type {import('vite').ViteDevServer | undefined} */

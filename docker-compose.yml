@@ -5,7 +5,7 @@ services:
     restart: always
     environment:
       - NODE_ENV=production
-      - BACK_URL=http://localhost:${BACK_PORT}
+      - BACK_URL=http://localhost/api
     networks:
       - app-network
     

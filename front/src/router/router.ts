@@ -31,7 +31,7 @@ const routes = [
   },
   {
     path: '/found-network',
-    component: () => import('../views/PageSearchNetwork.vue'),
+    component: () => import('../modules/network/views/PageNetwork.vue'),
   },
   {
     path: '/:pathMatch(.*)*',
