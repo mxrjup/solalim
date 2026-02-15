@@ -35,12 +35,21 @@
 
     <ul v-else>
       <li v-for="network in networks" :key="network.id">
-        <NetworkElement :network="network"></NetworkElement>
+        <NetworkElement class="network-element" :network="network"></NetworkElement>
       </li>
     </ul>
-
-    <button @click="loadPage(1)">Recharger</button>
   </div>
 </template>
 
-<style scoped></style>
+<style scoped>
+  .network-element {
+    margin-bottom: 2vh;
+    width: 100%;
+    max-width: 400px;
+  }
+
+  .error {
+    color: red;
+    font-weight: bold;
+  }
+</style>

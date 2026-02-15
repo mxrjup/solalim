@@ -23,6 +23,19 @@ export const useNetworkStore = defineStore('network', () => {
     }
   }
 
+  async function fetchNetwork(id: number) {
+    isLoading.value = true
+    error.value = null
+    try {
+      currentNetwork.value = await networkApi.getOne(id)
+    } catch (e) {
+      error.value = 'Erreur lors du chargement du réseau'
+      console.error(e)
+    } finally {
+      isLoading.value = false
+    }
+  }
+
   async function addNetwork(formData: FormData) {
     isLoading.value = true
 
@@ -78,6 +91,7 @@ export const useNetworkStore = defineStore('network', () => {
     currentNetwork,
     isLoading,
     fetchNetworks,
+    fetchNetwork,
     addNetwork,
     updateNetwork,
     deleteNetwork,

@@ -1,7 +1,7 @@
 <script setup lang="ts">
+  import CustomButton from '@/modules/basic/CustomButton.vue'
   import type { NetworkResponseDto } from '../types/NetworkResponseDto'
 
-  // On définit les props via le type TypeScript directement
   defineProps<{
     network: NetworkResponseDto
   }>()
@@ -19,33 +19,51 @@
       <p>{{ network.description }}</p>
     </div>
     <div class="button">
-      <button @click="$emit('view-details', network.id)">Voir les détails</button>
+      <RouterLink :to="`/network/${network.id}`">
+        <CustomButton variant="green">Voir les détails</CustomButton>
+      </RouterLink>
     </div>
   </div>
 </template>
 
 <style scoped>
   .network {
-    background-color: var(--color-2);
+    background-color: var(--color-1);
     border-radius: 2vh;
     padding: 1vh;
     display: flex;
     flex-direction: column;
     align-items: center;
+    box-shadow: 0 0.3vh 1.5vh rgba(0, 0, 0, 0.5);
+  }
+
+  img.network-logo {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    margin-bottom: 1vh;
   }
 
   .lieu {
-    margin-top: 2vh;
+    margin-top: 0.5vh;
     font-style: italic;
     color: #666;
   }
 
   .description {
-    margin-top: 2vh;
+    margin-top: 0.5vh;
     text-align: center;
   }
 
+  .description p {
+    display: -webkit-box;
+    -webkit-line-clamp: 5; /* Display only 5 lines */
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
   .button {
-    margin-top: 2vh;
+    margin-top: 0.5vh;
   }
 </style>
