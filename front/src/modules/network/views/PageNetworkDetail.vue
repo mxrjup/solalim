@@ -1,11 +1,12 @@
 <script setup lang="ts">
   import { onMounted, onServerPrefetch } from 'vue'
-  import { useRoute } from 'vue-router'
+  import { useRoute, useRouter } from 'vue-router'
   import { storeToRefs } from 'pinia'
   import { useNetworkStore } from '../store'
   import CustomButton from '@/modules/basic/CustomButton.vue'
 
   const store = useNetworkStore()
+  const router = useRouter()
   const { currentNetwork, isLoading, error } = storeToRefs(store)
 
   const route = useRoute()
@@ -22,6 +23,11 @@
   onMounted(async () => {
     await loadPage(id)
   })
+
+  async function deleteNetwork(id: number) {
+    await store.deleteNetwork(id)
+    router.push('/network')
+  }
 </script>
 <template>
   <div></div>
@@ -50,9 +56,9 @@
         <RouterLink :to="`/network/${currentNetwork.id}/edit`">
           <CustomButton variant="white">Modifier</CustomButton>
         </RouterLink>
-        <RouterLink :to="`/network/${currentNetwork.id}/delete`">
-          <CustomButton variant="red">Supprimer</CustomButton>
-        </RouterLink>
+        <CustomButton variant="red" @click="deleteNetwork(currentNetwork.id)"
+          >Supprimer</CustomButton
+        >
       </div>
     </div>
     <div v-else>Réseau introuvable.</div>
