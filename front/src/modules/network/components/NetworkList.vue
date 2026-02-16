@@ -5,7 +5,7 @@
   import NetworkElement from './NetworkElement.vue'
 
   const store = useNetworkStore()
-  const { networks, isLoading, error } = storeToRefs(store)
+  const { networks, isLoading, error, currentPage } = storeToRefs(store)
 
   const loadPage = async (page: number) => {
     await store.fetchNetworks(page)
@@ -13,12 +13,12 @@
 
   // SSR: appelé pendant le rendu serveur (si le composant est rendu)
   onServerPrefetch(async () => {
-    await loadPage(1)
+    await loadPage(currentPage.value)
   })
 
   // Client: fallback (utile si navigation client-only / hydration)
   onMounted(async () => {
-    await loadPage(1)
+    await loadPage(currentPage.value)
   })
 </script>
 

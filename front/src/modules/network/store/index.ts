@@ -9,6 +9,7 @@ export const useNetworkStore = defineStore('network', () => {
   const currentNetwork = ref<NetworkResponseDto | null>(null)
   const isLoading = ref<boolean>(false)
   const error = ref<string | null>(null)
+  const currentPage = ref<number>(1)
 
   async function fetchNetworks(page: number = 1) {
     isLoading.value = true
@@ -24,6 +25,7 @@ export const useNetworkStore = defineStore('network', () => {
       console.error(e)
     } finally {
       isLoading.value = false
+      currentPage.value = page
     }
   }
 
@@ -94,6 +96,7 @@ export const useNetworkStore = defineStore('network', () => {
     error,
     currentNetwork,
     isLoading,
+    currentPage,
     fetchNetworks,
     fetchNetwork,
     addNetwork,
