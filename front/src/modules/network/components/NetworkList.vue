@@ -13,16 +13,12 @@
 
   // SSR: appelé pendant le rendu serveur (si le composant est rendu)
   onServerPrefetch(async () => {
-    if (networks.value.length === 0) {
-      await loadPage(1)
-    }
+    await loadPage(1)
   })
 
   // Client: fallback (utile si navigation client-only / hydration)
   onMounted(async () => {
-    if (networks.value.length === 0) {
-      await loadPage(1)
-    }
+    await loadPage(1)
   })
 </script>
 
@@ -42,10 +38,25 @@
 </template>
 
 <style scoped>
+  .network-list {
+    display: block;
+  }
+
   .network-element {
     margin-bottom: 2vh;
     width: 100%;
     max-width: 400px;
+  }
+
+  ul {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1rem;
+    align-items: flex-start;
+    justify-content: flex-start;
   }
 
   .error {

@@ -58,13 +58,15 @@ services:
       MINIO_CONSOLE_PORT: ${MINIO_CONSOLE_PORT:-9001}
       USE_SSL: "false"
       BACK_PORT: 3001
-    command: sh -c "npm install && npx prisma migrate dev --name init && npm run start:dev"
+    command: sh -c "npm install && npx prisma migrate dev --name init && npx nest start --watch"
     ports:
        - "${BACK_PORT:-3001}:3001"
        - "9229:9229" # Debug
     volumes:
       - ./back:/usr/src/app
-      - /usr/src/app/node_modules # Isolation des modules
+      - /usr/src/app/node_modules 
+      - /usr/src/app/dist
+      - /usr/src/generated
     depends_on:
       solalim-db:
         condition: service_healthy
@@ -93,6 +95,7 @@ services:
 
   nginx:
     image: nginx:1.25-alpine
+    restart: always
     ports:
       - "80:80"
     volumes:

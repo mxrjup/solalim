@@ -16,7 +16,11 @@ export const useNetworkStore = defineStore('network', () => {
     try {
       networks.value = await networkApi.getAll(page)
     } catch (e) {
-      error.value = 'Erreur lors du chargement des réseaux'
+      if (e instanceof Error && e.message.includes('404')) {
+        error.value = 'Aucun réseau trouvé'
+      } else {
+        error.value = 'Erreur lors du chargement des réseaux'
+      }
       console.error(e)
     } finally {
       isLoading.value = false
