@@ -12,11 +12,13 @@
     <img :src="network.imageUrl" alt="Logo du réseau" class="network-logo" />
     <h3>{{ network.name }}</h3>
     <div class="lieu">
-      <p>{{ network.location }}</p>
+      <p v-if="!network.location" class="empty-information">Lieu inconnu</p>
+      <p v-else>{{ network.location }}</p>
     </div>
     <div class="description">
       <h4>Description</h4>
-      <p>{{ network.description }}</p>
+      <p v-if="!network.description" class="empty-information">Aucune description disponible</p>
+      <p v-else>{{ network.description }}</p>
     </div>
     <div class="button">
       <RouterLink :to="`/network/${network.id}`">
@@ -65,5 +67,10 @@
 
   .button {
     margin-top: 0.5vh;
+  }
+
+  .empty-information {
+    color: var(--color-6);
+    font-style: italic;
   }
 </style>

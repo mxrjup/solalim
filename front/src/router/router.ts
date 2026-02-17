@@ -38,6 +38,10 @@ const routes = [
     component: () => import('../modules/network/views/PageNetworkDetail.vue'),
   },
   {
+    path: '/network/:id/edit',
+    component: () => import('../modules/network/views/PageNetworkUpdate.vue'),
+  },
+  {
     path: '/network/create',
     component: () => import('../modules/network/views/PageNetworkCreate.vue'),
   },

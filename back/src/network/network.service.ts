@@ -87,7 +87,10 @@ export class NetworkService {
             if(file) {
 
                 if (network?.imageUrl) {
-                    await this.minioService.deleteFile(network.imageUrl);
+                    const fileName = network.imageUrl.split('/').pop();
+                    if(fileName) {
+                        await this.minioService.deleteFile(fileName);
+                    }
                 }
 
                 file.originalname = `${Date.now()}_${network?.name}`;

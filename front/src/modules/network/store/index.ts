@@ -59,10 +59,11 @@ export const useNetworkStore = defineStore('network', () => {
   }
 
   async function updateNetwork(id: number, formData: FormData) {
+    console.log('Updating network with ID:', id)
     isLoading.value = true
 
     const data: NetworkRequestDto = createRequestDto(formData)
-
+    console.log('Updating network with data:', data)
     try {
       const updatedNetwork = await networkApi.update(id, data)
       const index = networks.value.findIndex((n) => n.id === id)

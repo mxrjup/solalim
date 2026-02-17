@@ -24,6 +24,7 @@ export const networkApi = {
   },
 
   async update(id: number, payload: NetworkRequestDto): Promise<NetworkResponseDto> {
+    console.log('Updating network with ID:', id)
     const { data } = await api.put(`${API_URL}/${id}`, payload, {
       headers: { 'Content-Type': 'multipart/form-data' },
     })

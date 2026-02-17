@@ -4,6 +4,6 @@
 <template>
   <div class="content">
     <h1 class="title">Ajouter un réseau</h1>
-    <FormNetwork />
+    <FormNetwork :type="'create'" />
   </div>
 </template>
