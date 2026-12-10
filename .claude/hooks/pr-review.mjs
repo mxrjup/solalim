@@ -43,7 +43,7 @@ const r = await run(
   [
     '-p',
     prompt,
-    '--allowedTools', 'Read,Grep,Glob,Skill,Task,Bash(git diff:*),Bash(git log:*),Bash(git show:*),Bash(git status:*)',
+    '--allowedTools', 'Read,Grep,Glob,Skill,Agent,Task,Bash(git diff:*),Bash(git log:*),Bash(git show:*),Bash(git status:*)',
     '--disallowedTools', 'Edit,Write,NotebookEdit',
     '--no-session-persistence',
     '--max-budget-usd', '3',

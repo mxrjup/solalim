@@ -51,6 +51,7 @@ export function run(cmd, args, { cwd, timeoutMs = 300_000, env = {}, input } = {
       clearTimeout(timer)
       resolve({ code: code ?? 1, out, timedOut })
     })
+    child.stdin.on('error', () => {}) // le processus peut finir sans lire stdin
     child.stdin.end(input ?? '')
   })
 }
