@@ -6,4 +6,4 @@ async function bootstrap() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule);
   await app.listen(3001);
 }
-bootstrap();
+void bootstrap();

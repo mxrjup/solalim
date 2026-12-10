@@ -11,13 +11,14 @@ import validate from 'src/config/validation/env.validation';
 @Module({
   imports: [
     ConfigModule.forRoot({
-    validate,
-    isGlobal: true,
-    load: [configuration],
-    envFilePath: [path.join(process.cwd(), '../.env')]
-  }), 
-  NetworkModule, MinioModule
-],
+      validate,
+      isGlobal: true,
+      load: [configuration],
+      envFilePath: [path.join(process.cwd(), '../.env')],
+    }),
+    NetworkModule,
+    MinioModule,
+  ],
   controllers: [AppController],
   providers: [AppService],
 })
