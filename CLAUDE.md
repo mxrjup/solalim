@@ -44,3 +44,8 @@ Langue de l'équipe : français. Écrire les messages aux humains en français s
 - Au démarrage : `session-context.mjs` donne la branche, les derniers commits, l'état de `node_modules` et l'identité git. Après un compactage, il redonne les sections « Commandes de contrôle », « Flux Git » et « Règles » de ce fichier.
 - Il faut avoir lancé `npm ci` dans `front/` et `back/`. Sinon les tests bloquent la PR.
 - La revue coûte des jetons (plafond de 3 $ par revue). Si `claude` n'est pas connecté, la revue est ignorée et la PR n'est pas bloquée.
+
+# Subagents de revue (`.claude/agents/`)
+- `code-reviewer`, `security-auditor`, `accessibility-tester` : venus de VoltAgent/awesome-claude-code-subagents (licence MIT, voir `.claude/agents/NOTICE.md`). Ils lisent le code et ne le modifient pas. Les lancer avec : « utilise le subagent security-auditor sur les changements de la branche ».
+- `accessibility-tester` parle de WCAG. Le projet suit le RGAA : citer le critère RGAA dans le rapport. `security-auditor` est écrit pour des audits larges (SOC 2, ISO) : lui demander de se limiter au code de la branche.
+- Ne pas changer ces fichiers sans relire le prompt. Ils sont du texte de tiers.
