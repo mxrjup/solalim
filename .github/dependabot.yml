@@ -16,6 +16,10 @@ updates:
       # 1.6.28 demande TypeScript 6 (le projet est en TypeScript 5.9)
       - dependency-name: '@vitest/eslint-plugin'
         versions: ['>=1.6.28']
+      # Versions majeures (Vitest 5, Pinia 4, vue-router 5, commitlint 21...) : a faire a la main,
+      # avec la reparation des tests (issue #3). Les mises a jour de securite ne sont pas touchees.
+      - dependency-name: '*'
+        update-types: ['version-update:semver-major']
     open-pull-requests-limit: 5
     commit-message:
       prefix: chore
@@ -33,10 +37,8 @@ updates:
         applies-to: security-updates
         patterns: ['*']
     ignore:
-      # Migration NestJS 12 et @types/node 26 : a faire a la main (voir l'issue de migration)
-      - dependency-name: '@nestjs/*'
-        update-types: ['version-update:semver-major']
-      - dependency-name: '@types/node'
+      # Versions majeures (NestJS 12, @types/node 26...) : a faire a la main (voir l'issue #58)
+      - dependency-name: '*'
         update-types: ['version-update:semver-major']
     open-pull-requests-limit: 5
     commit-message:
