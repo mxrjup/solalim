@@ -7,4 +7,4 @@ paths:
 - Les appels HTTP passent par l'instance axios de `src/config/axios.ts`. Pas d'URL en dur.
 - Le code doit marcher en SSR : pas d'accès à `window` ou `document` hors de `onMounted`.
 - Accessibilité (RGAA) : chaque champ a un `label`, chaque image un `alt`, la navigation marche au clavier.
-- Vérifier avec : `cd front && npx eslint . && npm run type-check && npm run build`.
+- Vérifier avec : `cd front && npx eslint . && npm run type-check && npx vitest run && npm run build`.

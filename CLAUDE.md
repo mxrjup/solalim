@@ -9,8 +9,8 @@ Langue de l'équipe : français. Écrire les messages aux humains en français s
 - `nginx/` devant. `docker-compose.dev.yml` (dev, `make dev`) et `docker-compose.yml` (prod).
 
 # Commandes de contrôle (à lancer avant de dire « fini »)
-- front : `cd front && npx eslint . && npm run type-check && npm run build`
-- back : `cd back && npx prisma generate && npx eslint "{src,apps,libs,test}/**/*.ts" && npm run build`
+- front : `cd front && npx eslint . && npm run type-check && npx vitest run && npm run build`
+- back : `cd back && npx prisma generate && npx eslint "{src,apps,libs,test}/**/*.ts" && npx jest && npm run build`
 - Ne pas utiliser `npm run lint` : il a `--fix` et modifie les fichiers.
 
 # Flux Git
@@ -29,5 +29,6 @@ Langue de l'équipe : français. Écrire les messages aux humains en français s
 - L'authentification n'existe pas encore. Les formulaires login et register font un `console.log`. Aucune route n'est protégée.
 - L'URL des images est écrite en dur (`http://localhost/image`). Ne pas copier ce motif.
 - Les DTO du back n'ont pas de validation. En ajouter dans le nouveau code (`class-validator` est déjà installé).
-- Les tests unitaires front et back sont cassés et ne sont pas dans la CI. Ne pas les supprimer pour avoir une CI verte.
+- Les tests unitaires du back ne chargent pas le vrai paquet `minio` (une de ses dépendances est un module ESM) : il est remplacé par `back/test/mocks/minio.ts`.
+- Failles npm : `overrides` dans `back/package.json` et `front/package.json`. Ne pas les retirer sans lancer `npm audit`. Reste `stream-json` via `minio` (non utilisé par minio, voir PR).
 - `docker-compose.dev.yml` lance `prisma migrate dev` au démarrage du back.

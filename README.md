@@ -37,13 +37,13 @@ Voir `.env.example`. Copier ce fichier en `.env` à la racine. Ne jamais committ
 
 ```bash
 # front
-cd front && npm ci && npx eslint . && npm run type-check && npm run build
+cd front && npm ci && npx eslint . && npm run type-check && npx vitest run && npm run build
 
 # back
-cd back && npm ci && npx prisma generate && npx eslint "{src,apps,libs,test}/**/*.ts" && npm run build
+cd back && npm ci && npx prisma generate && npx eslint "{src,apps,libs,test}/**/*.ts" && npx jest && npm run build
 ```
 
-La CI (`.github/workflows/ci.yml`) lance ces commandes à chaque PR. Les tests unitaires ne sont pas encore dans la CI : ils sont cassés (voir les issues `tech-debt`).
+La CI (`.github/workflows/ci.yml`) lance ces commandes à chaque PR, tests unitaires compris.
 
 ## Base de données et migrations
 
