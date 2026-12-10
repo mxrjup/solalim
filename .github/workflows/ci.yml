@@ -37,6 +37,7 @@ jobs:
       - run: npm ci
       - run: npx eslint .
       - run: npm run type-check
+      - run: npx vitest run
       - run: npm run build
 
   back:
@@ -83,6 +84,7 @@ jobs:
       - run: npx prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma --exit-code
       - run: npx prisma generate
       - run: npx eslint "{src,apps,libs,test}/**/*.ts"
+      - run: npx jest
       - run: npm run build
 
   docker:
