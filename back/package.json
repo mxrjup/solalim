@@ -77,7 +77,14 @@
       "**/*.(t|j)s"
     ],
     "coverageDirectory": "../coverage",
-    "testEnvironment": "node"
+    "testEnvironment": "node",
+    "modulePaths": [
+      "<rootDir>/.."
+    ],
+    "moduleNameMapper": {
+      "^minio$": "<rootDir>/../test/mocks/minio.ts",
+      "^(\\.{1,2}/.*)\\.js$": "$1"
+    }
   },
   "overrides": {
     "effect": "^3.22.6",
