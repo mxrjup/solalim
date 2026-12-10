@@ -69,5 +69,9 @@
       "prettier --write",
       "eslint --fix --cache"
     ]
+  },
+  "overrides": {
+    "minimatch": "^11.0.12",
+    "glob": "^15.0.3"
   }
 }
