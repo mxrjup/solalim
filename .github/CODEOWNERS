@@ -1,7 +1,6 @@
 # Le dernier motif qui correspond gagne.
-# TODO : ajouter le login GitHub de Wassim aux lignes ci-dessous.
-*                @mxrjup
-/.github/        @mxrjup
-/.claude/        @mxrjup
-/CLAUDE.md       @mxrjup
-/back/prisma/    @mxrjup
+*                @mxrjup @wassim-png
+/.github/        @mxrjup @wassim-png
+/.claude/        @mxrjup @wassim-png
+/CLAUDE.md       @mxrjup @wassim-png
+/back/prisma/    @mxrjup @wassim-png
