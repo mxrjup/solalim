@@ -32,3 +32,22 @@ Langue de l'équipe : français. Écrire les messages aux humains en français s
 - Les tests unitaires du back ne chargent pas le vrai paquet `minio` (une de ses dépendances est un module ESM) : il est remplacé par `back/test/mocks/minio.ts`.
 - Failles npm : `overrides` dans `back/package.json` et `front/package.json`. Ne pas les retirer sans lancer `npm audit`. Reste `stream-json` via `minio` (non utilisé par minio, voir PR).
 - `docker-compose.dev.yml` lance `prisma migrate dev` au démarrage du back.
+
+# Hooks Claude Code (`.claude/hooks/`, déclarés dans `.claude/settings.json`)
+- Après chaque `Edit`/`Write` : `lint-changed.mjs` lance eslint sur le seul fichier modifié (front ou back). Pas de `--fix`. Si eslint échoue, corriger tout de suite.
+- Avant `gh pr create` :
+  - `pr-tests.mjs` lance `vitest` (si `front/` change) et `jest` (si `back/` change). Si un test échoue, la PR est bloquée. Ne jamais ignorer ni supprimer un test pour passer.
+  - `pr-review.mjs` lance un agent séparé (`claude -p`) qui utilise le skill `code-review`. S'il trouve un problème bloquant (verdict PROBLEMES ou section « Bloquant » non vide), la PR est bloquée une fois avec le rapport. Corriger puis relancer. Le même commit n'est relu qu'une fois.
+- Avant chaque `Edit`/`Write` : `protect-files.mjs` bloque `.env*` (sauf `.env.example`), `.git/`, `package-lock.json`, `back/generated/` et les migrations Prisma déjà fusionnées.
+- Avant chaque commande Bash : `guard-bash.mjs` bloque `rm -rf` large, `git push` vers `main` ou `development`, push forcé, `--no-verify`, `git reset --hard`, `git clean -f`, `prisma migrate reset`, `docker compose down -v`, `DROP`/`TRUNCATE`.
+- Après une modification de `schema.prisma` : `prisma-reminder.mjs` rappelle de créer la migration dans la même PR.
+- Au démarrage : `session-context.mjs` donne la branche, les derniers commits, l'état de `node_modules` et l'identité git. Après un compactage, il redonne les sections « Commandes de contrôle », « Flux Git » et « Règles » de ce fichier.
+- Il faut avoir lancé `npm ci` dans `front/` et `back/`. Sinon les tests bloquent la PR.
+- Tests des hooks : `node --test .claude/hooks/hooks.test.mjs`. À relancer après un changement dans `.claude/hooks/`. Les gardes sont un filet contre les erreurs, pas une barrière : une commande écrite pour les contourner peut passer.
+- Les écritures par Bash (`echo >> .env`) ne passent pas par `protect-files.mjs`.
+- La revue coûte des jetons (plafond de 3 $ par revue). Si `claude` n'est pas connecté, la revue est ignorée et la PR n'est pas bloquée.
+
+# Subagents de revue (`.claude/agents/`)
+- `code-reviewer`, `security-auditor`, `accessibility-tester` : venus de VoltAgent/awesome-claude-code-subagents (licence MIT, voir `.claude/agents/NOTICE.md`). Ils lisent le code et ne le modifient pas. Les lancer avec : « utilise le subagent security-auditor sur les changements de la branche ».
+- `accessibility-tester` parle de WCAG. Le projet suit le RGAA : citer le critère RGAA dans le rapport. `security-auditor` est écrit pour des audits larges (SOC 2, ISO) : lui demander de se limiter au code de la branche.
+- Ne pas changer ces fichiers sans relire le prompt. Ils sont du texte de tiers.
