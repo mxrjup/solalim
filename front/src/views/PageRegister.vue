@@ -1,5 +1,5 @@
 <script setup lang="ts">
-  import FormRegister from '@/components/form/auth/FormRegister.vue'
+  import FormRegister from '@/modules/form/auth/FormRegister.vue'
 </script>
 <template>
   <div class="page-register">

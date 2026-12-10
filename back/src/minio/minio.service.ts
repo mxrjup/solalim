@@ -66,6 +66,7 @@ export class MinioService implements OnModuleInit {
             file.size,
             { 'Content-Type': file.mimetype }
         );
+        console.log(`File ${fileName} uploaded successfully to bucket ${bucketToCheck}.`);
         return this.getFileUrl(fileName);
     }
 
@@ -78,16 +79,8 @@ export class MinioService implements OnModuleInit {
         const bucket = bucketName || this.bucketName!;
         
         const protocol = this.minIOConfiguration.useSSL ? 'https' : 'http';
-        const host = this.minIOConfiguration.hostMinIO;
-        const port = this.minIOConfiguration.portS3;
         
-        const nodeEnv = this.configService.get<string>('nodeEnv');
-        if (nodeEnv === 'production') {
-            return `http://localhost/image/${bucket}/${fileName}`; 
-        }
-        else {
-            return `${protocol}://${host}:${port}/${bucket}/${fileName}`;
-        }
+        return `${protocol}://localhost/image/${bucket}/${fileName}`; 
     }
 
     async getValidBucketName(bucketName: string): Promise<string> {

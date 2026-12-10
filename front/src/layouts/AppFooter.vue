@@ -20,7 +20,7 @@
     justify-content: space-between;
     align-items: center;
     padding: 1rem 2rem;
-    background: linear-gradient(to right, var(--main-color), var(--color-1));
+    background: linear-gradient(to right, var(--color-2), var(--color-3));
     color: var(--color-4);
   }
 

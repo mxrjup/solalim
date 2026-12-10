@@ -4,8 +4,8 @@
   const props = withDefaults(
     defineProps<{
       title: string
-      modelValue: string | number | boolean
-      type?: 'text' | 'number' | 'checkbox' | 'password' | 'email' | 'tel'
+      modelValue?: string | number | boolean
+      type?: 'text' | 'number' | 'checkbox' | 'password' | 'email' | 'tel' | 'file'
       obligatory?: boolean
       id?: string
     }>(),
@@ -28,11 +28,19 @@
 
   const emit = defineEmits<{
     (e: 'update:modelValue', value: string | number | boolean): void
+    (e: 'file-change', file: File): void
   }>()
 
   function updateValue(event: Event) {
     const target = event.target as HTMLInputElement
     emit('update:modelValue', target.value)
+  }
+
+  function onFileChange(event: Event) {
+    const target = event.target as HTMLInputElement
+    if (target.files && target.files.length > 0) {
+      emit('file-change', target.files[0])
+    }
   }
 </script>
 
@@ -40,6 +48,16 @@
   <div class="form-element">
     <label :for="inputId || undefined">{{ title }}</label>
     <input
+      v-if="type === 'file'"
+      :id="inputId || undefined"
+      type="file"
+      :required="obligatory"
+      @change="onFileChange"
+      accept="image/*"
+    />
+
+    <input
+      v-else
       :id="inputId || undefined"
       :type="type"
       :value="modelValue"

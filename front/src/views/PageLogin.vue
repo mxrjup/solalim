@@ -1,5 +1,5 @@
 <script setup lang="ts">
-  import FormLogin from '@/components/form/auth/FormLogin.vue'
+  import FormLogin from '@/modules/form/auth/FormLogin.vue'
 </script>
 <template>
   <div class="page-login">

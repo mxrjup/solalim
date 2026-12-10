@@ -62,7 +62,7 @@
   button {
     flex: 1;
     padding: 10px 15px;
-    background-color: var(--main-color);
+    background-color: var(--color-2);
     color: white;
     border: none;
     border-radius: 6rem;

@@ -3,43 +3,33 @@
 # Affiche l'aide par défaut
 help:
 	@echo "Commandes disponibles :"
-	@echo "  make install      : Installe les dépendances (npm install)"
-	@echo "  make dev          : Lance le serveur de développement (local)"
-	@echo "  make dev-front    : Lance le serveur de développement pour le front-end"
-	@echo "  make dev-back     : Lance le serveur de développement pour le back-end"
-	@echo "  make dev-db       : Lance le conteneur de la base de données en développement"
-	@echo "  make dev-minio    : Lance le conteneur MinIO en développement"
+	@echo "  make install      : Installe les dépendances locales (npm install)"
+	@echo "  make dev          : Lance tout l'environnement de DEV avec Docker (Front, Back, DB, MinIO)"
+	@echo "  make stop-dev     : Arrête l'environnement de DEV"
+	@echo "  make dev-db       : Lance uniquement la DB et MinIO (si vous voulez lancer front/back en local)"
 	@echo "  make build-prod   : Construit l'image Docker de production"
 	@echo "  make start-prod   : Lance le conteneur de production (détaché)"
-	@echo "  make stop-prod    : Arrête le conteneur de production"
 	@echo "  make logs         : Affiche les logs du conteneur"
 	@echo "  make clean        : Supprime les conteneurs et images orphelines"
 
 install:
 	cd front && npm install \
 	&& cd ../back && npm install
-
-dev:
-	$(MAKE) -s dev-db & \
-	$(MAKE) -s dev-minio & \
-	$(MAKE) -s dev-front & \
-	$(MAKE) -s dev-back & \
-	wait
 	
-dev-front:
-	cd front && npm run dev
-
-dev-back:
-	cd back && npm run start:dev
+dev:
+	docker-compose -f docker-compose.dev.yml up --build
+	
+stop-dev:
+	docker-compose -f docker-compose.dev.yml down
 
 dev-db:
-	docker-compose up solalim-db
+	docker-compose -f docker-compose.dev.yml up solalim-db minIO
 
-dev-minio:
-	docker-compose up minIO
+build-prod-no-cache:
+	docker-compose build --no-cache
 
 build-prod:
-	docker-compose build --no-cache
+	docker-compose build
 
 start-prod:
 	docker-compose up -d

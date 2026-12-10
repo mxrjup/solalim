@@ -30,8 +30,20 @@ const routes = [
     component: () => import('../views/PageMapNetwork.vue'),
   },
   {
-    path: '/found-network',
-    component: () => import('../views/PageSearchNetwork.vue'),
+    path: '/network',
+    component: () => import('../modules/network/views/PageNetwork.vue'),
+  },
+  {
+    path: '/network/:id',
+    component: () => import('../modules/network/views/PageNetworkDetail.vue'),
+  },
+  {
+    path: '/network/:id/edit',
+    component: () => import('../modules/network/views/PageNetworkUpdate.vue'),
+  },
+  {
+    path: '/network/create',
+    component: () => import('../modules/network/views/PageNetworkCreate.vue'),
   },
   {
     path: '/:pathMatch(.*)*',
