@@ -132,16 +132,6 @@
             "timeout": 20
           }
         ]
-      },
-      {
-        "matcher": "compact",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/session-context.mjs\"",
-            "timeout": 20
-          }
-        ]
       }
     ]
   }

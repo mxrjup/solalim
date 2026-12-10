@@ -12,7 +12,7 @@ Plateforme web de Solalim (Groupe ISIA et CIVAM, chaire REINE). Projet de fin d'
 | `docker-compose.dev.yml` | Environnement de développement |
 | `docker-compose.yml` | Environnement de production |
 | `.github/` | CI, release, templates, Dependabot, CODEOWNERS |
-| `CLAUDE.md`, `.claude/` | Consignes pour Claude Code |
+| `CLAUDE.md`, `.claude/`, `docs/` | Consignes pour Claude Code (voir `docs/claude-code.md`) |
 
 ## Lancer l'application (développement)
 
