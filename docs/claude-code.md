@@ -27,18 +27,25 @@ Quand `CLAUDE_CODE_REMOTE=true` (session Claude Code sur le web) :
 
 - `cloud-setup.mjs` (appelé au `startup` et au `resume`) lance `npm ci` dans `front/` et `back/` (sans binaire Cypress ni husky, comme la CI), puis installe `graphify` (`uv tool install graphifyy` et `graphify install --platform claude`) et ajoute son dossier au `PATH` des commandes suivantes. `npm ci` est sauté si `package-lock.json` n'a pas changé. Une étape qui échoue est signalée dans le contexte de session, sans bloquer la session. En local, le script ne fait rien.
 - `pr-review.mjs` n'appelle pas `claude -p` (un `claude` lancé dans une session cloud n'a pas de connexion). Il bloque la création de la PR une fois par branche et demande à l'agent de la session de lancer le subagent `code-reviewer` du projet. Une fois les points bloquants corrigés, la même commande passe.
-- Limite : un thread cloud d'un projet claude.ai et une session avec plusieurs dépôts ne lisent pas les hooks de `.claude/settings.json` (ni lint, ni garde de PR, ni revue). Pour ces threads, l'installation passe par le script d'environnement `scripts/cloud-env-setup.sh` (voir plus bas). Les hooks restent disponibles dans un thread lancé sur ta machine (Remote Control).
+- Limite : un thread cloud d'un projet claude.ai et une session avec plusieurs dépôts ne lisent pas les hooks de `.claude/settings.json` (ni lint, ni garde de PR, ni revue). Pour ces threads, le script d'environnement `scripts/cloud-env-setup.sh` installe les dépendances et copie les hooks dans les réglages utilisateur de la VM (voir plus bas). Les hooks restent disponibles dans un thread lancé sur ta machine (Remote Control).
 
 ### Script d'environnement cloud (une fois, par Marius)
 
-`scripts/cloud-env-setup.sh` fait en cloud la même installation que `cloud-setup.mjs` : `npm ci` dans `front/` et `back/`, `graphify` (lien dans `/usr/local/bin`), et en option les plugins (`INSTALL_PLUGINS=1`). Il tourne en root, après le clonage du dépôt, et sort toujours avec le code 0. Pour l'activer : claude.ai/code, réglages du projet, Environment, choisir ou créer un environnement, ligne **Setup script**, puis coller :
+`scripts/cloud-env-setup.sh` fait en cloud la même installation que `cloud-setup.mjs` : `npm ci` dans `front/` et `back/`, `graphify` (lien dans `/usr/local/bin`), et en option les plugins (`INSTALL_PLUGINS=1`). Il fait aussi deux choses pour que les threads de projet agissent comme en local :
+
+- **Hooks** : `cloud-user-hooks.mjs` copie les hooks de `.claude/settings.json` dans `~/.claude/settings.json` de la VM. Un hook défini dans deux fichiers de réglages ne tourne qu'une fois : pas de doublon dans une session cloud qui lit les deux. Ce point n'est pas écrit dans la doc pour les threads de projet : à vérifier (voir plus bas).
+- **Identité git** : si `GIT_USER_NAME` et `GIT_USER_EMAIL` sont donnés, le script les met dans `git config --global`. Sans cela, les commits cloud sont faits au nom de « Claude », ce que `CLAUDE.md` interdit.
+
+Il tourne en root, après le clonage du dépôt, et sort toujours avec le code 0. Pour l'activer : claude.ai/code, réglages du projet, Environment, choisir ou créer un environnement, ligne **Setup script**, puis coller (avec ton nom GitHub et ton e-mail noreply) :
 
 ```bash
 #!/bin/bash
 script="$(find / -xdev -maxdepth 5 -path '*/scripts/cloud-env-setup.sh' 2>/dev/null | head -1)"
-[ -n "$script" ] && bash "$script"
+[ -n "$script" ] && GIT_USER_NAME="ton-pseudo" GIT_USER_EMAIL="ID+ton-pseudo@users.noreply.github.com" bash "$script"
 exit 0
 ```
+
+Vérifier dans un nouveau thread : écrire dans `.env` doit être bloqué par le hook `protect-files`, et `git config user.name` doit donner ton pseudo.
 
 Les plugins `ponytail` et `agent-skills` se règlent plutôt sur le compte claude.ai (claude.ai/customize/plugins) : les threads cloud les chargent seuls.
 - Les marketplaces de `extraKnownMarketplaces` ne sont pas ajoutées dans un environnement hébergé : les plugins se règlent sur le compte claude.ai.

@@ -2,6 +2,7 @@
 # Setup script for the claude.ai/code cloud environment (see docs/claude-code.md, "Sessions cloud").
 # Project threads do not run the hooks of .claude/settings.json, so this script does the same work once per environment.
 # Runs as root after the repository is cloned. Always exits 0: a failed step must not stop the session from starting.
+# Optional: GIT_USER_NAME and GIT_USER_EMAIL set the git identity of commits (cloud commits are made as "Claude" otherwise).
 # Optional: INSTALL_PLUGINS=1 also installs ponytail and agent-skills at user scope. Leave it off when the plugins are
 # already enabled on the claude.ai account (claude.ai/customize/plugins), which is the supported way for cloud threads.
 
@@ -31,6 +32,15 @@ plugins_install() {
   claude plugin install ponytail --marketplace DietrichGebert/ponytail --scope user
   claude plugin install agent-skills --marketplace addyosmani/agent-skills --scope user
 }
+
+# Hooks: copy the repo hooks into the user-level settings of this VM (cloud project threads skip the repo settings).
+node "$ROOT/scripts/cloud-user-hooks.mjs" "$ROOT/.claude/settings.json" "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/settings.json" || true
+
+# Git identity: the project rule is "commits under the GitHub name of the person, never under a Claude account".
+if [ -n "$GIT_USER_NAME" ] && [ -n "$GIT_USER_EMAIL" ]; then
+  git config --global user.name "$GIT_USER_NAME"
+  git config --global user.email "$GIT_USER_EMAIL"
+fi
 
 npm_ci front &
 npm_ci back &
