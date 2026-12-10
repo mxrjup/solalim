@@ -38,5 +38,9 @@ Langue de l'équipe : français. Écrire les messages aux humains en français s
 - Avant `gh pr create` :
   - `pr-tests.mjs` lance `vitest` (si `front/` change) et `jest` (si `back/` change). Si un test échoue, la PR est bloquée. Ne jamais ignorer ni supprimer un test pour passer.
   - `pr-review.mjs` lance un agent séparé (`claude -p`) qui utilise le skill `code-review`. S'il trouve un problème bloquant, la PR est bloquée une fois avec le rapport. Corriger puis relancer. Le même commit n'est relu qu'une fois.
+- Avant chaque `Edit`/`Write` : `protect-files.mjs` bloque `.env*` (sauf `.env.example`), `.git/`, `package-lock.json`, `back/generated/` et les migrations Prisma déjà fusionnées.
+- Avant chaque commande Bash : `guard-bash.mjs` bloque `rm -rf` large, `git push` vers `main` ou `development`, push forcé, `--no-verify`, `git reset --hard`, `git clean -f`, `prisma migrate reset`, `docker compose down -v`, `DROP`/`TRUNCATE`.
+- Après une modification de `schema.prisma` : `prisma-reminder.mjs` rappelle de créer la migration dans la même PR.
+- Au démarrage : `session-context.mjs` donne la branche, les derniers commits, l'état de `node_modules` et l'identité git. Après un compactage, il redonne les sections « Commandes de contrôle », « Flux Git » et « Règles » de ce fichier.
 - Il faut avoir lancé `npm ci` dans `front/` et `back/`. Sinon les tests bloquent la PR.
 - La revue coûte des jetons (plafond de 3 $ par revue). Si `claude` n'est pas connecté, la revue est ignorée et la PR n'est pas bloquée.
