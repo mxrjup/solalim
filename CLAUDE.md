@@ -32,3 +32,11 @@ Langue de l'équipe : français. Écrire les messages aux humains en français s
 - Les tests unitaires du back ne chargent pas le vrai paquet `minio` (une de ses dépendances est un module ESM) : il est remplacé par `back/test/mocks/minio.ts`.
 - Failles npm : `overrides` dans `back/package.json` et `front/package.json`. Ne pas les retirer sans lancer `npm audit`. Reste `stream-json` via `minio` (non utilisé par minio, voir PR).
 - `docker-compose.dev.yml` lance `prisma migrate dev` au démarrage du back.
+
+# Hooks Claude Code (`.claude/hooks/`, déclarés dans `.claude/settings.json`)
+- Après chaque `Edit`/`Write` : `lint-changed.mjs` lance eslint sur le seul fichier modifié (front ou back). Pas de `--fix`. Si eslint échoue, corriger tout de suite.
+- Avant `gh pr create` :
+  - `pr-tests.mjs` lance `vitest` (si `front/` change) et `jest` (si `back/` change). Si un test échoue, la PR est bloquée. Ne jamais ignorer ni supprimer un test pour passer.
+  - `pr-review.mjs` lance un agent séparé (`claude -p`) qui utilise le skill `code-review`. S'il trouve un problème bloquant, la PR est bloquée une fois avec le rapport. Corriger puis relancer. Le même commit n'est relu qu'une fois.
+- Il faut avoir lancé `npm ci` dans `front/` et `back/`. Sinon les tests bloquent la PR.
+- La revue coûte des jetons (plafond de 3 $ par revue). Si `claude` n'est pas connecté, la revue est ignorée et la PR n'est pas bloquée.
