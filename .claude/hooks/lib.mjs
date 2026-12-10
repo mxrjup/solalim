@@ -58,12 +58,14 @@ export function run(cmd, args, { cwd, timeoutMs = 300_000, env = {}, input } = {
 
 export function git(args, cwd) {
   const r = spawnSync('git', args, { cwd, encoding: 'utf8' })
-  return r.status === 0 ? r.stdout.trim() : ''
+  // Seulement la fin de ligne finale : un trim() mangerait l'espace de tête de « git status --porcelain ».
+  return r.status === 0 ? r.stdout.replace(/\s+$/, '') : ''
 }
 
 /** Branche de base de la PR : --base/-B de la commande, sinon origin/development, sinon origin/main. */
 export function baseRef(command, cwd) {
-  const m = /(?:--base|-B)[ =]+["']?([\w./-]+)/.exec(command || '')
+  const unquoted = (command || '').replace(/"(?:[^"\\]|\\.)*"|'[^']*'/g, '""')
+  const m = /(?:^|\s)(?:--base|-B)[ =]+([\w./-]+)/.exec(unquoted)
   const candidates = [m && `origin/${m[1]}`, m && m[1], 'origin/development', 'origin/main'].filter(Boolean)
   return candidates.find((ref) => git(['rev-parse', '--verify', '--quiet', ref], cwd)) || null
 }
@@ -73,7 +75,7 @@ export function changedFiles(base, cwd) {
   const committed = base ? git(['diff', '--name-only', `${base}...HEAD`], cwd) : ''
   const dirty = git(['status', '--porcelain'], cwd)
     .split('\n')
-    .map((l) => l.slice(3).replace(/^.* -> /, ''))
+    .map((l) => l.slice(3).replace(/^.* -> /, '').replace(/^"(.*)"$/, '$1'))
     .join('\n')
   return [...new Set(`${committed}\n${dirty}`.split('\n').filter(Boolean))]
 }
@@ -94,4 +96,33 @@ export function allow(event, context) {
     )
   }
   process.exit(0)
+}
+
+/**
+ * Lit le rapport de la revue. Rend null s'il n'y a pas de verdict sur la DERNIÈRE ligne.
+ * La PR est bloquée si le verdict est PROBLEMES, ou si la section « Bloquant » n'est pas vide
+ * (même quand le verdict dit OK : on ne fait pas confiance au verdict seul).
+ */
+export function parseReview(raw) {
+  const lines = raw.replace(ANSI, '').trim().split('\n')
+  const last = lines.length - 1
+  const m = /^\W*VERDICT:\s*(OK|PROBLEMES)\W*$/i.exec(lines[last]?.trim() ?? '')
+  if (!m) return null
+  const verdict = m[1].toUpperCase()
+  const bodyLines = lines.slice(0, last)
+  const start = bodyLines.findIndex((l) => /^#{1,6}\s*bloquant/i.test(l.trim()))
+  let section = ''
+  if (start >= 0) {
+    const rest = bodyLines.slice(start + 1)
+    const end = rest.findIndex((l) => /^#{1,6}\s/.test(l.trim()))
+    section = (end >= 0 ? rest.slice(0, end) : rest).join('\n')
+  }
+  const plain = section.replace(/[*_`>\s-]+/g, ' ').trim()
+  const sectionHasItems = plain !== '' && !/^(rien|aucun|aucune|néant|none|n\/a)\b/i.test(plain)
+  return {
+    verdict,
+    body: bodyLines.join('\n').trim(),
+    blocking: verdict === 'PROBLEMES' || sectionHasItems,
+    verdictContradicted: verdict === 'OK' && sectionHasItems,
+  }
 }

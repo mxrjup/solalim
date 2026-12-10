@@ -31,7 +31,8 @@ const results = await Promise.all(
     const dir = path.join(root, s.area)
     // Le client Prisma n'est pas versionné : les tests du back en ont besoin.
     if (s.area === 'back' && !existsSync(path.join(dir, 'generated', 'prisma'))) {
-      await run('npx', ['--no-install', 'prisma', 'generate'], { cwd: dir, timeoutMs: 120_000 })
+      const gen = await run('npx', ['--no-install', 'prisma', 'generate'], { cwd: dir, timeoutMs: 120_000 })
+      if (gen.code !== 0) return { ...s, code: 1, timedOut: gen.timedOut, out: `"prisma generate" a échoué :\n${gen.out}` }
     }
     return { ...s, ...(await run('npx', s.args, { cwd: dir, timeoutMs: 280_000 })) }
   }),

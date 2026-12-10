@@ -7,7 +7,7 @@
 //  - Claude absent, pas connecté ou en erreur : la PR n'est pas bloquée (on prévient l'agent).
 import { mkdirSync, existsSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
-import { allow, baseRef, block, git, projectDir, readInput, run, tail } from './lib.mjs'
+import { allow, baseRef, block, git, parseReview, projectDir, readInput, run, tail } from './lib.mjs'
 
 if (process.env.CLAUDE_PR_REVIEW_RUNNING) allow('PreToolUse') // pas de boucle
 
@@ -52,7 +52,8 @@ const r = await run(
 )
 
 const report = r.out.replace(/\u001b\[[0-9;]*[A-Za-z]/g, '').trim()
-if (r.code !== 0 || r.timedOut || !/VERDICT: (OK|PROBLEMES)/.test(report)) {
+const review = parseReview(report)
+if (r.code !== 0 || r.timedOut || !review) {
   allow(
     'PreToolUse',
     `Revue automatique non terminée (${r.timedOut ? 'délai dépassé' : 'erreur ou pas de verdict'}). La PR n'est pas bloquée. Fin de la sortie :\n${tail(report, 15)}`,
@@ -62,10 +63,9 @@ if (r.code !== 0 || r.timedOut || !/VERDICT: (OK|PROBLEMES)/.test(report)) {
 mkdirSync(cacheDir, { recursive: true })
 writeFileSync(stamp, new Date().toISOString())
 
-const body = report.replace(/\n?VERDICT: (OK|PROBLEMES)\s*$/, '').trim()
-if (/VERDICT: OK/.test(report)) {
-  allow('PreToolUse', `Revue de code (skill code-review) : rien de bloquant.\n\n${body}`)
+if (!review.blocking) {
+  allow('PreToolUse', `Revue de code (skill code-review) : rien de bloquant.\n\n${review.body}`)
 }
 block(
-  `PR bloquée une fois : la revue de code (skill code-review) a trouvé des problèmes.\n\n${body}\n\nCorriger les points bloquants et faire un commit, puis relancer la création de la PR. Si un point est faux ou voulu, relancer la même commande sans changer le code : la revue ne sera pas refaite pour ce commit.`,
+  `PR bloquée une fois : la revue de code (skill code-review) a trouvé des problèmes${review.verdictContradicted ? " (le verdict disait OK, mais la section Bloquant n'est pas vide)" : ''}.\n\n${review.body}\n\nCorriger les points bloquants et faire un commit, puis relancer la création de la PR. Si un point est faux ou voulu, relancer la même commande sans changer le code : la revue ne sera pas refaite pour ce commit.`,
 )
