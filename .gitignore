@@ -7,3 +7,5 @@ dist/
 # Claude Code (fichiers personnels)
 .claude/settings.local.json
 CLAUDE.local.md
+# graphify (graphe généré, personnel)
+graphify-out/
