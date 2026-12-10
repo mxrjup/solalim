@@ -129,7 +129,7 @@
           {
             "type": "command",
             "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/session-context.mjs\"",
-            "timeout": 20
+            "timeout": 600
           }
         ]
       }

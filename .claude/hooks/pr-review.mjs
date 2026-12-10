@@ -5,6 +5,8 @@
 //  - Aucun problème : la PR passe, le rapport est donné à l'agent.
 //  - Même commit déjà relu : pas de seconde revue (l'agent a vu le rapport et décide).
 //  - Claude absent, pas connecté ou en erreur : la PR n'est pas bloquée (on prévient l'agent).
+//  - Session cloud (CLAUDE_CODE_REMOTE=true) : un claude -p imbriqué n'a pas de connexion. Le hook bloque une fois par
+//    branche et demande à l'agent de la session de lancer lui-même la revue (subagent code-reviewer du projet).
 import { mkdirSync, existsSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { allow, baseRef, block, git, parseReview, projectDir, readInput, run, tail } from './lib.mjs'
@@ -23,9 +25,23 @@ if (!diffStat) allow('PreToolUse') // rien à relire
 // Mémoire de la revue, dans .git : rien à versionner.
 const gitDir = path.resolve(root, git(['rev-parse', '--git-dir'], root) || '.git')
 const cacheDir = path.join(gitDir, 'claude-pr-review')
-const stamp = path.join(cacheDir, head)
+const cloud = process.env.CLAUDE_CODE_REMOTE === 'true'
+// Cloud : une demande par branche. Après les corrections de la revue, le nouveau commit ne doit pas redemander une revue.
+const branch = git(['branch', '--show-current'], root) || head
+const stamp = path.join(cacheDir, cloud ? `cloud-${branch.replace(/[^\w.-]/g, '_')}` : head)
 if (existsSync(stamp)) {
-  allow('PreToolUse', 'Ce commit a déjà été relu par le subagent de revue. Pas de nouvelle revue.')
+  allow(
+    'PreToolUse',
+    cloud ? 'La revue de cette branche a déjà été demandée. Pas de nouvelle demande.' : 'Ce commit a déjà été relu par le subagent de revue. Pas de nouvelle revue.',
+  )
+}
+
+if (cloud) {
+  mkdirSync(cacheDir, { recursive: true })
+  writeFileSync(stamp, new Date().toISOString())
+  block(
+    `PR bloquée une fois : revue de code demandée (session cloud, pas de claude -p). Lancer le subagent code-reviewer sur les changements de la branche (git diff ${base}...HEAD, ${diffStat.trim()}). Règles du projet : CLAUDE.md et .claude/rules/. Il ne doit modifier aucun fichier.\nCorriger les points bloquants (bugs, failles, règle de CLAUDE.md non respectée), faire un commit, puis relancer la même commande de création de PR. La revue ne sera pas redemandée pour cette branche. Si un point est faux ou voulu, relancer sans changer le code.`,
+  )
 }
 
 const prompt = `Tu es le relecteur d'une pull request. Utilise le skill code-review (outil Skill, niveau medium) sur les changements de la branche courante par rapport à ${base} (git diff ${base}...HEAD, ${diffStat.trim()}). Règles du projet : CLAUDE.md et .claude/rules/. Ne modifie aucun fichier.
