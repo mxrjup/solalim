@@ -5,8 +5,9 @@ paths:
 ---
 # Règles back
 - NestJS : un dossier par module (`controller`, `service`, `module`, `dto`, `mapper`).
-- Les DTO d'entrée utilisent `class-validator`. Ne pas copier les anciens DTO sans validation.
-- Pas de `any` ni de `{}` comme type. Le lint est strict (`npx eslint`).
+- Les DTO d'entrée utilisent `class-validator`. Les anciens DTO n'ont pas de validation : ne pas les copier.
+- Pas de `any` ni de `{}` comme type. Le lint est strict.
 - Toute route qui crée, modifie ou supprime doit être protégée dès que l'authentification existe.
 - Si `schema.prisma` change : suivre le skill `prisma-migration`.
-- Vérifier avec : `cd back && npx prisma generate && npx eslint "{src,apps,libs,test}/**/*.ts" && npx jest && npm run build`.
+- Les tests unitaires ne chargent pas le vrai paquet `minio` (une de ses dépendances est un module ESM) : `back/test/mocks/minio.ts` le remplace.
+- `docker-compose.dev.yml` lance `prisma migrate dev` au démarrage du back.

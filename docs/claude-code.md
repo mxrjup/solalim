@@ -1,0 +1,42 @@
+# Claude Code dans Solalim
+
+Ce document est pour les humains. `CLAUDE.md` ne garde que ce que Claude doit savoir à chaque session.
+
+## Plugins
+
+- `ponytail` (code minimal) et `agent-skills` (cycle spec → plan → build → review → ship, d'Addy Osmani). Ils sont déclarés dans `.claude/settings.json`.
+- Installation, une seule fois par clone : ouvrir `claude`, accepter la confiance du dossier, puis lancer `make claude-plugins` dans un terminal. Ensuite `/reload-plugins`.
+- `graphify` (graphe de code) n'est pas un plugin : c'est un outil Python officiel (Graphify-Labs/graphify). Une fois par machine : `make graphify` (il faut `uv`). Il installe un skill dans `~/.claude`, sans hook. Dans `claude`, lancer `/graphify .` crée le graphe dans `graphify-out/` (ignoré par git).
+- Ces plugins viennent de dépôts tiers et peuvent lancer du code. Ne pas changer leur version sans relire. Mise à jour automatique : désactivée.
+
+## Hooks (`.claude/hooks/`, déclarés dans `.claude/settings.json`)
+
+| Quand | Script | Effet |
+| --- | --- | --- |
+| Après `Edit`/`Write` | `lint-changed.mjs` | eslint sur le seul fichier modifié (sans `--fix`). |
+| Après `Edit`/`Write` | `prisma-reminder.mjs` | Si `schema.prisma` change : rappel de créer la migration dans la même PR. |
+| Avant `Edit`/`Write` | `protect-files.mjs` | Bloque `.env*` (sauf `.env.example`), `.git/`, `package-lock.json`, `back/generated/` et les migrations Prisma déjà fusionnées. |
+| Avant une commande Bash | `guard-bash.mjs` | Bloque `rm -rf` large, `git push` vers `main` ou `development`, push forcé, `--no-verify`, `git reset --hard`, `git clean -f`, `prisma migrate reset`, `docker compose down -v`, `DROP`/`TRUNCATE`. |
+| Avant `gh pr create` | `pr-tests.mjs` | Lance `vitest` (si `front/` change) et `jest` (si `back/` change). Un test qui échoue bloque la PR. |
+| Avant `gh pr create` | `pr-review.mjs` | Lance un agent séparé (`claude -p`) avec le skill `code-review`. Un problème bloquant bloque la PR une fois, avec le rapport. Le même commit n'est relu qu'une fois. |
+| Au démarrage | `session-context.mjs` | Donne la branche, les derniers commits, l'état de `node_modules` et l'identité git. |
+
+Points à connaître :
+
+- Il faut avoir lancé `npm ci` dans `front/` et `back/`. Sinon les tests bloquent la PR.
+- Les gardes sont un filet contre les erreurs, pas une barrière : une commande écrite pour les contourner peut passer. Les écritures par Bash (`echo >> .env`) ne passent pas par `protect-files.mjs`.
+- La revue coûte des jetons (plafond de 3 $ par revue). Si `claude` n'est pas connecté, la revue est ignorée et la PR n'est pas bloquée.
+- Tests des hooks : `node --test .claude/hooks/hooks.test.mjs`. À relancer après un changement dans `.claude/hooks/`.
+- Après un compactage, Claude Code relit lui-même `CLAUDE.md`. Le projet n'a donc pas de hook de rappel.
+
+## Subagents de revue (`.claude/agents/`)
+
+- `code-reviewer`, `security-auditor`, `accessibility-tester` viennent de VoltAgent/awesome-claude-code-subagents (licence MIT, voir `.claude/agents/NOTICE.md`). Ils lisent le code et ne le modifient pas.
+- Les lancer avec : « utilise le subagent security-auditor sur les changements de la branche ».
+- `accessibility-tester` parle de WCAG, mais le projet suit le RGAA : citer le critère RGAA dans le rapport. `security-auditor` est écrit pour des audits larges (SOC 2, ISO) : lui demander de se limiter au code de la branche.
+- Ne pas changer ces fichiers sans relire le prompt. Ils sont du texte de tiers.
+
+## Règles et skills du projet
+
+- `.claude/rules/` : règles qui se chargent seulement quand Claude touche les fichiers concernés (front, back, dépendances).
+- `.claude/skills/` : `prisma-migration` (changer le schéma) et `release` (publier une version, à lancer à la main).
