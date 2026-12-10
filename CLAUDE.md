@@ -28,6 +28,7 @@ Langue de l'équipe : français. Écrire les messages aux humains en français s
 # Plugins Claude Code
 - Plugins du projet : `ponytail` (code minimal) et `agent-skills` (cycle spec → plan → build → review → ship, d'Addy Osmani). Ils sont déclarés dans `.claude/settings.json`.
 - Installation, une seule fois par clone : ouvrir `claude`, accepter la confiance du dossier, puis lancer `make claude-plugins` dans un terminal. Ensuite `/reload-plugins`.
+- `graphify` (graphe de code) n'est pas un plugin : c'est un outil Python officiel (Graphify-Labs/graphify). Une fois par machine : `make graphify` (il faut `uv`). Il installe un skill dans `~/.claude`, sans hook. Dans `claude`, lancer `/graphify .` pour créer le graphe, qui va dans `graphify-out/` (ignoré par git).
 - Ces plugins viennent de dépôts tiers et peuvent lancer du code. Ne pas changer leur version sans relire. Mise à jour automatique : désactivée.
 
 # Pièges connus
