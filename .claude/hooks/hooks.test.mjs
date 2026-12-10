@@ -145,3 +145,41 @@ test('cloudSetup : rien en local, installation et PATH en cloud', async () => {
     Object.assign(process.env, saved)
   }
 })
+
+test('scripts/cloud-env-setup.sh : npm ci, stamp, lien graphify, plugins en option, exit 0', () => {
+  const root = mkdtempSync(path.join(tmpdir(), 'hooks-'))
+  const bin = path.join(root, 'bin')
+  const link = path.join(root, 'link')
+  const uvBin = path.join(root, 'uvbin')
+  const log = path.join(root, 'calls.log')
+  for (const d of [bin, link, uvBin, path.join(root, 'scripts')]) mkdirSync(d, { recursive: true })
+  const fake = (dir, name, body) => {
+    writeFileSync(path.join(dir, name), `#!/bin/sh\necho "${name} $*" >> "${log}"\n${body}\n`)
+    chmodSync(path.join(dir, name), 0o755)
+  }
+  fake(bin, 'npm', 'mkdir -p node_modules')
+  fake(bin, 'claude', 'exit 0')
+  fake(bin, 'uv', `[ "$2" = dir ] && echo "${uvBin}"; exit 0`)
+  fake(uvBin, 'graphify', 'exit 0')
+  for (const area of ['front', 'back']) {
+    mkdirSync(path.join(root, area))
+    writeFileSync(path.join(root, area, 'package-lock.json'), '{}')
+  }
+  writeFileSync(path.join(root, 'scripts', 'cloud-env-setup.sh'), readFileSync(path.join(here, '..', '..', 'scripts', 'cloud-env-setup.sh')))
+  const setup = (extra = {}) =>
+    spawnSync('bash', [path.join(root, 'scripts', 'cloud-env-setup.sh')], {
+      encoding: 'utf8',
+      env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, BIN_LINK_DIR: link, ...extra },
+    })
+  const calls = () => readFileSync(log, 'utf8').split('\n').filter(Boolean)
+
+  assert.equal(setup().status, 0)
+  assert.equal(calls().filter((l) => l.startsWith('npm ci')).length, 2)
+  assert.ok(existsSync(path.join(root, 'front', 'node_modules', '.cloud-setup-hash')))
+  assert.ok(existsSync(path.join(link, 'graphify')))
+  assert.ok(calls().includes('graphify install --platform claude'))
+  assert.equal(calls().some((l) => l.startsWith('claude')), false) // plugins : désactivés par défaut
+
+  assert.equal(setup({ INSTALL_PLUGINS: '1' }).status, 0)
+  assert.equal(calls().filter((l) => l.startsWith('claude plugin install')).length, 2)
+})
