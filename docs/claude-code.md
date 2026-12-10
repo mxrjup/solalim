@@ -18,8 +18,30 @@ Ce document est pour les humains. `CLAUDE.md` ne garde que ce que Claude doit sa
 | Avant `Edit`/`Write` | `protect-files.mjs` | Bloque `.env*` (sauf `.env.example`), `.git/`, `package-lock.json`, `back/generated/` et les migrations Prisma déjà fusionnées. |
 | Avant une commande Bash | `guard-bash.mjs` | Bloque `rm -rf` large, `git push` vers `main` ou `development`, push forcé, `--no-verify`, `git reset --hard`, `git clean -f`, `prisma migrate reset`, `docker compose down -v`, `DROP`/`TRUNCATE`. |
 | Avant `gh pr create` | `pr-tests.mjs` | Lance `vitest` (si `front/` change) et `jest` (si `back/` change). Un test qui échoue bloque la PR. |
-| Avant `gh pr create` | `pr-review.mjs` | Lance un agent séparé (`claude -p`) avec le skill `code-review`. Un problème bloquant bloque la PR une fois, avec le rapport. Le même commit n'est relu qu'une fois. |
-| Au démarrage | `session-context.mjs` | Donne la branche, les derniers commits, l'état de `node_modules` et l'identité git. |
+| Avant `gh pr create` | `pr-review.mjs` | En local : lance un agent séparé (`claude -p`) avec le skill `code-review`. Un problème bloquant bloque la PR une fois, avec le rapport. Le même commit n'est relu qu'une fois. En cloud : voir « Sessions cloud ». |
+| Au démarrage | `session-context.mjs` | Donne la branche, les derniers commits, l'état de `node_modules` et l'identité git. En cloud, appelle d'abord `cloud-setup.mjs`. |
+
+## Sessions cloud
+
+Quand `CLAUDE_CODE_REMOTE=true` (session Claude Code sur le web) :
+
+- `cloud-setup.mjs` (appelé au `startup` et au `resume`) lance `npm ci` dans `front/` et `back/` (sans binaire Cypress ni husky, comme la CI), puis installe `graphify` (`uv tool install graphifyy` et `graphify install --platform claude`) et ajoute son dossier au `PATH` des commandes suivantes. `npm ci` est sauté si `package-lock.json` n'a pas changé. Une étape qui échoue est signalée dans le contexte de session, sans bloquer la session. En local, le script ne fait rien.
+- `pr-review.mjs` n'appelle pas `claude -p` (un `claude` lancé dans une session cloud n'a pas de connexion). Il bloque la création de la PR une fois par branche et demande à l'agent de la session de lancer le subagent `code-reviewer` du projet. Une fois les points bloquants corrigés, la même commande passe.
+- Limite : un thread cloud d'un projet claude.ai et une session avec plusieurs dépôts ne lisent pas les hooks de `.claude/settings.json` (ni lint, ni garde de PR, ni revue). Pour ces threads, l'installation passe par le script d'environnement `scripts/cloud-env-setup.sh` (voir plus bas). Les hooks restent disponibles dans un thread lancé sur ta machine (Remote Control).
+
+### Script d'environnement cloud (une fois, par Marius)
+
+`scripts/cloud-env-setup.sh` fait en cloud la même installation que `cloud-setup.mjs` : `npm ci` dans `front/` et `back/`, `graphify` (lien dans `/usr/local/bin`), et en option les plugins (`INSTALL_PLUGINS=1`). Il tourne en root, après le clonage du dépôt, et sort toujours avec le code 0. Pour l'activer : claude.ai/code, réglages du projet, Environment, choisir ou créer un environnement, ligne **Setup script**, puis coller :
+
+```bash
+#!/bin/bash
+script="$(find / -xdev -maxdepth 5 -path '*/scripts/cloud-env-setup.sh' 2>/dev/null | head -1)"
+[ -n "$script" ] && bash "$script"
+exit 0
+```
+
+Les plugins `ponytail` et `agent-skills` se règlent plutôt sur le compte claude.ai (claude.ai/customize/plugins) : les threads cloud les chargent seuls.
+- Les marketplaces de `extraKnownMarketplaces` ne sont pas ajoutées dans un environnement hébergé : les plugins se règlent sur le compte claude.ai.
 
 Points à connaître :
 
