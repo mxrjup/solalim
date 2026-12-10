@@ -19,6 +19,7 @@ Langue de l'équipe : français. Écrire les messages aux humains en français s
 - Une release = PR `development` → `main` en merge commit, puis tag `vX.Y.Z` sur `main`.
 
 # Règles
+- Tous les commits et toutes les PR sont faits sous le nom GitHub de la personne qui lance Claude, jamais sous un compte « Claude ». Avant de committer, vérifier `git config user.name` et `git config user.email`. Ne pas ajouter de ligne `Co-Authored-By: Claude`.
 - Si `back/prisma/schema.prisma` change : créer la migration dans la même PR (`npx prisma migrate dev --name <sujet>`). Ne jamais modifier une migration déjà fusionnée.
 - Aucun secret dans le dépôt. Lire `.env.example`, jamais `.env`.
 - Une page touchée doit rester conforme au RGAA.

@@ -42,6 +42,10 @@ jobs:
       - uses: anthropics/claude-code-action@d305b0f28abc435c6c13fb5a49abec683fbfc74f # v1.0.296
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          # Les commits faits par Claude sont ecrits sous le nom GitHub de Marius (mxrjup), pas sous claude[bot].
+          # Pas de signature par l'App GitHub (use_commit_signing reste a false).
+          bot_name: mxrjup
+          bot_id: '126407220'
           # Limites de cout et de droits. Ajouter des commandes precises, jamais Bash(git:*) ou Write.
           claude_args: |
             --max-turns 8
