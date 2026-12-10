@@ -38,8 +38,9 @@
 
   function onFileChange(event: Event) {
     const target = event.target as HTMLInputElement
-    if (target.files && target.files.length > 0) {
-      emit('file-change', target.files[0])
+    const file = target.files?.[0]
+    if (file) {
+      emit('file-change', file)
     }
   }
 </script>
