@@ -16,6 +16,11 @@ updates:
       # 1.6.28 demande TypeScript 6 (le projet est en TypeScript 5.9)
       - dependency-name: '@vitest/eslint-plugin'
         versions: ['>=1.6.28']
+      # Vitest 5 et commitlint 21 : a faire avec la reparation des tests (issue #3) et le hook de commit
+      - dependency-name: vitest
+        update-types: ['version-update:semver-major']
+      - dependency-name: '@commitlint/*'
+        update-types: ['version-update:semver-major']
     open-pull-requests-limit: 5
     commit-message:
       prefix: chore
