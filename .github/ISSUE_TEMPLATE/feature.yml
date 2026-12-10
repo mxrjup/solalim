@@ -1,0 +1,33 @@
+name: Fonctionnalité
+description: Proposer une nouvelle fonction
+labels: [feature]
+body:
+  - type: textarea
+    id: description
+    attributes:
+      label: Description
+      description: Quel besoin cette fonction couvre-t-elle ? Qui l'utilise ?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Parcours de l'utilisateur
+      description: Étapes de l'utilisateur, de bout en bout.
+    validations:
+      required: false
+  - type: textarea
+    id: expected
+    attributes:
+      label: Résultat attendu
+    validations:
+      required: true
+  - type: textarea
+    id: criteria
+    attributes:
+      label: Critères d'acceptation
+      description: Une liste de cases à cocher.
+      placeholder: |
+        - [ ] ...
+    validations:
+      required: true

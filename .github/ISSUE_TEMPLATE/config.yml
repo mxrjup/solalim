@@ -1,0 +1,6 @@
+blank_issues_enabled: false
+# contact_links: ajouter ici le lien vers le canal Teams du client quand il existe.
+# contact_links:
+#   - name: Canal Teams du projet
+#     url: https://teams.microsoft.com/...
+#     about: Questions au client (ISIA / CIVAM)
