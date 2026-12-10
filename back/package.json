@@ -78,5 +78,9 @@
     ],
     "coverageDirectory": "../coverage",
     "testEnvironment": "node"
+  },
+  "overrides": {
+    "effect": "^3.22.6",
+    "decode-uri-component": "^0.5.1"
   }
 }
