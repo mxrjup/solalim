@@ -1,9 +1,10 @@
-.PHONY: help install dev dev-front dev-back build-prod start-prod stop-prod logs clean
+.PHONY: help install claude-plugins dev dev-front dev-back build-prod start-prod stop-prod logs clean
 
 # Affiche l'aide par défaut
 help:
 	@echo "Commandes disponibles :"
 	@echo "  make install      : Installe les dépendances locales (npm install)"
+	@echo "  make claude-plugins : Installe les plugins Claude Code du projet (ponytail, agent-skills)"
 	@echo "  make dev          : Lance tout l'environnement de DEV avec Docker (Front, Back, DB, MinIO)"
 	@echo "  make stop-dev     : Arrête l'environnement de DEV"
 	@echo "  make dev-db       : Lance uniquement la DB et MinIO (si vous voulez lancer front/back en local)"
@@ -16,6 +17,10 @@ install:
 	cd front && npm install \
 	&& cd ../back && npm install
 	
+claude-plugins:
+	claude plugin install ponytail --marketplace DietrichGebert/ponytail --scope project
+	claude plugin install agent-skills --marketplace addyosmani/agent-skills --scope project
+
 dev:
 	docker-compose -f docker-compose.dev.yml up --build
 	

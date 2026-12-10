@@ -25,6 +25,11 @@ Langue de l'équipe : français. Écrire les messages aux humains en français s
 - Une page touchée doit rester conforme au RGAA.
 - Node : front = 22, back = 24 (voir `.nvmrc` de chaque dossier).
 
+# Plugins Claude Code
+- Plugins du projet : `ponytail` (code minimal) et `agent-skills` (cycle spec → plan → build → review → ship, d'Addy Osmani). Ils sont déclarés dans `.claude/settings.json`.
+- Installation, une seule fois par clone : ouvrir `claude`, accepter la confiance du dossier, puis lancer `make claude-plugins` dans un terminal. Ensuite `/reload-plugins`.
+- Ces plugins viennent de dépôts tiers et peuvent lancer du code. Ne pas changer leur version sans relire. Mise à jour automatique : désactivée.
+
 # Pièges connus
 - L'authentification n'existe pas encore. Les formulaires login et register font un `console.log`. Aucune route n'est protégée.
 - L'URL des images est écrite en dur (`http://localhost/image`). Ne pas copier ce motif.
