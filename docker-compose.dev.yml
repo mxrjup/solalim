@@ -1,4 +1,4 @@
-# Développement : make dev. Il faut un .env à la racine (cp .env.example .env).
+# Development: make dev. Needs a .env at the repo root (cp .env.example .env).
 services:
 
   solalim-db:

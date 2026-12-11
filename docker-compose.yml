@@ -1,5 +1,5 @@
-# Production : make build-prod puis make start-prod. Il faut un .env à la racine.
-# Seul nginx est publié : la base, MinIO et le back restent sur le réseau interne.
+# Production: make build-prod then make start-prod. Needs a .env at the repo root.
+# Only nginx is published: the database, MinIO and the back stay on the internal network.
 services:
 
   nginx:
