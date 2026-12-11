@@ -1,5 +1,5 @@
 <script setup lang="ts">
-  import { onMounted, onServerPrefetch } from 'vue'
+  import { onMounted } from 'vue'
   import { storeToRefs } from 'pinia'
   import { useNetworkStore } from '../store'
   import NetworkElement from './NetworkElement.vue'
@@ -11,12 +11,7 @@
     await store.fetchNetworks(page)
   }
 
-  // SSR: appelé pendant le rendu serveur (si le composant est rendu)
-  onServerPrefetch(async () => {
-    await loadPage(currentPage.value)
-  })
 
-  // Client: fallback (utile si navigation client-only / hydration)
   onMounted(async () => {
     await loadPage(currentPage.value)
   })

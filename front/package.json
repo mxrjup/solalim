@@ -8,31 +8,22 @@
     "node": "^20.19.0 || >=22.12.0"
   },
   "scripts": {
-    "dev": "node server",
-    "build": "npm run build:client && npm run build:server",
-    "build:client": "vite build --outDir dist/client",
-    "build:server": "vite build --ssr src/entry-server.ts --outDir dist/server",
-    "preview": "cross-env NODE_ENV=production node server",
-    "serve": "NODE_ENV=production node server",
-    "check": "vue-tsc",
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
     "test:unit": "vitest",
     "prepare": "husky",
     "test:e2e": "start-server-and-test preview http://localhost:4173 'cypress run --e2e'",
     "test:e2e:dev": "start-server-and-test 'vite dev --port 4173' http://localhost:4173 'cypress open --e2e'",
-    "build-only": "vite build",
     "type-check": "vue-tsc --build",
     "lint": "eslint . --fix --cache",
     "format": "prettier --write \"src/**/*.{js,ts,vue,css,scss,md,json}\""
   },
   "dependencies": {
-    "compression": "^1.8.1",
-    "cors": "^2.8.6",
-    "express": "^5.2.1",
-    "sirv": "^3.0.2",
-    "vue": "^3.5.25",
-    "vue-router": "^4.6.4",
+    "axios": "^1.4.0",
     "pinia": "^2.0.34",
-    "axios": "^1.4.0"
+    "vue": "^3.5.25",
+    "vue-router": "^4.6.4"
   },
   "devDependencies": {
     "@commitlint/cli": "^20.3.0",
@@ -44,7 +35,6 @@
     "@vitest/eslint-plugin": "1.6.27",
     "@vue/eslint-config-prettier": "^10.2.0",
     "@vue/eslint-config-typescript": "^14.6.0",
-    "@vue/server-renderer": "^3.5.26",
     "@vue/test-utils": "^2.4.6",
     "@vue/tsconfig": "^0.9.1",
     "cypress": "^15.7.0",

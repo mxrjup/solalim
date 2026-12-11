@@ -1,5 +1,5 @@
 <script setup lang="ts">
-  import { onMounted, onServerPrefetch } from 'vue'
+  import { onMounted } from 'vue'
   import { useRoute, useRouter } from 'vue-router'
   import { storeToRefs } from 'pinia'
   import { useNetworkStore } from '../store'
@@ -16,9 +16,6 @@
     await store.fetchNetwork(id)
   }
 
-  onServerPrefetch(async () => {
-    await loadPage(id)
-  })
 
   onMounted(async () => {
     await loadPage(id)

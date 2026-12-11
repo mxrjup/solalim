@@ -1,5 +1,5 @@
 <script setup lang="ts">
-  import { onServerPrefetch, onMounted } from 'vue'
+  import { onMounted } from 'vue'
   import { useRoute } from 'vue-router'
   import FormNetwork from '../components/FormNetwork.vue'
 
@@ -17,9 +17,6 @@
     await store.fetchNetwork(id)
   }
 
-  onServerPrefetch(async () => {
-    await loadPage(id)
-  })
 
   onMounted(async () => {
     await loadPage(id)

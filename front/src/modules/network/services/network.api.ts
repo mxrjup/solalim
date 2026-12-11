@@ -2,7 +2,7 @@ import api from '../../../config/axios'
 import type { NetworkResponseDto } from '../types/NetworkResponseDto'
 import type { NetworkRequestDto } from '../types/NetworkRequestDto'
 
-const API_URL = '/api/network'
+const API_URL = '/network'
 export const networkApi = {
   async getAll(page: number = 1): Promise<NetworkResponseDto[]> {
     const { data, headers } = await api.get(`${API_URL}/page/${page}`)

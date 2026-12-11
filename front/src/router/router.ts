@@ -1,4 +1,4 @@
-import { createRouter as _createRouter, createMemoryHistory, createWebHistory } from 'vue-router'
+import { createRouter as _createRouter, createWebHistory } from 'vue-router'
 
 const routes = [
   {
@@ -53,8 +53,7 @@ const routes = [
 
 export function createRouter() {
   return _createRouter({
-    // On utilise createMemoryHistory sur le serveur et createWebHistory sur le client
-    history: import.meta.env.SSR ? createMemoryHistory() : createWebHistory(),
+    history: createWebHistory(),
     routes,
   })
 }
