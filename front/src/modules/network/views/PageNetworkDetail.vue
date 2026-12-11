@@ -29,7 +29,7 @@
     <CustomButton variant="white" to="/network">Retour à la liste</CustomButton>
     <div v-if="isLoading">Chargement...</div>
     <div v-else-if="error" class="error" role="alert">{{ error }}</div>
-    <div v-else-if="currentNetwork" class="card">
+    <div v-else-if="currentNetwork?.id === id" class="card">
       <img :src="currentNetwork.imageUrl" alt="" class="logo" />
       <h1 class="title">{{ currentNetwork.name }}</h1>
       <p class="location">{{ currentNetwork.location }}</p>
