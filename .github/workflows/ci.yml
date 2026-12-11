@@ -22,8 +22,6 @@ jobs:
     defaults:
       run:
         working-directory: front
-    env:
-      HUSKY: '0'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -34,6 +32,12 @@ jobs:
           cache: npm
           cache-dependency-path: front/package-lock.json
       - run: npm ci
+      # The PR title becomes the squash commit on development: check it, not each commit.
+      - name: Titre de PR en Conventional Commits
+        if: github.event_name == 'pull_request'
+        env:
+          TITLE: ${{ github.event.pull_request.title }}
+        run: printf '%s\n' "$TITLE" | npx commitlint
       - run: npx eslint .
       - run: npm run type-check
       - run: npx vitest run
