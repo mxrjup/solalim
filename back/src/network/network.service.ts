@@ -57,9 +57,8 @@ export class NetworkService {
     file?: Express.Multer.File,
   ): Promise<NetworkResponseDto> {
     const current = await this.findOrFail(id);
-    const imageKey = file
-      ? await this.minio.uploadImage(file)
-      : current.imageKey;
+    // Written only with a new file, so a concurrent image change is never undone.
+    const imageKey = file ? await this.minio.uploadImage(file) : undefined;
 
     let network: Network;
     try {
@@ -68,11 +67,11 @@ export class NetworkService {
         data: { ...fields(dto), imageKey },
       });
     } catch (error) {
-      if (file) await this.removeImage(imageKey);
+      if (imageKey) await this.removeImage(imageKey);
       throw toHttpError(error);
     }
 
-    if (file) await this.removeImage(current.imageKey);
+    if (imageKey) await this.removeImage(current.imageKey);
     return this.toResponse(network);
   }
 

@@ -125,7 +125,7 @@ describe('NetworkService', () => {
   });
 
   describe('update', () => {
-    it('keeps the current image when no file is sent', async () => {
+    it('leaves the image column alone when no file is sent', async () => {
       const { service, network, minio } = setup();
       network.findUnique.mockResolvedValue(row);
       network.update.mockResolvedValue(row);
@@ -138,7 +138,7 @@ describe('NetworkService', () => {
           name: 'Nouveau',
           description: null,
           location: null,
-          imageKey: 'old.png',
+          imageKey: undefined,
         },
       });
       expect(minio.uploadImage).not.toHaveBeenCalled();
