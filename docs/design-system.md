@@ -150,10 +150,20 @@ Pourquoi : Roboto 300 est trop fin pour une lecture facile. Oswald est étroite 
 
 ## 7. Points connus (pour la migration des composants)
 
-Cette version ajoute les tokens. Elle ne modifie aucun composant.
+Tous les anciens noms (`--color-1` … `--color-9`, `--main-color`) pointent vers les tokens. Seuls `CustomButton` (variantes verte et rouge) et `AppFooter` ont changé : texte blanc (`--color-text-inverse`), et fond vert uni pour le pied de page (le dégradé vers le vert clair ne permettait pas un texte lisible partout).
 
-- `variable.css` garde 3 anciennes valeurs : `--color-2` (`#2F8617`), `--color-4` (`#000000`), `--color-9` (`#FF2B2B`). `CustomButton` (variantes verte et rouge) et `AppFooter` mettent du texte noir dessus. Avec les tokens, le contraste tomberait à 3,69 (noir sur vert), 4,09 (noir sur rouge) et 2,80 (`#222` sur vert). À la migration : texte `--color-text-inverse` sur `--color-primary` et `--color-error`, puis pointer ces 3 variables vers les tokens.
+| Composant            | Paire                      | Avant                                                 | Après                      |
+| -------------------- | -------------------------- | ----------------------------------------------------- | -------------------------- |
+| `CustomButton` vert  | texte sur `--color-2`      | noir sur `#2F8617` : 4,54                             | blanc sur `#4F7100` : 5,68 |
+| `CustomButton` rouge | texte sur `--color-9`      | noir sur `#FF2B2B` : 5,63                             | blanc sur `#DD0115` : 5,13 |
+| `CustomButton` blanc | `--color-2` sur blanc      | 4,62                                                  | 5,68                       |
+| `AppFooter`          | texte et liens sur le fond | noir sur dégradé `#2F8617` → `#90E472` : 4,54 au pire | blanc sur `#4F7100` : 5,68 |
+| `BaseForm` bouton    | blanc sur `--color-2`      | 4,62                                                  | 5,68                       |
+| `NetworkElement`     | `--color-6` sur blanc      | 3,08                                                  | 5,13                       |
+
+Reste à faire :
+
 - `--main-color` passe de `#FFFEED` (crème) à blanc, et `--color-3` / `--color-5` à `#ECFCD8` (vert très clair). Changement visuel léger.
 - `PageHome` : le titre h1 a la couleur `--main-color` sur un fond `--main-color`. Il est invisible (1:1), avant et après ce changement.
-- Couleurs en dur à remplacer : `#333`, `#eee` (AppHeader), `#ccc`, `#f9f9f9` (BaseForm, ElementForm), `#666` (NetworkElement, PageNetworkDetail), `#222` (PageNetworkDetail), `black` / `white` (CustomButton, RouterButton, PageSelector…).
-- `--color-6` (texte « aucune information ») passe de 3,08 à 5,13 sur blanc.
+- `RouterButton` : au survol et sur la page active, texte blanc sur `--main-color`. Invisible avant (1,02) et après (1:1).
+- Couleurs en dur à remplacer : `#333`, `#eee` (AppHeader), `#ccc`, `#f9f9f9` (BaseForm, ElementForm), `#666` (NetworkElement, PageNetworkDetail), `#222` (PageNetworkDetail), `black` / `white` (RouterButton, PageSelector…), `red` (BaseForm).
