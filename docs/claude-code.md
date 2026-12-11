@@ -40,3 +40,5 @@ Points à connaître :
 
 - `.claude/rules/` : règles qui se chargent seulement quand Claude touche les fichiers concernés (front, back, dépendances).
 - `.claude/skills/` : `prisma-migration` (changer le schéma) et `release` (publier une version, à lancer à la main).
+
+<!-- Test: no-confirmation git flow. Safe to delete. -->
