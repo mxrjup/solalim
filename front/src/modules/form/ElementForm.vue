@@ -1,70 +1,39 @@
 <script setup lang="ts">
-  import { ref, onMounted } from 'vue'
+  import { useId } from 'vue'
 
-  const props = withDefaults(
+  withDefaults(
     defineProps<{
       title: string
-      modelValue?: string | number | boolean
-      type?: 'text' | 'number' | 'checkbox' | 'password' | 'email' | 'tel' | 'file'
+      type?: 'text' | 'file'
       obligatory?: boolean
-      id?: string
+      /** Accepted file types, for type="file". */
+      accept?: string
     }>(),
-    {
-      modelValue: '',
-      type: 'text',
-      obligatory: false,
-    },
+    { type: 'text', obligatory: false, accept: undefined },
   )
 
-  // Génère un ID unique pour l'input et la gestion de l'accessibilité
-  const inputId = ref(props.id || '')
+  const model = defineModel<string>({ default: '' })
+  const emit = defineEmits<{ (e: 'file-change', file: File | null): void }>()
 
-  onMounted(() => {
-    // On génère l'ID aléatoire uniquement côté client
-    if (!inputId.value) {
-      inputId.value = `input-${Math.random().toString(36).substr(2, 9)}`
-    }
-  })
-
-  const emit = defineEmits<{
-    (e: 'update:modelValue', value: string | number | boolean): void
-    (e: 'file-change', file: File): void
-  }>()
-
-  function updateValue(event: Event) {
-    const target = event.target as HTMLInputElement
-    emit('update:modelValue', target.value)
-  }
+  const inputId = useId()
 
   function onFileChange(event: Event) {
-    const target = event.target as HTMLInputElement
-    const file = target.files?.[0]
-    if (file) {
-      emit('file-change', file)
-    }
+    emit('file-change', (event.target as HTMLInputElement).files?.[0] ?? null)
   }
 </script>
 
 <template>
   <div class="form-element">
-    <label :for="inputId || undefined">{{ title }}</label>
+    <label :for="inputId">{{ title }}</label>
     <input
       v-if="type === 'file'"
-      :id="inputId || undefined"
+      :id="inputId"
       type="file"
+      :accept="accept"
       :required="obligatory"
       @change="onFileChange"
-      accept="image/*"
     />
-
-    <input
-      v-else
-      :id="inputId || undefined"
-      :type="type"
-      :value="modelValue"
-      :required="obligatory"
-      @input="updateValue"
-    />
+    <input v-else :id="inputId" v-model="model" :type="type" :required="obligatory" />
   </div>
 </template>
 

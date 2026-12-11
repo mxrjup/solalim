@@ -3,47 +3,38 @@
 
   const props = defineProps<{
     title: string
-    function: () => Promise<void>
+    /** Called on submit. A thrown Error's message is shown to the user. */
+    action: () => Promise<void>
     note?: string
     submitLabel?: string
   }>()
 
   const message = ref('')
-  const isError = ref(false)
+  const isSubmitting = ref(false)
 
-  const emit = defineEmits<{
-    (e: 'submit'): void
-  }>()
-
-  async function handleSubmit(e: Event) {
-    e.preventDefault()
-
+  async function handleSubmit() {
     message.value = ''
-    isError.value = false
-
+    isSubmitting.value = true
     try {
-      await props.function()
-      emit('submit')
+      await props.action()
     } catch (error: unknown) {
-      isError.value = true
-      if (error instanceof Error) {
-        message.value = error.message
-      } else {
-        message.value = String(error) || 'Une erreur est survenue lors de la soumission.'
-      }
+      message.value =
+        error instanceof Error ? error.message : 'Une erreur est survenue lors de l’envoi.'
+    } finally {
+      isSubmitting.value = false
     }
   }
 </script>
 
 <template>
-  <form @submit="handleSubmit" class="base-form">
+  <form @submit.prevent="handleSubmit" class="base-form">
     <p class="title">{{ title }}</p>
 
     <slot></slot>
 
-    <p>{{ note }}</p>
-    <p v-if="message" :class="{ 'error-msg': isError }">{{ message }}</p>
-    <button type="submit">{{ submitLabel || 'Envoyer' }}</button>
+    <p v-if="note">{{ note }}</p>
+    <p v-if="message" class="error-msg" role="alert">{{ message }}</p>
+    <button type="submit" :disabled="isSubmitting">{{ submitLabel || 'Envoyer' }}</button>
   </form>
 </template>
 
@@ -75,7 +66,7 @@
     color: var(--color-4);
   }
   .error-msg {
-    color: red;
+    color: #c00000;
     font-size: 0.9rem;
     text-align: center;
   }

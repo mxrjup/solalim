@@ -1,34 +1,30 @@
 <script setup lang="ts">
+  import { onMounted } from 'vue'
   import { storeToRefs } from 'pinia'
-  import { useNetworkStore } from '../store'
   import CustomButton from '@/modules/basic/CustomButton.vue'
   import NetworkList from '../components/NetworkList.vue'
   import PageSelector from '../components/PageSelector.vue'
+  import { PAGE_SIZE } from '../services/network.api'
+  import { useNetworkStore } from '../store'
 
   const store = useNetworkStore()
-  const { currentPage } = storeToRefs(store)
+  const { currentPage, networks } = storeToRefs(store)
 
-  // Fonctions pour changer de page
-  async function nextPage() {
-    await store.fetchNetworks(currentPage.value + 1)
-  }
-
-  async function prevPage() {
-    if (currentPage.value > 1) {
-      await store.fetchNetworks(currentPage.value - 1)
-    }
-  }
+  onMounted(() => store.fetchNetworks(currentPage.value))
 </script>
 
 <template>
   <div class="page-network">
-    <h1>Liste des Réseaux</h1>
-    <RouterLink to="/network/create">
-      <CustomButton variant="white">Créer un réseau</CustomButton>
-    </RouterLink>
+    <h1>Liste des réseaux</h1>
+    <CustomButton variant="white" to="/network/create">Créer un réseau</CustomButton>
     <NetworkList />
-
-    <PageSelector class="pagination" @prev="prevPage" @next="nextPage" />
+    <PageSelector
+      class="pagination"
+      :page="currentPage"
+      :has-next="networks.length === PAGE_SIZE"
+      @prev="store.fetchNetworks(currentPage - 1)"
+      @next="store.fetchNetworks(currentPage + 1)"
+    />
   </div>
 </template>
 

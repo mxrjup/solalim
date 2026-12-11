@@ -1,74 +1,54 @@
 <script setup lang="ts">
   import { reactive, ref } from 'vue'
   import { useRouter } from 'vue-router'
-  import { useNetworkStore } from '../store'
   import BaseForm from '@/modules/form/BaseForm.vue'
   import ElementForm from '@/modules/form/ElementForm.vue'
+  import { useNetworkStore } from '../store'
+  import type { NetworkResponseDto } from '../types/NetworkResponseDto'
+
+  // Without `network`, the form creates one. The caller mounts it once the network is loaded.
+  const props = defineProps<{ network?: NetworkResponseDto }>()
 
   const router = useRouter()
   const store = useNetworkStore()
 
-  const props = defineProps<{
-    name?: string
-    location?: string
-    description?: string
-    imageUrl?: string
-    id?: number
-    type: 'create' | 'update'
-  }>()
-
   const form = reactive({
-    name: props.name || '',
-    location: props.location || '',
-    description: props.description || '',
-    imageUrl: props.imageUrl || '',
+    name: props.network?.name ?? '',
+    location: props.network?.location ?? '',
+    description: props.network?.description ?? '',
   })
-
   const file = ref<File | null>(null)
 
-  function onFileSelected(selectedFile: File) {
-    file.value = selectedFile
-  }
+  async function save() {
+    const data = new FormData()
+    data.append('name', form.name)
+    data.append('location', form.location)
+    data.append('description', form.description)
+    if (file.value) data.append('file', file.value)
 
-  async function handleSubmit() {
-    const fd = new FormData()
-    fd.append('name', form.name)
-    fd.append('location', form.location || '')
-    fd.append('description', form.description || '')
-
-    if (file.value) {
-      fd.append('file', file.value)
-    }
-
-    try {
-      if (props.type === 'update') {
-        console.log('Updating network with data:', fd)
-        await store.updateNetwork(props.id!, fd)
-        router.push('/network')
-      } else {
-        console.log('Adding network with data:', fd)
-        await store.addNetwork(fd)
-        router.push('/network')
-      }
-    } catch (e) {
-      throw e
-    }
+    if (props.network) await store.updateNetwork(props.network.id, data)
+    else await store.addNetwork(data)
+    await router.push('/network')
   }
 </script>
+
 <template>
   <div class="content">
-    <BaseForm title="Réseau" submitLabel="Enregistrer" :function="handleSubmit">
-      <ElementForm title="Nom" v-model="form.name" name="name" type="text" :obligatory="true" />
-      <div v-if="props.type === 'update'" class="current-image">
+    <BaseForm title="Réseau" submitLabel="Enregistrer" :action="save">
+      <ElementForm title="Nom" v-model="form.name" :obligatory="true" />
+      <div v-if="network" class="current-image">
         <p>Image actuelle :</p>
-        <img :src="props.imageUrl" alt="Current Network" class="network-image" />
-        <ElementForm title="Image" type="file" @file-change="onFileSelected" />
+        <img :src="network.imageUrl" alt="Image actuelle du réseau" class="network-image" />
       </div>
-      <div v-else>
-        <ElementForm title="Image" type="file" @file-change="onFileSelected" :obligatory="true" />
-      </div>
-      <ElementForm title="Location" v-model="form.location" name="location" type="text" />
-      <ElementForm title="Description" v-model="form.description" name="description" type="text" />
+      <ElementForm
+        title="Image (JPEG, PNG ou WebP, 5 Mo au plus)"
+        type="file"
+        accept="image/jpeg,image/png,image/webp"
+        :obligatory="!network"
+        @file-change="file = $event"
+      />
+      <ElementForm title="Lieu" v-model="form.location" />
+      <ElementForm title="Description" v-model="form.description" />
     </BaseForm>
   </div>
 </template>

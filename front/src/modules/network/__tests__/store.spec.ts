@@ -1,0 +1,134 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { createPinia, setActivePinia } from 'pinia'
+import { networkApi } from '../services/network.api'
+import { useNetworkStore } from '../store'
+import { axiosError, network } from './fixtures'
+
+vi.mock('../services/network.api', () => ({
+  PAGE_SIZE: 10,
+  networkApi: {
+    getPage: vi.fn(),
+    getOne: vi.fn(),
+    create: vi.fn(),
+    update: vi.fn(),
+    delete: vi.fn(),
+  },
+}))
+
+const mockedApi = vi.mocked(networkApi)
+
+describe('useNetworkStore', () => {
+  beforeEach(() => {
+    setActivePinia(createPinia())
+    vi.clearAllMocks()
+  })
+
+  describe('fetchNetworks', () => {
+    it('stores the page and its number', async () => {
+      mockedApi.getPage.mockResolvedValue([network(1)])
+      const store = useNetworkStore()
+
+      await store.fetchNetworks(2)
+
+      expect(store.networks).toEqual([network(1)])
+      expect(store.currentPage).toBe(2)
+      expect(store.isLoading).toBe(false)
+      expect(store.error).toBeNull()
+    })
+
+    it('keeps the current page and shows an error when the call fails', async () => {
+      mockedApi.getPage.mockRejectedValue(axiosError(500))
+      const store = useNetworkStore()
+
+      await store.fetchNetworks(3)
+
+      expect(store.currentPage).toBe(1)
+      expect(store.error).toBe('Erreur lors du chargement des réseaux.')
+      expect(store.isLoading).toBe(false)
+    })
+  })
+
+  describe('fetchNetwork', () => {
+    it('replaces the previous network', async () => {
+      const store = useNetworkStore()
+      store.currentNetwork = network(1)
+      mockedApi.getOne.mockResolvedValue(network(2))
+
+      const pending = store.fetchNetwork(2)
+      expect(store.currentNetwork).toBeNull()
+      await pending
+
+      expect(store.currentNetwork).toEqual(network(2))
+    })
+
+    it('says when the network does not exist', async () => {
+      mockedApi.getOne.mockRejectedValue(axiosError(404))
+      const store = useNetworkStore()
+
+      await store.fetchNetwork(9)
+
+      expect(store.error).toBe('Réseau introuvable.')
+      expect(store.currentNetwork).toBeNull()
+    })
+  })
+
+  describe('addNetwork and updateNetwork', () => {
+    it('return the saved network', async () => {
+      mockedApi.create.mockResolvedValue(network(5))
+      mockedApi.update.mockResolvedValue(network(5))
+      const store = useNetworkStore()
+      const form = new FormData()
+
+      await expect(store.addNetwork(form)).resolves.toEqual(network(5))
+      await expect(store.updateNetwork(5, form)).resolves.toEqual(network(5))
+      expect(mockedApi.update).toHaveBeenCalledWith(5, form)
+      expect(store.currentNetwork).toEqual(network(5))
+    })
+
+    it('throw the API message so the form can show it', async () => {
+      mockedApi.create.mockRejectedValue(axiosError(409, 'A network with this name already exists'))
+      mockedApi.update.mockRejectedValue(axiosError(400, ['name should not be empty', 'x']))
+      const store = useNetworkStore()
+
+      await expect(store.addNetwork(new FormData())).rejects.toThrow(
+        'A network with this name already exists',
+      )
+      await expect(store.updateNetwork(1, new FormData())).rejects.toThrow(
+        'name should not be empty x',
+      )
+    })
+
+    it('fall back to a generic message without an API message', async () => {
+      mockedApi.create.mockRejectedValue(new Error('Network Error'))
+      const store = useNetworkStore()
+
+      await expect(store.addNetwork(new FormData())).rejects.toThrow(
+        'Impossible de créer le réseau.',
+      )
+    })
+  })
+
+  describe('deleteNetwork', () => {
+    it('removes the network from the list', async () => {
+      mockedApi.delete.mockResolvedValue()
+      const store = useNetworkStore()
+      store.networks = [network(1), network(2)]
+      store.currentNetwork = network(1)
+
+      await store.deleteNetwork(1)
+
+      expect(mockedApi.delete).toHaveBeenCalledWith(1)
+      expect(store.networks).toEqual([network(2)])
+      expect(store.currentNetwork).toBeNull()
+    })
+
+    it('keeps the list when the API refuses', async () => {
+      mockedApi.delete.mockRejectedValue(axiosError(404, 'Network not found'))
+      const store = useNetworkStore()
+      store.networks = [network(1)]
+
+      await expect(store.deleteNetwork(1)).rejects.toThrow('Network not found')
+      expect(store.networks).toEqual([network(1)])
+    })
+  })
+})

@@ -1,102 +1,75 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
+import { apiErrorMessage, isNotFound } from '@/config/axios'
 import { networkApi } from '../services/network.api'
 import type { NetworkResponseDto } from '../types/NetworkResponseDto'
-import type { NetworkRequestDto } from '../types/NetworkRequestDto'
 
 export const useNetworkStore = defineStore('network', () => {
   const networks = ref<NetworkResponseDto[]>([])
   const currentNetwork = ref<NetworkResponseDto | null>(null)
-  const isLoading = ref<boolean>(false)
+  const isLoading = ref(false)
   const error = ref<string | null>(null)
-  const currentPage = ref<number>(1)
+  const currentPage = ref(1)
 
-  async function fetchNetworks(page: number = 1) {
+  async function fetchNetworks(page: number) {
     isLoading.value = true
     error.value = null
     try {
-      networks.value = await networkApi.getAll(page)
-    } catch (e) {
-      if (e instanceof Error && e.message.includes('404')) {
-        error.value = 'Aucun réseau trouvé'
-      } else {
-        error.value = 'Erreur lors du chargement des réseaux'
-      }
-      console.error(e)
+      networks.value = await networkApi.getPage(page)
+      currentPage.value = page
+    } catch {
+      error.value = 'Erreur lors du chargement des réseaux.'
     } finally {
       isLoading.value = false
-      currentPage.value = page
     }
   }
 
   async function fetchNetwork(id: number) {
     isLoading.value = true
     error.value = null
+    currentNetwork.value = null
     try {
       currentNetwork.value = await networkApi.getOne(id)
     } catch (e) {
-      error.value = 'Erreur lors du chargement du réseau'
-      console.error(e)
+      error.value = isNotFound(e) ? 'Réseau introuvable.' : 'Erreur lors du chargement du réseau.'
     } finally {
       isLoading.value = false
     }
   }
 
-  async function addNetwork(formData: FormData) {
-    isLoading.value = true
-
-    const data: NetworkRequestDto = createRequestDto(formData)
-
+  // Create, update and delete throw an Error with a readable message: the caller shows it.
+  async function addNetwork(form: FormData): Promise<NetworkResponseDto> {
     try {
-      const newNetwork = await networkApi.create(data)
-      networks.value.unshift(newNetwork)
+      return await networkApi.create(form)
     } catch (e) {
-      error.value = 'Impossible de créer le réseau'
-      throw e
-    } finally {
-      isLoading.value = false
+      throw new Error(apiErrorMessage(e, 'Impossible de créer le réseau.'))
     }
   }
 
-  async function updateNetwork(id: number, formData: FormData) {
-    console.log('Updating network with ID:', id)
-    isLoading.value = true
-
-    const data: NetworkRequestDto = createRequestDto(formData)
-    console.log('Updating network with data:', data)
+  async function updateNetwork(id: number, form: FormData): Promise<NetworkResponseDto> {
     try {
-      const updatedNetwork = await networkApi.update(id, data)
-      const index = networks.value.findIndex((n) => n.id === id)
-      if (index !== -1) {
-        networks.value[index] = updatedNetwork
-      }
+      currentNetwork.value = await networkApi.update(id, form)
+      return currentNetwork.value
     } catch (e) {
-      error.value = 'Impossible de mettre à jour le réseau'
-      throw e
-    } finally {
-      isLoading.value = false
+      throw new Error(apiErrorMessage(e, 'Impossible de modifier le réseau.'))
     }
   }
 
   async function deleteNetwork(id: number) {
-    isLoading.value = true
-
     try {
       await networkApi.delete(id)
-      networks.value = networks.value.filter((n) => n.id !== id)
     } catch (e) {
-      error.value = 'Impossible de supprimer le réseau'
-      throw e
-    } finally {
-      isLoading.value = false
+      throw new Error(apiErrorMessage(e, 'Impossible de supprimer le réseau.'))
     }
+    networks.value = networks.value.filter((n) => n.id !== id)
+    currentNetwork.value = null
   }
 
   return {
     networks,
-    error,
     currentNetwork,
     isLoading,
+    error,
     currentPage,
     fetchNetworks,
     fetchNetwork,
@@ -105,12 +78,3 @@ export const useNetworkStore = defineStore('network', () => {
     deleteNetwork,
   }
 })
-
-function createRequestDto(formData: FormData): NetworkRequestDto {
-  return {
-    name: formData.get('name') as string,
-    description: formData.get('description') as string,
-    location: formData.get('location') as string,
-    file: formData.get('file') as File | null,
-  }
-}

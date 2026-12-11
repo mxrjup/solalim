@@ -13,8 +13,7 @@ describe('App', () => {
 
     const wrapper = mount(App, {
       global: {
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        plugins: [router, createPinia() as any],
+        plugins: [router, createPinia()],
       },
     })
     await flushPromises()

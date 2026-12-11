@@ -1,35 +1,22 @@
 <script setup lang="ts">
-  import { computed } from 'vue'
-
-  const props = defineProps<{
+  // With `to`, renders a link styled as a button (never a button inside a link).
+  defineProps<{
     variant?: 'green' | 'red' | 'white'
+    to?: string
     disabled?: boolean
     type?: 'button' | 'submit' | 'reset'
   }>()
-
-  const emit = defineEmits<{
-    (e: 'click'): void
-  }>()
-
-  const variant = computed(() => props.variant ?? 'white')
-  const disabled = computed(() => !!props.disabled)
-
-  function onClick(e: MouseEvent) {
-    if (disabled.value) {
-      e.preventDefault()
-      return
-    }
-    emit('click')
-  }
 </script>
 
 <template>
+  <RouterLink v-if="to" :to="to" :class="['custom-button', `variant--${variant ?? 'white'}`]">
+    <slot></slot>
+  </RouterLink>
   <button
-    :type="props.type ?? 'button'"
-    :class="['custom-button', `variant--${variant}`, { disabled: disabled }]"
-    :aria-disabled="disabled"
+    v-else
+    :type="type ?? 'button'"
     :disabled="disabled"
-    @click="onClick"
+    :class="['custom-button', `variant--${variant ?? 'white'}`]"
   >
     <slot></slot>
   </button>
@@ -40,7 +27,9 @@
     padding: 0.6rem 5rem;
     border-radius: 1rem;
     border: 1px solid transparent;
+    font: inherit;
     font-weight: 600;
+    text-decoration: none;
     cursor: pointer;
     transition:
       background-color 0.15s ease,
@@ -51,24 +40,21 @@
     justify-content: center;
   }
 
+  .custom-button:hover {
+    filter: brightness(0.97);
+    transform: translateY(-1px);
+  }
+
   .variant--green {
     background: var(--color-2);
     color: black;
     box-shadow: 0 4px 10px rgba(34, 197, 94, 0.12);
-  }
-  .variant--green:hover {
-    filter: brightness(0.97);
-    transform: translateY(-1px);
   }
 
   .variant--red {
     background: var(--color-9);
     color: black;
     box-shadow: 0 4px 10px rgba(239, 68, 68, 0.12);
-  }
-  .variant--red:hover {
-    filter: brightness(0.97);
-    transform: translateY(-1px);
   }
 
   .variant--white {
@@ -77,16 +63,10 @@
     border-color: var(--color-2);
     box-shadow: 0 4px 10px rgba(2, 6, 23, 0.04);
   }
-  .variant--white:hover {
-    filter: brightness(0.995);
-    transform: translateY(-1px);
-  }
 
-  .custom-button.disabled,
   .custom-button[disabled] {
     opacity: 0.55;
     cursor: not-allowed;
-    pointer-events: none;
     transform: none;
     filter: none;
     box-shadow: none;

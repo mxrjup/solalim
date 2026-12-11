@@ -9,7 +9,7 @@
 
 <template>
   <div class="network">
-    <img :src="network.imageUrl" alt="Logo du réseau" class="network-logo" />
+    <img :src="network.imageUrl" :alt="`Logo du réseau ${network.name}`" class="network-logo" />
     <h3>{{ network.name }}</h3>
     <div class="lieu">
       <p v-if="!network.location" class="empty-information">Lieu inconnu</p>
@@ -21,9 +21,7 @@
       <p v-else>{{ network.description }}</p>
     </div>
     <div class="button">
-      <RouterLink :to="`/network/${network.id}`">
-        <CustomButton variant="green">Voir les détails</CustomButton>
-      </RouterLink>
+      <CustomButton variant="green" :to="`/network/${network.id}`">Voir les détails</CustomButton>
     </div>
   </div>
 </template>

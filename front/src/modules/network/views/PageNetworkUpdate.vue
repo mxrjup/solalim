@@ -1,40 +1,25 @@
 <script setup lang="ts">
   import { onMounted } from 'vue'
   import { useRoute } from 'vue-router'
-  import FormNetwork from '../components/FormNetwork.vue'
-
-  import { useNetworkStore } from '../store'
   import { storeToRefs } from 'pinia'
   import CustomButton from '@/modules/basic/CustomButton.vue'
+  import FormNetwork from '../components/FormNetwork.vue'
+  import { useNetworkStore } from '../store'
 
   const store = useNetworkStore()
-  const { currentNetwork } = storeToRefs(store)
+  const { currentNetwork, isLoading, error } = storeToRefs(store)
+  const id = Number(useRoute().params.id)
 
-  const route = useRoute()
-  const id = Number(route.params.id || 0)
-
-  const loadPage = async (id: number) => {
-    await store.fetchNetwork(id)
-  }
-
-
-  onMounted(async () => {
-    await loadPage(id)
-  })
+  onMounted(() => store.fetchNetwork(id))
 </script>
+
 <template>
   <div class="content">
-    <RouterLink :to="`/network/${id}`">
-      <CustomButton variant="white">Retour à la liste</CustomButton>
-    </RouterLink>
+    <CustomButton variant="white" :to="`/network/${id}`">Retour au réseau</CustomButton>
     <h1 class="title">Modifier un réseau</h1>
-    <FormNetwork
-      :type="'update'"
-      :name="currentNetwork?.name"
-      :location="currentNetwork?.location"
-      :description="currentNetwork?.description"
-      :imageUrl="currentNetwork?.imageUrl"
-      :id="id"
-    />
+    <div v-if="isLoading">Chargement...</div>
+    <div v-else-if="error" role="alert">{{ error }}</div>
+    <!-- Mount the form only with this network loaded: it copies its values once. -->
+    <FormNetwork v-else-if="currentNetwork?.id === id" :network="currentNetwork" />
   </div>
 </template>
