@@ -43,8 +43,20 @@ async function graphify() {
   return 'graphify: ok'
 }
 
+// The container writes its own ~/.gitconfig (Claude, signed with Claude's key) after the setup script, so this runs at every start.
+// Signing is off: a commit signed with Claude's key under the name of the person would be false.
+async function gitIdentity() {
+  const { GIT_USER_NAME: name, GIT_USER_EMAIL: email } = process.env
+  if (!name || !email) return 'git: GIT_USER_NAME or GIT_USER_EMAIL not set, identity unchanged'
+  for (const [k, v] of [['user.name', name], ['user.email', email], ['commit.gpgsign', 'false']]) {
+    const r = await run('git', ['config', '--global', k, v], { timeoutMs: 10_000 })
+    if (r.code !== 0) return `git: "git config ${k}" FAILED\n${tail(r.out, 5)}`
+  }
+  return `git: commits as ${name}, unsigned`
+}
+
 /** Installs dependencies and graphify in cloud sessions. Returns one status line (or more) per step. */
 export async function cloudSetup(root) {
   if (!isCloud()) return []
-  return Promise.all([npmCi(root, 'front'), npmCi(root, 'back'), graphify()])
+  return Promise.all([npmCi(root, 'front'), npmCi(root, 'back'), graphify(), gitIdentity()])
 }
