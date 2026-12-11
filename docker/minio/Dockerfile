@@ -7,7 +7,7 @@ RUN apk add --no-cache git \
 
 FROM alpine:3.22
 COPY --from=build /go/bin/minio /usr/bin/minio
-RUN adduser -D -H minio && mkdir /data && chown minio /data
+RUN adduser -D -H -u 1000 minio && mkdir /data && chown minio /data
 USER minio
 EXPOSE 9000 9001
 ENTRYPOINT ["minio"]

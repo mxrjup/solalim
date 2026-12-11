@@ -24,7 +24,7 @@ cp .env.example .env      # obligatoire : Docker Compose et le back lisent ce fi
 make dev
 ```
 
-Ouvrir http://localhost. Arrêter : `make stop-dev`. Le premier lancement construit l'image MinIO (quelques minutes).
+Ouvrir http://localhost. Arrêter : `make stop-dev`. Le premier lancement construit l'image MinIO (quelques minutes). Si votre volume MinIO vient de l'ancienne image `minio/minio`, changez son propriétaire une fois (commande dans l'ADR 0004).
 
 Back hors Docker : `make dev-db` lance seulement PostgreSQL et MinIO. Puis `cd back && npm ci && npx prisma migrate deploy && npm run start:dev`. Le front passe par nginx (`/api`, `/image`) : lancez-le avec `make dev`.
 

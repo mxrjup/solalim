@@ -1,6 +1,6 @@
 # ADR 0004 : construire l'image MinIO depuis les sources (solution d'attente)
 
-Date : 2026-12-11. Statut : **proposé, à valider par Marius** (MinIO est un pilier de la stack).
+Date : 2026-12-11. Statut : **accepté** par Marius le 2026-12-11 pour le MVP. Suite : [issue #83](https://github.com/mxrjup/solalim/issues/83) (réévaluer le stockage objet avant la recette).
 
 ## Contexte
 
@@ -18,10 +18,16 @@ Le back parle S3 avec le client `minio` (npm) : bucket, politique de lecture pub
 
 ## Choix
 
-Option 1 **en attendant ta décision**, parce qu'elle ne remplace pas le pilier et débloque tout de suite le dev, la CI et la preuve bout en bout. Le risque est réduit : l'API S3 n'est pas publiée (seul nginx est exposé, et `/image/` n'accepte que `GET` et `HEAD`).
+Option 1, parce qu'elle ne remplace pas le pilier et débloque tout de suite le dev, la CI et la preuve bout en bout. Le risque est réduit : l'API S3 n'est pas publiée (seul nginx est exposé, et `/image/` n'accepte que `GET` et `HEAD`).
 
-Recommandation pour le MVP : évaluer SeaweedFS (option 2) avant la mise en recette. Ce changement de pilier attend ton accord.
+Le choix final (SeaweedFS, Garage ou un S3 hébergé comme OVH ou Scaleway) se fait quand l'hébergeur de la recette est connu (issue #83).
 
 ## Coût de la migration
 
-Ajouté : `docker/minio/Dockerfile` (build multi-étapes, binaire statique dans Alpine, utilisateur non root). Dans les deux fichiers compose, `image: minio/minio:latest` devient `build: ./docker/minio`, et le healthcheck utilise `wget` (l'image n'a pas `curl`). Le volume de données ne change pas : les données existantes sont gardées.
+Ajouté : `docker/minio/Dockerfile` (build multi-étapes, binaire statique dans Alpine, utilisateur non root). Dans les deux fichiers compose, `image: minio/minio:latest` devient `build: ./docker/minio`, et le healthcheck utilise `wget` (l'image n'a pas `curl`). Le volume de données ne change pas : les données existantes sont gardées. Mais l'ancienne image tournait en root, la nouvelle tourne avec l'utilisateur `minio` (uid 1000). Un volume créé par l'ancienne image doit changer de propriétaire une fois, sinon MinIO ne peut pas écrire :
+
+```bash
+docker compose -f docker-compose.dev.yml run --rm --no-deps --user root --entrypoint chown minIO -R minio /data
+```
+
+(Avec `docker-compose.yml` pour la prod.)
