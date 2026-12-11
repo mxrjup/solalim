@@ -31,10 +31,14 @@
       "Bash(npx prisma generate)",
       "Bash(git status)",
       "Bash(git diff:*)",
-      "Bash(git log:*)"
+      "Bash(git log:*)",
+      "Bash(git push:*)",
+      "Bash(git commit *)",
+      "Bash(git add:*)",
+      "Bash(gh pr create:*:*)",
+      "Bash(gh pr edit:*)"
     ],
     "ask": [
-      "Bash(git push:*)",
       "Bash(npx prisma migrate:*)"
     ],
     "deny": [

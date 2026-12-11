@@ -146,7 +146,7 @@ test('cloudSetup : rien en local, installation et PATH en cloud', async () => {
   }
 })
 
-test('scripts/cloud-env-setup.sh : npm ci, stamp, lien graphify, plugins en option, exit 0', () => {
+test('scripts/cloud-env-setup.sh : npm ci, stamp, graphify, hooks utilisateur, identité git, plugins en option, exit 0', () => {
   const root = mkdtempSync(path.join(tmpdir(), 'hooks-'))
   const bin = path.join(root, 'bin')
   const link = path.join(root, 'link')
@@ -165,11 +165,20 @@ test('scripts/cloud-env-setup.sh : npm ci, stamp, lien graphify, plugins en opti
     mkdirSync(path.join(root, area))
     writeFileSync(path.join(root, area, 'package-lock.json'), '{}')
   }
-  writeFileSync(path.join(root, 'scripts', 'cloud-env-setup.sh'), readFileSync(path.join(here, '..', '..', 'scripts', 'cloud-env-setup.sh')))
+  for (const f of ['cloud-env-setup.sh', 'cloud-user-hooks.mjs']) {
+    writeFileSync(path.join(root, 'scripts', f), readFileSync(path.join(here, '..', '..', 'scripts', f)))
+  }
+  const hooks = { PreToolUse: [{ matcher: 'Bash', hooks: [{ type: 'command', command: 'node x.mjs' }] }] }
+  mkdirSync(path.join(root, '.claude'))
+  writeFileSync(path.join(root, '.claude', 'settings.json'), JSON.stringify({ hooks }))
+  const userDir = path.join(root, 'home', '.claude')
+  mkdirSync(userDir, { recursive: true })
+  writeFileSync(path.join(userDir, 'settings.json'), JSON.stringify({ model: 'x', hooks: { Stop: [{ hooks: [] }] } }))
   const setup = (extra = {}) =>
     spawnSync('bash', [path.join(root, 'scripts', 'cloud-env-setup.sh')], {
       encoding: 'utf8',
-      env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, BIN_LINK_DIR: link, ...extra },
+      env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, BIN_LINK_DIR: link,
+        HOME: path.join(root, 'home'), CLAUDE_CONFIG_DIR: userDir, GIT_USER_NAME: 'mxrjup', GIT_USER_EMAIL: 'm@users.noreply.github.com', ...extra },
     })
   const calls = () => readFileSync(log, 'utf8').split('\n').filter(Boolean)
 
@@ -180,6 +189,15 @@ test('scripts/cloud-env-setup.sh : npm ci, stamp, lien graphify, plugins en opti
   assert.ok(calls().includes('graphify install --platform claude'))
   assert.equal(calls().some((l) => l.startsWith('claude')), false) // plugins : désactivés par défaut
 
+  // Hooks du dépôt copiés dans les réglages utilisateur, sans écraser le reste, sans doublon au 2e passage.
+  const user = JSON.parse(readFileSync(path.join(userDir, 'settings.json'), 'utf8'))
+  assert.equal(user.model, 'x')
+  assert.equal(user.hooks.Stop.length, 1)
+  assert.deepEqual(user.hooks.PreToolUse, hooks.PreToolUse)
+  // Identité git du commit.
+  assert.equal(execFileSync('git', ['config', '--global', 'user.name'], { env: { ...process.env, HOME: path.join(root, 'home') }, encoding: 'utf8' }).trim(), 'mxrjup')
+
   assert.equal(setup({ INSTALL_PLUGINS: '1' }).status, 0)
+  assert.equal(JSON.parse(readFileSync(path.join(userDir, 'settings.json'), 'utf8')).hooks.PreToolUse.length, 1)
   assert.equal(calls().filter((l) => l.startsWith('claude plugin install')).length, 2)
 })
