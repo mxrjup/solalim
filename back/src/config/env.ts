@@ -1,0 +1,89 @@
+import { plainToInstance, Transform } from 'class-transformer';
+import {
+  IsBoolean,
+  IsEnum,
+  IsInt,
+  IsNotEmpty,
+  IsString,
+  Max,
+  Min,
+  validateSync,
+} from 'class-validator';
+
+enum Environment {
+  Development = 'development',
+  Production = 'production',
+  Test = 'test',
+}
+
+/** Every environment variable the back reads. Startup fails if one is missing or invalid. */
+export class Env {
+  @IsEnum(Environment)
+  NODE_ENV: Environment;
+
+  @IsInt()
+  @Min(1)
+  @Max(65535)
+  BACK_PORT: number;
+
+  @IsString()
+  @IsNotEmpty()
+  POSTGRES_HOST: string;
+
+  @IsInt()
+  @Min(1)
+  @Max(65535)
+  POSTGRES_PORT: number;
+
+  @IsString()
+  @IsNotEmpty()
+  POSTGRES_USER: string;
+
+  @IsString()
+  @IsNotEmpty()
+  POSTGRES_PASSWORD: string;
+
+  @IsString()
+  @IsNotEmpty()
+  POSTGRES_NAME: string;
+
+  @IsString()
+  @IsNotEmpty()
+  MINIO_HOST: string;
+
+  @IsInt()
+  @Min(1)
+  @Max(65535)
+  MINIO_PORT_S3: number;
+
+  // Implicit conversion would turn the string "false" into true.
+  @Transform(
+    ({ obj }: { obj: Record<string, unknown> }) => obj.MINIO_USE_SSL === 'true',
+  )
+  @IsBoolean()
+  MINIO_USE_SSL: boolean;
+
+  @IsString()
+  @IsNotEmpty()
+  MINIO_ROOT_USER: string;
+
+  @IsString()
+  @IsNotEmpty()
+  MINIO_ROOT_PASSWORD: string;
+
+  @IsString()
+  @IsNotEmpty()
+  MINIO_BUCKET: string;
+
+  /** Base URL the browser uses to load images, e.g. /image behind nginx. */
+  @IsString()
+  @IsNotEmpty()
+  MINIO_PUBLIC_URL: string;
+}
+
+export function validateEnv(config: Record<string, unknown>): Env {
+  const env = plainToInstance(Env, config, { enableImplicitConversion: true });
+  const errors = validateSync(env, { skipMissingProperties: false });
+  if (errors.length > 0) throw new Error(errors.toString());
+  return env;
+}
