@@ -41,6 +41,7 @@ describe('NetworkController (HTTP)', () => {
     it('rejects page 0 and a non numeric page', async () => {
       await http().get('/network/page/0').expect(400);
       await http().get('/network/page/abc').expect(400);
+      await http().get('/network/page/214748365').expect(400);
       expect(service.list).not.toHaveBeenCalled();
     });
 
@@ -48,6 +49,8 @@ describe('NetworkController (HTTP)', () => {
       await http().get('/network/7').expect(200);
       expect(service.get).toHaveBeenCalledWith(7);
       await http().get('/network/abc').expect(400);
+      await http().get('/network/0').expect(400);
+      await http().get('/network/2147483648').expect(400);
     });
   });
 

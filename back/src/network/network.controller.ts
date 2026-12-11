@@ -7,7 +7,7 @@ import {
   HttpCode,
   Param,
   ParseFilePipe,
-  ParseIntPipe,
+  PipeTransform,
   Post,
   Put,
   UploadedFile,
@@ -17,7 +17,7 @@ import { FileInterceptor } from '@nestjs/platform-express';
 import { ImageTypeValidator } from '../minio/image-type';
 import { NetworkRequestDto } from './dto/NetworkRequestDto';
 import type { NetworkResponseDto } from './dto/NetworkResponseDto';
-import { NetworkService } from './network.service';
+import { NetworkService, PAGE_SIZE } from './network.service';
 
 export const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 
@@ -25,6 +25,23 @@ export const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 const imageUpload = FileInterceptor('file', {
   limits: { fileSize: MAX_IMAGE_BYTES, files: 1 },
 });
+
+// PostgreSQL `integer` limit: Prisma answers 500 to a bigger value.
+const MAX_INT = 2_147_483_647;
+
+/** Parses a path parameter as an integer in [1, max]. */
+class PositiveIntPipe implements PipeTransform<string, number> {
+  constructor(private readonly max = MAX_INT) {}
+
+  transform(value: string): number {
+    const n = Number(value);
+    if (!/^\d+$/.test(value) || n < 1 || n > this.max)
+      throw new BadRequestException(
+        `Expected an integer between 1 and ${this.max}`,
+      );
+    return n;
+  }
+}
 
 const image = (required: boolean) =>
   new ParseFilePipe({
@@ -38,15 +55,15 @@ export class NetworkController {
 
   @Get('page/:page')
   list(
-    @Param('page', ParseIntPipe) page: number,
+    // The row offset (page - 1) * PAGE_SIZE must stay an integer too.
+    @Param('page', new PositiveIntPipe(Math.floor(MAX_INT / PAGE_SIZE)))
+    page: number,
   ): Promise<NetworkResponseDto[]> {
-    if (page < 1)
-      throw new BadRequestException('Page number must be greater than 0');
     return this.networkService.list(page);
   }
 
   @Get(':id')
-  get(@Param('id', ParseIntPipe) id: number): Promise<NetworkResponseDto> {
+  get(@Param('id', PositiveIntPipe) id: number): Promise<NetworkResponseDto> {
     return this.networkService.get(id);
   }
 
@@ -62,7 +79,7 @@ export class NetworkController {
   @Put(':id')
   @UseInterceptors(imageUpload)
   update(
-    @Param('id', ParseIntPipe) id: number,
+    @Param('id', PositiveIntPipe) id: number,
     @Body() dto: NetworkRequestDto,
     @UploadedFile(image(false)) file: Express.Multer.File | undefined,
   ): Promise<NetworkResponseDto> {
@@ -71,7 +88,7 @@ export class NetworkController {
 
   @Delete(':id')
   @HttpCode(204)
-  delete(@Param('id', ParseIntPipe) id: number): Promise<void> {
+  delete(@Param('id', PositiveIntPipe) id: number): Promise<void> {
     return this.networkService.delete(id);
   }
 }

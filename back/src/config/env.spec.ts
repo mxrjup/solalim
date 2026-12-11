@@ -33,4 +33,10 @@ describe('validateEnv', () => {
     delete missing.MINIO_BUCKET;
     expect(() => validateEnv(missing)).toThrow(/MINIO_BUCKET/);
   });
+
+  it('fails when the SSL flag is not "true" or "false"', () => {
+    expect(() => validateEnv({ ...valid, MINIO_USE_SSL: 'TRUE' })).toThrow(
+      /MINIO_USE_SSL/,
+    );
+  });
 });

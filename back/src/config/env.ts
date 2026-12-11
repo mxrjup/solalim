@@ -56,9 +56,13 @@ export class Env {
   @Max(65535)
   MINIO_PORT_S3: number;
 
-  // Implicit conversion would turn the string "false" into true.
-  @Transform(
-    ({ obj }: { obj: Record<string, unknown> }) => obj.MINIO_USE_SSL === 'true',
+  // Implicit conversion would turn the string "false" into true; any other text stays a string and fails.
+  @Transform(({ obj }: { obj: Record<string, unknown> }) =>
+    obj.MINIO_USE_SSL === 'true'
+      ? true
+      : obj.MINIO_USE_SSL === 'false'
+        ? false
+        : obj.MINIO_USE_SSL,
   )
   @IsBoolean()
   MINIO_USE_SSL: boolean;
