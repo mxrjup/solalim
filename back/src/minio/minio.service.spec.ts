@@ -77,5 +77,8 @@ describe('MinioService', () => {
   it('builds the public URL from the configured base', () => {
     const { service } = createService();
     expect(service.publicUrl('abc.png')).toBe('/image/network/abc.png');
+    expect(service.publicUrl('1700_Réseau #3')).toBe(
+      '/image/network/1700_R%C3%A9seau%20%233',
+    );
   });
 });

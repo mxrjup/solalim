@@ -62,6 +62,7 @@ export class MinioService implements OnModuleInit {
   }
 
   publicUrl(key: string): string {
-    return `${this.baseUrl}/${this.bucket}/${key}`;
+    // Keys migrated from imageUrl can hold spaces, '#' or '?'.
+    return `${this.baseUrl}/${this.bucket}/${encodeURIComponent(key)}`;
   }
 }
