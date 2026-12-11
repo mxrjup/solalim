@@ -50,6 +50,7 @@ describe('NetworkController (HTTP)', () => {
       expect(service.get).toHaveBeenCalledWith(7);
       await http().get('/network/abc').expect(400);
       await http().get('/network/0').expect(400);
+      await http().get('/network/1.5').expect(400);
       await http().get('/network/2147483648').expect(400);
     });
   });

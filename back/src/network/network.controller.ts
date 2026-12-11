@@ -33,9 +33,10 @@ const MAX_INT = 2_147_483_647;
 class PositiveIntPipe implements PipeTransform<string, number> {
   constructor(private readonly max = MAX_INT) {}
 
-  transform(value: string): number {
+  // The global ValidationPipe may already have turned the value into a number.
+  transform(value: string | number): number {
     const n = Number(value);
-    if (!/^\d+$/.test(value) || n < 1 || n > this.max)
+    if (!Number.isInteger(n) || n < 1 || n > this.max)
       throw new BadRequestException(
         `Expected an integer between 1 and ${this.max}`,
       );
