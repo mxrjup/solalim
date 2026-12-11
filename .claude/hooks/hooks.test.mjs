@@ -196,6 +196,7 @@ test('scripts/cloud-env-setup.sh : npm ci, stamp, graphify, hooks utilisateur, i
   }
   fake(bin, 'npm', 'mkdir -p node_modules')
   fake(bin, 'claude', 'exit 0')
+  fake(bin, 'curl', 'exit 1') // sans réseau : le script saute rtk, qui ajouterait son propre hook dans les réglages
   // Pas de réseau dans le test : curl échoue, donc RTK n'est pas installé et "rtk init -g" n'ajoute pas son hook PreToolUse.
   fake(bin, 'curl', 'exit 1')
   fake(bin, 'uv', `[ "$2" = dir ] && echo "${uvBin}"; exit 0`)
