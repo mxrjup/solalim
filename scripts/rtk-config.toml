@@ -1,0 +1,6 @@
+# RTK config for cloud sessions, copied to ~/.config/rtk/config.toml by cloud-env-setup.sh.
+# Keep the same [hooks] list in your local ~/.config/rtk/config.toml.
+# Why: in auto mode, each command that RTK rewrites costs one extra turn. These commands print little,
+# so the filter saves less than the extra turn costs. Test runners, git diff, gh and linters stay filtered.
+[hooks]
+exclude_commands = ["ls", "find", "wc", "du", "cat", "head", "tail", "grep", "curl", "git commit", "git push"]

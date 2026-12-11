@@ -10,6 +10,8 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 BIN_LINK_DIR="${BIN_LINK_DIR:-/usr/local/bin}" # folder that is already in PATH
 # Same variables as CI: the Cypress binary host is not reachable from cloud sessions, and husky needs no hooks there.
 export CYPRESS_INSTALL_BINARY=0 HUSKY=0
+# Keep equal to the local version (rtk --version). To upgrade, change this tag.
+RTK_VERSION="${RTK_VERSION:-v1.3.0}"
 
 npm_ci() {
   local dir="$ROOT/$1"
@@ -27,6 +29,19 @@ graphify_install() {
   "$BIN_LINK_DIR/graphify" install --platform claude
 }
 
+rtk_install() {
+  command -v curl >/dev/null || { echo "curl not found, rtk skipped"; return 0; }
+  # install.sh of the same tag as the binary: it checks the SHA-256 sum of the archive before it installs.
+  local installer config_dir="${XDG_CONFIG_HOME:-$HOME/.config}/rtk"
+  installer="$(mktemp)" || return 0
+  curl -fsSL "https://raw.githubusercontent.com/rtk-ai/rtk/$RTK_VERSION/install.sh" -o "$installer" || return 0
+  RTK_VERSION="$RTK_VERSION" RTK_INSTALL_DIR="$BIN_LINK_DIR" sh "$installer" || return 0
+  rm -f "$installer"
+  mkdir -p "$config_dir" && cp "$ROOT/scripts/rtk-config.toml" "$config_dir/config.toml"
+  # Same command as on a local machine: it adds the rtk hook to the user settings and writes RTK.md.
+  "$BIN_LINK_DIR/rtk" init -g --auto-patch --no-trust-filters
+}
+
 plugins_install() {
   command -v claude >/dev/null || { echo "claude not found, plugins skipped"; return 0; }
   claude plugin install ponytail --marketplace DietrichGebert/ponytail --scope user
@@ -42,6 +57,9 @@ if [ -n "$GIT_USER_NAME" ] && [ -n "$GIT_USER_EMAIL" ]; then
   git config --global user.email "$GIT_USER_EMAIL"
   git config --global commit.gpgsign false # the container signs with Claude's key: false under the name of the person
 fi
+
+# RTK comes after the hooks copy: "rtk init -g" adds its hook to the same user settings file.
+rtk_install
 
 npm_ci front &
 npm_ci back &
