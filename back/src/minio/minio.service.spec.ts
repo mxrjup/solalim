@@ -1,0 +1,81 @@
+import { ConfigService } from '@nestjs/config';
+import { imageFile, jpeg } from 'test/images';
+import { MinioService } from './minio.service';
+
+const env: Record<string, unknown> = {
+  MINIO_HOST: 'minio',
+  MINIO_PORT_S3: 9000,
+  MINIO_USE_SSL: false,
+  MINIO_ROOT_USER: 'user',
+  MINIO_ROOT_PASSWORD: 'password',
+  MINIO_BUCKET: 'network',
+  MINIO_PUBLIC_URL: '/image/',
+};
+
+type FakeClient = Record<
+  'bucketExists' | 'makeBucket' | 'setBucketPolicy' | 'putObject',
+  jest.Mock
+>;
+
+function createService() {
+  const config = { get: (key: string) => env[key] } as unknown as ConfigService;
+  const service = new MinioService(config);
+  const client = (service as unknown as { client: FakeClient }).client;
+  return { service, client };
+}
+
+describe('MinioService', () => {
+  it('creates the bucket when it is missing and makes it public', async () => {
+    const { service, client } = createService();
+    client.bucketExists.mockResolvedValue(false);
+
+    await service.onModuleInit();
+
+    expect(client.makeBucket).toHaveBeenCalledWith('network');
+    const [bucket, policy] = client.setBucketPolicy.mock.calls[0] as [
+      string,
+      string,
+    ];
+    const parsed = JSON.parse(policy) as { Statement: { Action: string[] }[] };
+    expect(bucket).toBe('network');
+    expect(parsed.Statement[0].Action).toEqual(['s3:GetObject']);
+  });
+
+  it('keeps an existing bucket', async () => {
+    const { service, client } = createService();
+    client.bucketExists.mockResolvedValue(true);
+
+    await service.onModuleInit();
+
+    expect(client.makeBucket).not.toHaveBeenCalled();
+  });
+
+  it('uploads under a random key with the detected content type', async () => {
+    const { service, client } = createService();
+
+    const key = await service.uploadImage(imageFile(jpeg));
+
+    expect(key).toMatch(/^[0-9a-f-]{36}\.jpg$/);
+    expect(client.putObject).toHaveBeenCalledWith(
+      'network',
+      key,
+      jpeg,
+      jpeg.length,
+      { 'Content-Type': 'image/jpeg' },
+    );
+  });
+
+  it('refuses a file that is not an image', async () => {
+    const { service, client } = createService();
+
+    await expect(
+      service.uploadImage(imageFile(Buffer.from('<html>'))),
+    ).rejects.toThrow();
+    expect(client.putObject).not.toHaveBeenCalled();
+  });
+
+  it('builds the public URL from the configured base', () => {
+    const { service } = createService();
+    expect(service.publicUrl('abc.png')).toBe('/image/network/abc.png');
+  });
+});
