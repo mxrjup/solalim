@@ -1,5 +1,7 @@
 node_modules
 dist
+generated
+coverage
 *.log
 *.md
 .git

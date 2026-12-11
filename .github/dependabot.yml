@@ -55,7 +55,7 @@ updates:
       prefix: chore
 
   - package-ecosystem: docker
-    directories: [/front, /back]
+    directories: [/front, /back, /docker/minio]
     schedule:
       interval: weekly
     ignore:
