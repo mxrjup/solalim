@@ -33,8 +33,8 @@ Quand `CLAUDE_CODE_REMOTE=true` (session Claude Code sur le web) :
 
 `scripts/cloud-env-setup.sh` fait en cloud la même installation que `cloud-setup.mjs` : `npm ci` dans `front/` et `back/`, `graphify` (lien dans `/usr/local/bin`), et en option les plugins (`INSTALL_PLUGINS=1`). Il fait aussi deux choses pour que les threads de projet agissent comme en local :
 
-- **Hooks** : `cloud-user-hooks.mjs` copie les hooks de `.claude/settings.json` dans `~/.claude/settings.json` de la VM. Un hook défini dans deux fichiers de réglages ne tourne qu'une fois : pas de doublon dans une session cloud qui lit les deux. Ce point n'est pas écrit dans la doc pour les threads de projet : à vérifier (voir plus bas).
-- **Identité git** : si `GIT_USER_NAME` et `GIT_USER_EMAIL` sont donnés, le script les met dans `git config --global`. Sans cela, les commits cloud sont faits au nom de « Claude », ce que `CLAUDE.md` interdit.
+- **Hooks** : `cloud-user-hooks.mjs` copie les hooks de `.claude/settings.json` dans `~/.claude/settings.json` de la VM. Il remplace `$CLAUDE_PROJECT_DIR` par le vrai chemin du dépôt : un thread de projet démarre dans `/home/user`, pas dans le dépôt, et sans ce remplacement chaque hook échoue (« Cannot find module », erreur qui ne bloque pas). Une session qui lit les deux fichiers de réglages lance chaque hook deux fois (sans gravité).
+- **Identité git** : si `GIT_USER_NAME` et `GIT_USER_EMAIL` sont donnés, le script les met dans `git config --global`, sans signature (`commit.gpgsign=false` : la clé du conteneur est celle de Claude). Le conteneur réécrit `~/.gitconfig` après le script : `cloud-setup.mjs` refait donc la même chose à chaque démarrage de session. Sans ces variables, les commits cloud sont faits au nom de « Claude », ce que `CLAUDE.md` interdit.
 
 Il tourne en root, après le clonage du dépôt, et sort toujours avec le code 0. Pour l'activer : claude.ai/code, réglages du projet, Environment, choisir ou créer un environnement, ligne **Setup script**, puis coller (avec ton nom GitHub et ton e-mail noreply) :
 

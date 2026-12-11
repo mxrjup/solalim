@@ -130,10 +130,17 @@ test('cloudSetup : rien en local, installation et PATH en cloud', async () => {
     assert.deepEqual(await cloudSetup(dir), []) // local : aucun effet
     assert.equal(existsSync(log), false)
 
-    Object.assign(process.env, { CLAUDE_CODE_REMOTE: 'true', CLAUDE_ENV_FILE: envFile, PATH: `${bin}:${process.env.PATH}` })
+    const home = path.join(dir, 'home')
+    mkdirSync(home)
+    Object.assign(process.env, { CLAUDE_CODE_REMOTE: 'true', CLAUDE_ENV_FILE: envFile, PATH: `${bin}:${process.env.PATH}`,
+      HOME: home, GIT_USER_NAME: 'mxrjup', GIT_USER_EMAIL: 'm@users.noreply.github.com' })
     const lines = await cloudSetup(dir)
-    assert.equal(lines.length, 3)
-    assert.ok(lines.every((l) => /ok$/.test(l)), lines.join('\n'))
+    assert.equal(lines.length, 4)
+    assert.ok(lines.every((l) => /(ok|unsigned)$/.test(l)), lines.join('\n'))
+    // Identité git réécrite à chaque démarrage (le conteneur écrit son propre ~/.gitconfig), sans signature.
+    const gitGet = (k) => execFileSync('git', ['config', '--global', k], { env: { ...process.env, HOME: home }, encoding: 'utf8' }).trim()
+    assert.equal(gitGet('user.name'), 'mxrjup')
+    assert.equal(gitGet('commit.gpgsign'), 'false')
     assert.match(readFileSync(envFile, 'utf8'), new RegExp(`export PATH="${uvBin}:\\$PATH"`))
     // 2e démarrage (resume) : les dépendances sont à jour, npm ci ne tourne pas.
     const npmCalls = () => readFileSync(log, 'utf8').split('\n').filter((l) => l.startsWith('npm ci')).length
@@ -168,7 +175,7 @@ test('scripts/cloud-env-setup.sh : npm ci, stamp, graphify, hooks utilisateur, i
   for (const f of ['cloud-env-setup.sh', 'cloud-user-hooks.mjs']) {
     writeFileSync(path.join(root, 'scripts', f), readFileSync(path.join(here, '..', '..', 'scripts', f)))
   }
-  const hooks = { PreToolUse: [{ matcher: 'Bash', hooks: [{ type: 'command', command: 'node x.mjs' }] }] }
+  const hooks = { PreToolUse: [{ matcher: 'Bash', hooks: [{ type: 'command', command: 'node "$CLAUDE_PROJECT_DIR/x.mjs"' }] }] }
   mkdirSync(path.join(root, '.claude'))
   writeFileSync(path.join(root, '.claude', 'settings.json'), JSON.stringify({ hooks }))
   const userDir = path.join(root, 'home', '.claude')
@@ -193,9 +200,15 @@ test('scripts/cloud-env-setup.sh : npm ci, stamp, graphify, hooks utilisateur, i
   const user = JSON.parse(readFileSync(path.join(userDir, 'settings.json'), 'utf8'))
   assert.equal(user.model, 'x')
   assert.equal(user.hooks.Stop.length, 1)
-  assert.deepEqual(user.hooks.PreToolUse, hooks.PreToolUse)
+  // $CLAUDE_PROJECT_DIR est remplacé par le vrai chemin du dépôt (le thread cloud démarre dans le dossier parent).
+  assert.equal(user.hooks.PreToolUse[0].hooks[0].command, `CLAUDE_PROJECT_DIR='${root}' node "${root}/x.mjs"`)
   // Identité git du commit.
   assert.equal(execFileSync('git', ['config', '--global', 'user.name'], { env: { ...process.env, HOME: path.join(root, 'home') }, encoding: 'utf8' }).trim(), 'mxrjup')
+
+  // Ancienne copie sans chemin réel : remplacée, pas doublée.
+  writeFileSync(path.join(userDir, 'settings.json'), JSON.stringify({ hooks }))
+  assert.equal(setup().status, 0)
+  assert.equal(JSON.parse(readFileSync(path.join(userDir, 'settings.json'), 'utf8')).hooks.PreToolUse.length, 1)
 
   assert.equal(setup({ INSTALL_PLUGINS: '1' }).status, 0)
   assert.equal(JSON.parse(readFileSync(path.join(userDir, 'settings.json'), 'utf8')).hooks.PreToolUse.length, 1)

@@ -40,6 +40,7 @@ node "$ROOT/scripts/cloud-user-hooks.mjs" "$ROOT/.claude/settings.json" "${CLAUD
 if [ -n "$GIT_USER_NAME" ] && [ -n "$GIT_USER_EMAIL" ]; then
   git config --global user.name "$GIT_USER_NAME"
   git config --global user.email "$GIT_USER_EMAIL"
+  git config --global commit.gpgsign false # the container signs with Claude's key: false under the name of the person
 fi
 
 npm_ci front &
