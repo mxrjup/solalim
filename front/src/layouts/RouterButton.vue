@@ -7,7 +7,7 @@
 
 <template>
   <RouterLink :to="to" class="router-button">
-    <img v-if="img" :src="img" alt="Button Image" aria-hidden="true" height="1.5rem" />
+    <img v-if="img" :src="img" alt="" height="24" />
     <div class="text-content">
       <slot></slot>
     </div>
@@ -30,15 +30,9 @@
     transition: background-color 0.3s ease;
   }
 
-  .router-button:hover {
-    background-color: var(--main-color);
-    color: white;
-    text-decoration: underline;
-  }
-
+  .router-button:hover,
   .router-button.router-link-active {
     background-color: var(--main-color);
-    color: white;
     text-decoration: underline;
   }
 

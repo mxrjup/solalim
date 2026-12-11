@@ -6,28 +6,8 @@ const routes = [
     component: () => import('../views/PageHome.vue'),
   },
   {
-    path: '/about',
-    component: () => import('../views/PageAbout.vue'),
-  },
-  {
-    path: '/login',
-    component: () => import('../views/PageLogin.vue'),
-  },
-  {
-    path: '/register',
-    component: () => import('../views/PageRegister.vue'),
-  },
-  {
-    path: '/contact',
-    component: () => import('../views/PageContact.vue'),
-  },
-  {
     path: '/privacy',
     component: () => import('../views/PagePrivacy.vue'),
-  },
-  {
-    path: '/map-network',
-    component: () => import('../views/PageMapNetwork.vue'),
   },
   {
     path: '/network',

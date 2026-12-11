@@ -1,6 +1,6 @@
 <script setup lang="ts">
   import { ref } from 'vue'
-  import RouterButton from '@/router/RouterButton.vue'
+  import RouterButton from './RouterButton.vue'
 
   const isMenuOpen = ref(false)
 
@@ -16,7 +16,12 @@
       <p><strong>Solalim</strong></p>
     </div>
 
-    <button class="hamburger" @click="isMenuOpen = !isMenuOpen" aria-label="Menu">
+    <button
+      class="hamburger"
+      @click="isMenuOpen = !isMenuOpen"
+      aria-label="Menu"
+      :aria-expanded="isMenuOpen"
+    >
       <span class="bar"></span>
       <span class="bar"></span>
       <span class="bar"></span>
@@ -25,10 +30,7 @@
     <nav class="nav-links" :class="{ active: isMenuOpen }">
       <div @click="closeMenu" class="nav-wrapper">
         <RouterButton to="/" img="/home.png">Accueil</RouterButton>
-        <RouterButton to="/map-network" img="/map.png">Carte des Réseaux</RouterButton>
         <RouterButton to="/network" img="/network.png">Réseaux</RouterButton>
-        <RouterButton to="/login" img="/login.png">Connexion</RouterButton>
-        <RouterButton to="/register" img="/register.png">Inscription</RouterButton>
       </div>
     </nav>
   </header>
