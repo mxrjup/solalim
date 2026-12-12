@@ -52,7 +52,7 @@ services:
       POSTGRES_NAME: ${POSTGRES_NAME:?set POSTGRES_NAME in .env}
       MINIO_HOST: minIO
       MINIO_PORT_S3: 9000
-      MINIO_USE_SSL: ${MINIO_USE_SSL:?set MINIO_USE_SSL in .env}
+      MINIO_USE_SSL: "false" # plain HTTP inside the Docker network
       MINIO_ROOT_USER: ${MINIO_ROOT_USER:?set MINIO_ROOT_USER in .env}
       MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?set MINIO_ROOT_PASSWORD in .env}
       MINIO_BUCKET: ${MINIO_BUCKET:?set MINIO_BUCKET in .env}
