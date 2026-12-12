@@ -8,7 +8,7 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
       POSTGRES_DB: ${POSTGRES_NAME:?set POSTGRES_NAME in .env}
     ports:
-      - "${POSTGRES_PORT:?set POSTGRES_PORT in .env}:5432"
+      - "127.0.0.1:${POSTGRES_PORT:?set POSTGRES_PORT in .env}:5432"
     volumes:
       - pgdata_dev:/var/lib/postgresql
     networks:
@@ -27,8 +27,8 @@ services:
       MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?set MINIO_ROOT_PASSWORD in .env}
     command: server /data --console-address ":9001"
     ports:
-      - "${MINIO_PORT_S3:?set MINIO_PORT_S3 in .env}:9000"
-      - "${MINIO_CONSOLE_PORT:?set MINIO_CONSOLE_PORT in .env}:9001"
+      - "127.0.0.1:${MINIO_PORT_S3:?set MINIO_PORT_S3 in .env}:9000"
+      - "127.0.0.1:${MINIO_CONSOLE_PORT:?set MINIO_CONSOLE_PORT in .env}:9001"
     volumes:
       - minio_data_dev:/data
     networks:
