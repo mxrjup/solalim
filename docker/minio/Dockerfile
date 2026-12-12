@@ -3,10 +3,15 @@
 FROM golang:1.25-alpine AS build
 ARG MINIO_RELEASE=RELEASE.2025-10-15T17-29-55Z
 RUN apk add --no-cache git \
-  && CGO_ENABLED=0 go install -trimpath -ldflags "-s -w" "github.com/minio/minio@${MINIO_RELEASE}"
+  && git clone --depth 1 --branch "${MINIO_RELEASE}" https://github.com/minio/minio /src
+WORKDIR /src
+# The repo's go.sum checks every module locally (no sum.golang.org lookup per module,
+# which failed in CI). The retry covers short proxy outages.
+RUN for i in 1 2 3; do go mod download && break; sleep 10; done \
+  && CGO_ENABLED=0 go build -trimpath -ldflags "-s -w" -o /usr/bin/minio .
 
 FROM alpine:3.22
-COPY --from=build /go/bin/minio /usr/bin/minio
+COPY --from=build /usr/bin/minio /usr/bin/minio
 RUN adduser -D -H -u 1000 minio && mkdir /data && chown minio /data
 USER minio
 EXPOSE 9000 9001

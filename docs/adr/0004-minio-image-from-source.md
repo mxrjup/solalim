@@ -12,7 +12,7 @@ Le back parle S3 avec le client `minio` (npm) : bucket, politique de lecture pub
 
 ## Options
 
-1. **Construire MinIO depuis les sources** de la dernière version communautaire (`docker/minio/Dockerfile`, `go install` à un tag figé). Aucun code applicatif changé. Coût : un build Go de quelques minutes, un serveur sans correctifs futurs.
+1. **Construire MinIO depuis les sources** de la dernière version communautaire (`docker/minio/Dockerfile`, `git clone` du tag figé puis `go build`, vérifié par le `go.sum` du dépôt). Aucun code applicatif changé. Coût : un build Go de quelques minutes, un serveur sans correctifs futurs.
 2. **Passer à un autre serveur S3** maintenu : SeaweedFS (Apache 2.0, mûr, gère les politiques de bucket) ou Garage (AGPL, léger, pas de politique de bucket : il faudrait un autre mode de lecture publique). Coût : changer les fichiers compose, tester le client `minio` contre ce serveur, revoir la politique publique.
 3. **Utiliser une image tierce** (fork communautaire, image Chainguard payante, AIStor gratuit sous licence propriétaire). Coût : dépendre d'un tiers dont on ne maîtrise ni la licence ni la durée.
 
