@@ -35,7 +35,7 @@ jobs:
           cache-dependency-path: front/package-lock.json
       - run: npm ci
       # The PR title becomes the squash commit on development: check it, not each commit.
-      - name: Titre de PR en Conventional Commits
+      - name: Check PR title (Conventional Commits)
         if: github.event_name == 'pull_request'
         env:
           TITLE: ${{ github.event.pull_request.title }}
