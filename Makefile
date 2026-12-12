@@ -8,12 +8,12 @@ help:
 	@echo "  make graphify     : Installe graphify (graphe de code pour Claude Code, a besoin de uv)"
 	@echo "  make dev          : Lance tout l'environnement de DEV avec Docker (Front, Back, DB, MinIO)"
 	@echo "  make stop-dev     : Arrête l'environnement de DEV"
-	@echo "  make dev-db       : Lance uniquement la DB et MinIO (si vous voulez lancer front/back en local)"
+	@echo "  make dev-db       : Lance uniquement la DB et MinIO (pour lancer le back en local)"
 	@echo "  make build-prod   : Construit l'image Docker de production"
 	@echo "  make start-prod   : Lance le conteneur de production (détaché)"
 	@echo "  make stop-prod    : Arrête la production (garde les données)"
 	@echo "  make logs         : Affiche les logs de la production"
-	@echo "  make clean        : Supprime les conteneurs et les images construites (garde les volumes)"
+	@echo "  make clean        : Supprime les conteneurs et les images locales (garde les volumes et l'image MinIO)"
 
 install:
 	cd front && npm ci && cd ../back && npm ci
