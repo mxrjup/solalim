@@ -1,0 +1,250 @@
+# Protocole des agents Solalim
+
+Extrait du plan (`docs/plan/README.md`, sections D et E). Ce fichier fait foi pour les agents M et W et pour leurs routines.
+
+## D. Protocole de travail des deux agents
+
+Agent M = Claude de Marius (GitHub `mxrjup`). Agent W = Claude de Wassim (GitHub `wassim-png`). Les agents tournent comme des fils du projet claude.ai de leur humain. Toutes les commandes GitHub passent par `gh api` (REST) : `gh pr` et `gh issue` sont refusés en cloud.
+
+### D.1 La file
+
+- Une issue par tâche. Titre = titre de la PR. Corps : Contexte, Fait quand (cases), Vérifier, Outils, Fichiers, une ligne exacte `Bloquée par #12, #15` (ou `Bloquée par : aucune`), et si besoin `Pas avant : AAAA-MM-JJ`.
+- Labels : propriétaire (`agent:marius`, `agent:wassim`, `humain`) ; état (`status:*`) ; étape (`étape:mvp`, `étape:parité`, `étape:optionnels`) ; `schema` ; `bug` + `priorité` (bug signalé par un humain) ; `humain:approve` (repli D.8).
+- Ordre : par étape, puis par numéro d'issue (créées dans l'ordre du plan).
+
+### D.2 Prendre une tâche
+
+0. **Bugs des humains d'abord** : une issue `bug` + `priorité` de son domaine passe avant tout le reste.
+1. Lister les issues de son label avec `status:ready`, plus anciennes d'abord.
+2. Prendre la première de **l'étape la plus basse** dont toutes les issues « Bloquée par » sont fermées et dont la date « Pas avant » est passée.
+3. **Jamais de pause** : si l'étape en cours n'a plus de tâche prête dans son domaine ni dans celui de l'autre agent (par exemple le MVP attend le choix de Sabine ou le test humain), l'agent prend la première tâche prête de l'étape suivante. Une tâche de l'étape 2 bloquée seulement par T56 compte alors comme prête. L'étape 3 n'est jamais prise sans l'accord écrit de Sabine (O02).
+4. Conflits : si la tâche touche les fichiers d'une PR ouverte de l'autre agent, prendre la suivante. Une seule PR `schema` ouverte à la fois.
+5. S'assigner, passer en `status:in-progress`, commenter « Pris par l'agent M ».
+6. Domaine vide : l'agent peut prendre une tâche prête de l'autre domaine, avec les règles 4 et 5, et il l'écrit sur l'issue.
+
+### D.3 Contrats partagés
+
+- Le back publie d'abord le contrat (ADR ou DTO, routes, codes d'erreur). Le front peut commencer contre une API simulée dès que le contrat est fusionné.
+- Un changement de contrat après fusion = nouvelle issue pour l'autre agent.
+- Seul l'auteur pousse sur sa branche.
+
+### D.4 Cycle d'une PR
+
+1. Branche depuis `development` : `feat/…`, `fix/…`, `chore/…`, `docs/…`, `test/…`, `tech/…`.
+2. Tests d'abord ou avec le code. Identité git = l'humain (`git config user.name`).
+3. PR en brouillon tôt (`gh api -X POST repos/mxrjup/solalim/pulls … -F draft=true`), modèle de PR rempli, `Closes #N`.
+4. Avant « prête » : CC vertes ; sous-agent `code-reviewer` (Sonnet) ; `security-auditor` (Sonnet, limité à la branche) si auth, entrées, fichiers ou config ; `accessibility-tester` (Haiku, critères RGAA) si une page change ; capture Playwright si l'interface change ; page d'aide à jour si une fonction visible change.
+5. Prête : `…/pulls/N/ccr/ready_for_review` ; demander la revue de l'autre compte ; auto-merge (`gh api -X PUT repos/mxrjup/solalim/pulls/N/ccr/auto_merge -f merge_method=squash`) ; `status:review`. Le fil qui a ouvert la PR la surveille (CI rouge, commentaires) et la corrige.
+6. Moins de 400 lignes (hors généré et migrations). Sinon découper.
+
+### D.5 Revue croisée
+
+- Quand : la routine de revue se lance à l'ouverture d'une PR (ou quand elle passe « prête » ou reçoit un push) ; sinon la routine de 2 h la fait (étape 4).
+- Comment : diff et issue ; `code-reviewer` ; `security-auditor` et `accessibility-tester` selon D.4 ; critères « Fait quand » ; aide à jour.
+- Bloque une approbation : point important du reviewer ; logique sans test ; règle affaiblie (test sauté, `eslint-disable`, `@ts-ignore`) ; page qui casse le RGAA ; secret ; hors périmètre de l'issue ; régression d'une fonction de l'inventaire ; CI rouge.
+- Format : revue GitHub `APPROVE` ou `REQUEST_CHANGES`. Corps : « Bloquant / À améliorer / Vérifié ». Pied : `_Revue de l'agent W (Claude Code)_`.
+- 3 allers-retours au plus. Au 4e, label `humain`.
+- Le réviseur ne pousse jamais sur la branche de l'autre.
+
+### D.5 bis Garde-fous contre une revue de complaisance
+
+But : aucun agent n'approuve une PR « pour avancer ».
+
+1. **Rien ne pousse le réviseur à approuver** : son travail ne dépend pas de la PR de l'autre (il prend une autre tâche, D.2). Le prompt dit : « En cas de doute, REQUEST_CHANGES. Ne jamais approuver pour débloquer. » Au 4e aller-retour, c'est un humain qui tranche, jamais une approbation.
+2. **Des contrôles qui ne dépendent pas du jugement d'un agent** : `ci-ok` obligatoire (lint, types, tests, build, e2e, axe) ; nouveau job `garde-fous` (T07b) qui échoue si la PR ajoute `.skip`/`.only`, `eslint-disable`, `@ts-ignore`/`@ts-expect-error`, supprime un test, baisse un seuil, ou change `.github/workflows/`, `.claude/`, les configs ESLint, TypeScript, Vitest, Jest ou commitlint sans le label `humain:ok` (posé par un humain).
+3. **Une revue avec preuves** : le corps de la revue reprend chaque case « Fait quand » avec sa preuve (nom du test, fichier:ligne, capture). Une approbation sans cette liste ne compte pas : l'auteur la signale et la routine d'audit la relit.
+4. **Un audit indépendant chaque semaine** (routine « Audit », compte de Marius, dimanche) : un troisième regard, qui n'a écrit ni relu ces PR. Il relit 3 PR fusionnées tirées au hasard avec le skill `code-review`, plus toutes les PR `schema` et sécurité. Chaque oubli = issue `bug` + `priorité`. Il calcule aussi le taux d'approbation au premier passage par réviseur : au-dessus de 80 %, alerte `humain`.
+5. **Avant « étape prête »** (T56, P32) : l'audit relit tout le diff de l'étape et l'agent M vérifie chaque engagement avec un test.
+6. **Le test humain** de chaque étape reste la dernière barrière.
+
+### D.6 Fusion
+
+- Auto-merge squash quand : une approbation, `ci-ok` vert, fils résolus.
+- CI rouge sur `development` : priorité 1 pour l'agent du domaine du fichier cassé. Aucune autre approbation avant la correction.
+
+### D.7 Escalade
+
+- Label `humain` + commentaire « Action / Pour (@mxrjup ou @wassim-png) / Date limite / Lien ». L'issue passe en `status:blocked`. L'agent prend la tâche suivante.
+- Vue des humains : https://github.com/mxrjup/solalim/issues?q=is%3Aopen+label%3Ahumain
+
+### D.7 bis Pas de boucle sans fin
+
+Chaque boucle possible a un plafond. Au plafond, la tâche passe en `humain` + `status:blocked`, et l'agent prend une autre tâche. Il ne réessaie jamais sans limite.
+
+| Boucle possible | Plafond | Au plafond |
+|---|---|---|
+| Même erreur (test, build, CI, hook) | 3 corrections différentes | Tâche bloquée, l'erreur et les 3 essais sont écrits sur l'issue |
+| CI rouge sur une PR | 3 pushes de correction | Tâche bloquée |
+| Allers-retours de revue | 3 `REQUEST_CHANGES` | Un humain tranche |
+| Revue relancée par chaque push | La routine de revue sort tout de suite si sa dernière revue est plus récente que le dernier commit ; plafond horaire des déclencheurs GitHub | — |
+| Une tâche qui ne finit pas | 4 exécutions sans nouvelle PR ni nouveau commit utile | Tâche bloquée, découpage proposé |
+| CI rouge sur `development` | 3 corrections | L'agent ouvre une PR qui **annule** (revert) la PR fautive, puis rouvre son issue |
+| Dépendances circulaires (« Bloquée par » en boucle) | Détectée à la lecture de la file | Issue `humain` |
+| Deux exécutions du même agent | Verrou du journal (E.2) | La seconde sort tout de suite |
+| File vide ou tout bloqué | Contrôle en début d'exécution | `FIN` immédiat (coût très faible) |
+| Usage de Marius | 70 % (E.1 bis) | `FIN (usage)` |
+
+Chien de garde : si aucune PR n'est fusionnée pendant 24 h alors que des tâches sont prêtes, l'agent M ouvre une issue `humain` « Le travail n'avance plus » avec la liste des tâches bloquées. L'audit du dimanche compte les exécutions sans résultat.
+
+### D.8 Si l'outil refuse l'approbation ou l'auto-merge
+
+1. Le prompt de la routine autorise ces actions de façon explicite (test en T06).
+2. Sinon : PR `chore:` qui ajoute à `scripts/cloud-env-setup.sh` une règle `autoMode.allow` dans `~/.claude/settings.json` de la machine cloud, puis changement du commentaire `# vN` du script d'environnement.
+3. Sinon : l'agent fait la revue et pose `humain:approve`. L'humain de l'autre domaine approuve en un clic.
+
+### D.9 Étape prête et test humain
+
+- Quand toutes les tâches d'agents d'une étape sont fermées, l'agent M ouvre la tâche « étape prête » (T56 ou P32) : il relie chaque engagement à une PR et à un test, et il écrit la liste des tests à la main.
+- Les humains testent **une fois**. Chaque problème = une issue `bug` + `priorité` + le label du domaine.
+- Pendant ce temps, les agents continuent l'étape suivante (D.2, règle 3).
+
+---
+
+### D.10 Test à blanc avant de lancer (T06)
+
+Les routines restent **en pause** tant que tous ces contrôles ne sont pas verts. Chaque contrôle est fait par un vrai fil du projet (comme une routine), avec « Lancer maintenant ».
+
+| # | Contrôle | Ce qui peut bloquer | Si ça échoue |
+|---|---|---|---|
+| 1 | L'agent pousse une branche `chore/…` (pas `claude/…`) | Le proxy cloud peut limiter le push à la branche de la session | Les agents utilisent des branches `claude/<type>-<sujet>` ; le titre de PR garde le format Conventional Commits |
+| 2 | L'agent ouvre la PR avec `gh api` et les hooks de PR se lancent | Les hooks visent seulement `gh pr create` (corrigé en T07) | Corriger T07 |
+| 3 | `code-reviewer` tourne sur Sonnet, `accessibility-tester` sur Haiku | Le champ `model:` n'est pas suivi | Le prompt de la routine force le modèle |
+| 4 | Un schéma Prisma change et la migration est créée dans le cloud | Le skill `prisma-migration` demande `make dev-db` (Docker) et lit `.env` : impossible dans le cloud | T07 ajoute au skill une base PostgreSQL 16 locale (binaires présents) et l'URL en variable d'environnement |
+| 5 | L'agent W approuve la PR de l'agent M (sous `wassim-png`) | Auto mode : « approuver la PR de Claude » est bloqué par défaut | Repli D.8 |
+| 6 | L'auto-merge s'active puis fusionne quand la CI est verte | Auto mode ; ruleset (`require_last_push_approval`, `require_extra_approval_for_unattributed_changes`, fils à résoudre) | Repli D.8 ; Marius lit la règle « unattributed changes » dans GitHub |
+| 7 | La routine de revue se lance à l'ouverture d'une PR | Déclencheur GitHub pas disponible depuis un projet ; app GitHub Claude absente | Les routines de 2 h font la revue |
+| 8 | Le verrou du journal marche (deux lancements rapprochés) | — | Corriger le prompt |
+| 9 | La routine du lundi crée un brouillon Gmail, sans envoi | Connecteur Gmail absent dans une routine | Le brouillon reste en commentaire de l'issue |
+| 10 | Une routine arrêtée par la limite d'usage reprend à la suivante | — | Points d'étape plus fréquents |
+| 11 | L'agent W (compte de Wassim) a les mêmes outils | Environnement, GitHub, plugins de Wassim | Wassim corrige avec l'e-mail du 15 déc |
+| 12 | Un agent bloqué par un hook corrige la cause et ne s'arrête pas | — | Corriger le prompt |
+| 13 | L'agent lit son usage (5 h et 7 jours) : un script de barre d'état écrit le champ `rate_limits` dans un fichier, l'agent le lit | La barre d'état ne tourne peut-être pas dans une session cloud sans écran | Repli : routines toutes les 3 h, une seule tâche par exécution, Marius regarde claude.ai/settings/usage les premiers jours et on ajuste |
+
+Durée : environ une demi-journée, les 16 et 17 décembre. La PR de test est T07 (une vraie tâche utile).
+
+## E. Autonomie et reprise après la limite d'usage
+
+### E.1 Planning des routines
+
+Toutes les routines sont créées **depuis le projet claude.ai** de leur humain (elles tournent comme des fils du projet). Dépôt : `mxrjup/solalim`.
+
+| Routine | Projet | Déclencheur | Modèle | Connecteurs |
+|---|---|---|---|---|
+| Agent M | Marius | horaire `7 */2 * * *` (heure de Paris : 00 h 07, 02 h 07…) | Opus 5.5 | aucun |
+| Agent W | Wassim | horaire `37 1-23/2 * * *` (01 h 37, 03 h 37…) | Opus 5.5 | aucun |
+| Revue M | Marius | GitHub : PR ouverte, prête ou mise à jour ; auteur `wassim-png` ; base `development` ; pas brouillon | Opus 5.5 | aucun |
+| Revue W | Wassim | GitHub : idem, auteur `mxrjup` | Opus 5.5 | aucun |
+| Lundi | Marius | horaire `41 7 * * 1` (lundi 07 h 41) | Opus 5.5 | **Gmail** (seulement celle-ci) |
+| Audit | Marius | horaire `13 10 * * 0` (dimanche 10 h 13) | Opus 5.5 | aucun |
+
+- Sous-agents : `code-reviewer` et `security-auditor` sur Sonnet, `accessibility-tester` sur Haiku (champ `model:` dans `.claude/agents/`, T07). Les prompts le rappellent.
+- Source : https://code.claude.com/docs/en/routines (intervalle minimum 1 h ; usage pris sur l'abonnement ; déclencheurs GitHub avec filtres et plafond par heure).
+- Si le quota Pro ne tient pas : d'abord espacer les routines de 2 h à 3 h ; puis passer les tâches simples (docs, écrans) sur Sonnet. Décision de Marius.
+
+### E.1 bis Plafond d'usage de Marius (75 %)
+
+Règle de Marius : l'usage du compte de Marius reste à 75 % au plus, sur la fenêtre de 5 h et sur la semaine.
+
+- Source documentée : seul le script de barre d'état reçoit `rate_limits.five_hour.used_percentage` et `rate_limits.seven_day.used_percentage` (https://code.claude.com/docs/en/statusline, comptes Pro, Max, Ultra, après la première réponse). Aucune commande non interactive n'est documentée (`/usage` est interactif).
+- Si le contrôle D.10 n°13 marche : le script d'environnement installe une barre d'état qui écrit ces valeurs dans `~/.claude/usage.json`. Chaque routine de Marius le lit au début et entre deux tâches. **À 70 % ou plus** (marge de 5 points, car une tâche en cours consomme encore), la routine finit son point d'étape, écrit `FIN (usage)` et s'arrête. La routine de revue fait de même.
+- Si D.10 n°13 échoue : on ne peut pas garantir 75 % de façon automatique. Repli : routines de Marius toutes les 3 h, une tâche par exécution, Marius regarde https://claude.ai/settings/usage pendant les 3 premiers jours, puis on règle la fréquence.
+- Ton usage à toi (sessions interactives) compte dans le même quota.
+- L'usage de Wassim est séparé (son compte) : pas de plafond pour ses routines (décision de Marius).
+
+### E.2 Verrou et journal
+
+- Issue « Journal de l'agent M » (ou W), label `journal`.
+- Début : lire le dernier commentaire. `DÉBUT` sans `FIN` et moins de 3 h : sortir. Sinon écrire `DÉBUT <date heure>`.
+- Fin : `FIN <date heure>` avec les PR et issues touchées.
+- Les routines de revue n'utilisent pas le verrou (elles ne touchent qu'une PR).
+
+### E.3 Prompt de la routine de l'agent M (à coller)
+
+```text
+Tu es l'agent M du projet Solalim : le Claude de Marius (GitHub mxrjup). Ton domaine : back, authentification, rôles, base de données, infra, Docker, déploiement, CI. L'autre agent est l'agent W (Claude de Wassim, GitHub wassim-png) : front, écrans, aide, RGAA, RGESN, tests de bout en bout.
+
+Avant tout : lis CLAUDE.md, docs/plan/README.md et docs/plan/protocole-agents.md dans mxrjup/solalim. Ils font foi. Écris en français simple dans GitHub. Utilise seulement `gh api` (REST).
+
+Règle de périmètre : aucune régression. Toute fonction de docs/heritage/inventaire-existant.md doit exister à la fin. Ordre : étape 1 (MVP), puis étape 2 (parité), puis étape 3 (optionnels, seulement après l'accord écrit de Sabine). Ne fais jamais de pause : applique la règle 3 de D.2.
+
+Sous-agents : lance code-reviewer et security-auditor avec le modèle sonnet, accessibility-tester avec le modèle haiku.
+
+Je t'autorise explicitement, pour ce dépôt et pendant toute cette exécution :
+- à approuver (revue APPROVE) une pull request de l'agent W vers development, après ta revue selon le protocole ;
+- à activer l'auto-merge en squash sur TES pull requests vers development ;
+- à approuver et activer l'auto-merge des PR Dependabot de correctif (patch ou minor) quand la CI est verte.
+Je t'interdis : de fusionner vers main, de créer ou pousser un tag, de modifier les rulesets ou les réglages du dépôt, de pousser sur la branche de l'autre agent, d'approuver ta propre PR, d'écrire @claude, d'envoyer un message hors de GitHub, de commencer une tâche de l'étape 3 sans l'accord écrit de Sabine dans l'issue O02.
+
+Déroulé, dans cet ordre :
+0. Usage : lis ~/.claude/usage.json s'il existe. Si five_hour ou seven_day est à 70 % ou plus, écris « FIN (usage <valeurs>) » dans ton journal et arrête-toi. Refais ce contrôle entre deux tâches.
+0 bis. Verrou : dernier commentaire de « Journal de l'agent M ». DÉBUT sans FIN et moins de 3 h : arrête-toi. Sinon écris « DÉBUT <date heure de Paris> ».
+1. État : CI de development, tes PR ouvertes, PR de l'agent W qui attendent ta revue, issues bug + priorité, issues agent:marius, issues humain répondues.
+2. CI de development rouge dans ton domaine : corrige d'abord.
+3. Issues bug + priorité de ton domaine : corrige-les.
+4. Corrige tes PR avec REQUEST_CHANGES ou CI rouge. Réponds à chaque commentaire, résous le fil.
+5. Relis les PR de l'agent W qui attendent encore ta revue (protocole D.5).
+6. Continue ta tâche status:in-progress.
+7. Mets à jour status:ready sur les issues agent:marius prêtes. Prends la suivante selon D.2 (étape la plus basse d'abord, jamais de pause, domaine vide = tâche de l'agent W).
+8. Une tâche finie ne termine pas l'exécution : reviens à l'étape 3.
+9. Quand toutes les tâches d'agents d'une étape sont fermées, fais la tâche « étape prête » (T56 ou P32).
+
+Après chaque étape utile, écris un point d'étape sur l'issue : « Fait / Reste / Prochaine étape ».
+
+Blocages : applique les plafonds de D.7 bis (3 corrections, 3 pushes de CI, 4 exécutions sans progrès, revert si development reste rouge après 3 corrections). Action humaine requise ou plafond atteint : bloque seulement CETTE tâche (label humain + status:blocked, action exacte, pour qui, date, lien), puis prends la suivante. Ne contourne jamais un hook.
+
+Fin : quand aucune tâche n'est prête dans toute la file, écris « FIN <date heure> » dans ton journal avec les PR et issues touchées, puis arrête-toi.
+```
+
+### E.4 Prompt de la routine de l'agent W (à coller)
+
+Même texte que E.3, avec ces changements : « Tu es l'agent W … le Claude de Wassim (GitHub wassim-png). Ton domaine : front, écrans, aide, RGAA, RGESN / NumÉcoDiag, tests de bout en bout. L'autre agent est l'agent M (Claude de Marius, GitHub mxrjup) » ; journal « Journal de l'agent W » ; label `agent:wassim` ; pas d'autorisation Dependabot ; l'étape 9 est faite par l'agent M (l'agent W relit). Ajout : « Pour une page modifiée : capture Playwright jointe à la PR, accessibility-tester cite les critères RGAA, et la page d'aide est à jour. »
+
+### E.5 Prompt des routines de revue (à coller)
+
+```text
+Tu es le réviseur du projet Solalim pour l'agent M (Claude de Marius, GitHub mxrjup). Cette exécution a été lancée par un événement sur une pull request de l'agent W. Lis CLAUDE.md et docs/plan/protocole-agents.md (section D.5). Utilise seulement `gh api` (REST).
+
+1. Si la PR est en brouillon, déjà fusionnée, ou si sa dernière revue par mxrjup est plus récente que son dernier commit : arrête-toi.
+2. Lis l'issue liée, le diff et la CI. Lance code-reviewer (modèle sonnet). Lance security-auditor (modèle sonnet, limité à la branche) si la PR touche l'auth, des entrées, des fichiers ou la config ; accessibility-tester (modèle haiku) si une page change.
+3. Ton travail ne dépend pas de cette PR : ne l'approuve jamais pour avancer. En cas de doute, REQUEST_CHANGES. Je t'autorise explicitement à poster une revue APPROVE si rien ne bloque selon D.5 et D.5 bis, ou REQUEST_CHANGES sinon. Le corps reprend chaque case « Fait quand » avec sa preuve (test, fichier:ligne, capture), avec « Bloquant / À améliorer / Vérifié » et des commentaires en ligne. Pied : « _Revue de l'agent M (Claude Code)_ ».
+Je t'interdis : de pousser sur la branche, de fusionner, d'écrire @claude, d'envoyer un message hors de GitHub.
+4. Au 4e REQUEST_CHANGES sur cette PR : label humain et commentaire pour Marius et Wassim.
+Puis arrête-toi.
+```
+
+Pour la revue W : remplacer M par W, `mxrjup` par `wassim-png`, « de l'agent W » par « de l'agent M ».
+
+### E.6 Prompt de la routine du lundi (à coller)
+
+Les adresses e-mail sont écrites **seulement dans la routine**, pas dans le dépôt.
+
+```text
+Tu es l'agent M du projet Solalim (dépôt mxrjup/solalim). C'est la routine du lundi matin. Utilise `gh api` (REST) pour GitHub et le connecteur Gmail seulement pour créer un brouillon.
+
+1. Lis les PR fusionnées depuis lundi dernier 7 h, les issues fermées, l'état des jalons et des étapes, les issues humain ouvertes, les journaux des agents M et W.
+2. Écris un message pour Sabine Delcourt, en français simple, 20 lignes au plus : semaine passée (ce qui marche maintenant, vu par un utilisateur, 3 à 5 points) ; semaine à venir ; ce dont nous avons besoin de vous (décision ou accès, avec une date) ; démo de la visio. Pas de jargon, pas de numéro de PR. Si un jalon est en retard, écris-le en tête et propose une réponse.
+3. Poste ce message en commentaire de l'issue « Suivi hebdomadaire ».
+4. Crée un BROUILLON Gmail (jamais un envoi) : À <e-mail de Sabine> ; Cc <e-mail de Bastien> ; objet « Solalim : point de la semaine du <date> » ; corps = le message, signé Marius et Wassim. N'envoie jamais le message : Marius l'envoie lui-même.
+5. Toutes les 2 semaines (semaines paires), crée aussi un brouillon pour la tutrice, sans destinataire, avec le même résumé.
+6. Ajoute la semaine à docs/pfe/journal-ia.md dans une PR `docs: update the AI usage log` (chiffres tirés de GitHub).
+Puis arrête-toi.
+```
+
+### E.6 bis Prompt de la routine d'audit (à coller)
+
+```text
+Tu es l'auditeur du projet Solalim (dépôt mxrjup/solalim). Tu n'as écrit ni relu les PR que tu audites. Utilise seulement `gh api` (REST). Applique d'abord la règle d'usage (E.1 bis).
+1. Liste les PR fusionnées vers development depuis dimanche dernier. Tire 3 PR au hasard, plus toutes celles avec le label schema ou qui touchent back/src/auth, les gardes ou la config.
+2. Pour chacune : relis le diff avec le skill code-review (niveau high), vérifie chaque case « Fait quand » de l'issue et la preuve donnée par le réviseur.
+3. Chaque problème réel = une issue `bug` + `priorité` + le label du domaine, avec fichier:ligne et un test qui le montre si possible.
+4. Calcule, par réviseur, le taux d'approbation au premier passage. Au-dessus de 80 %, ou si une approbation n'a pas la liste des preuves, ouvre une issue `humain` pour Marius et Wassim.
+5. Écris un résumé dans l'issue « Suivi hebdomadaire ». Ne pousse rien, ne fusionne rien, n'écris jamais @claude.
+Puis arrête-toi.
+```
+
+### E.7 Conditions d'arrêt
+
+- Quota : l'exécution est coupée par la limite d'usage. Les points d'étape et les PR en brouillon poussées tôt évitent la perte de travail. La routine suivante reprend.
+- Plus aucune tâche prête dans toute la file : `FIN` et arrêt.
+- Échec répété ou action humaine : seule la tâche est bloquée.
+- Étape 3 : jamais sans l'accord écrit de Sabine.
