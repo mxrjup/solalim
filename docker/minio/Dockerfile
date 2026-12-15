@@ -13,7 +13,7 @@ WORKDIR /src
 RUN for i in 1 2 3; do go mod download && break; sleep 10; done \
   && CGO_ENABLED=0 go build -trimpath -ldflags "-s -w" -o /usr/bin/minio .
 
-FROM alpine:3.22
+FROM alpine:3.25
 COPY --from=build /usr/bin/minio /usr/bin/minio
 RUN adduser -D -H -u 1000 minio && mkdir /data && chown minio /data
 USER minio
