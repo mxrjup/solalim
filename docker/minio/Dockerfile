@@ -1,6 +1,6 @@
 # MinIO no longer publishes community images (Docker Hub and quay.io): build the last
 # community release from source. See docs/adr/0004-minio-image-from-source.md.
-FROM golang:1.25-alpine AS build
+FROM golang:1.27-alpine AS build
 ARG MINIO_RELEASE=RELEASE.2025-10-15T17-29-55Z
 # A tag can move: check the commit it must point to.
 ARG MINIO_COMMIT=9e49d5e7a648f00e26f2246f4dc28e6b07f8c84a
