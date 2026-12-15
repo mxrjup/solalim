@@ -1,6 +1,6 @@
 # Plan de travail Solalim : du 16 décembre 2026 au 26 février 2027
 
-Version 2, écrite le 15 décembre 2026. Elle applique les 33 réponses de Marius et ses précisions du 15 décembre (lettre de mission, test à blanc, usage, garde-fous, plafonds). Marius l'a approuvée le 15 décembre ; le Claude de Wassim la relit (section I).
+Version 2, écrite le 15 décembre 2026. Elle applique les 33 réponses de Marius et ses précisions du 15 décembre (lettre de mission, test à blanc, usage, garde-fous, plafonds). Version 2.1 (15 déc) : la revue du Claude de Wassim (PR #92) est intégrée. Marius l'a approuvée le 15 décembre ; le Claude de Wassim la relit (section I).
 
 Ordre du document :
 
@@ -53,18 +53,18 @@ Dépôt lu le 15 décembre (CLAUDE.md, README, docs, `.claude/`, `.github/`, sch
 | R24 | Recette | OVH si ouvert. Sinon serveur de Polytech (admin réseau de l'école) + nom de domaine de Marius. Sinon démo sur le poste de Marius. |
 | R25 | Planning | Pas de visio les 21 et 28 déc. Options du parcours national par e-mail le 18 déc. Reprise le 4 jan. Choix au plus tard le 11 jan, sinon option A le 18 jan. Note de décision prête le 8 jan, envoyée au plus tard le 15. Tutrice toutes les 2 semaines. |
 | R27 | Lettre de mission | Le plan prime. La lettre a été mise à jour le 15 déc pour suivre ce plan (admin régional sur plusieurs régions, parité sans date, optionnels après la parité, usage des agents d'IA). |
-| R26 | Validation du plan | L'accord de Marius suffit. Marius envoie le lien à Wassim pour information. |
+| R26 | Validation du plan | Marius a approuvé le plan. Wassim, code owner de tout le dépôt et coresponsable du plan, le fait relire par son Claude puis l'approuve : son accord est nécessaire. |
 
 ---
 
 ## A. Résumé
 
 - **Objectif** : (1) livrer le MVP de la lettre le 12 février 2027 au plus tard ; (2) puis atteindre la parité avec l'app actuelle (aucune régression) ; (3) puis les optionnels de la lettre, avec l'accord écrit de Sabine. Rapport, poster et fiche le 22 février.
-- **Étapes et portes** : chaque étape finit par une vérification des agents (« étape prête »), puis **un** test par Marius et Wassim. Les agents ne s'arrêtent jamais : ils passent à l'étape suivante pendant le test, et les bugs des humains passent en premier.
+- **Étapes et portes** : chaque étape finit par une vérification des agents (« étape prête »), puis **un** test par Marius et Wassim. Les agents ne s'arrêtent jamais : ils passent à l'étape suivante pendant le test, et les bugs des humains passent en premier. Avant la release v1.0.0, une tâche de parité qui ajoute une route ou un écran reste derrière un drapeau éteint (D.2 règle 3).
 - **Jalons** : J1 note de décision (15 jan) ; J2 socle en recette (29 jan) ; J3 parcours national (8 fév) ; J4 MVP livré (12 fév) ; J5 rapport, poster, fiche (22 fév). Plus 2 jalons sans date : « Étape 2 : parité » et « Étape 3 : optionnels ».
 - **Méthode** : deux agents cloud (M = back, auth, données, infra, CI ; W = front, écrans, aide, RGAA, RGESN, e2e). Revue croisée. File de travail = issues GitHub. Routines dans le projet claude.ai toutes les 2 h, plus une routine de revue lancée par les PR.
-- **Chemin critique du MVP** : NestJS 12 (T09) → ADR auth (T10) → modèle de données (T11) → sessions (T14) → droits (T16) et comptes (T17) → écrans (T18 à T23) → e2e (T33) → recette (T43) → parcours national (T45 à T50) → MVP prêt (T56) → release (T57).
-- **Fin estimée** (estimation, section B) : MVP prêt vers le **25-30 janvier** (le parcours national attend le choix de Sabine). Parité finie vers le **15-25 février** si le quota Pro tient sur Opus. Les e-mails de la parité attendent le contact de l'expert.
+- **Chemin critique du MVP** : NestJS 12 (T09) → ADR auth (T10) → modèle de données (T11) → sessions (T14) → droits (T16) et comptes (T17) → écrans (T18 à T23) → e2e (T33a à T33c) → recette (T43) → parcours national (T45 à T50) → MVP prêt (T56) → release (T57).
+- **Fin estimée** (estimation, section B) : MVP prêt vers le **25-30 janvier** (estimation ; le parcours national attend le choix de Sabine) et **au plus tard le 3 février** (date limite de T56). Test humain du 3 au 10 février, livraison le 12 février. Parité finie vers le **15-25 février** si le quota Pro tient sur Opus. Les e-mails de la parité attendent le contact de l'expert.
 - **3 plus gros risques** : (1) l'outil refuse l'approbation ou la fusion par un agent (test T06) ; (2) le quota Pro ne tient pas avec tout sur Opus ; (3) l'hébergement de recette arrive tard.
 
 ---
@@ -78,16 +78,16 @@ Ce calendrier est le rythme **minimum**. Les agents prennent la tâche prête su
 | S0 : 16-18 déc | Mettre en place | T02, T03, T07, T09 | T08 | — | Lettre (17 déc). Ruleset, routines, test du circuit (T06). Options du parcours à Sabine (18 déc). |
 | S1 : 21-25 déc | ADR auth, données | T10, T11, T12, T25 | T24, T26, T27, T31 | — | Aucune. Les routines tournent. |
 | S2 : 28 déc-1 jan | Connexion | T13, T14, T15, T32 | T18, T19, T30 | — | Aucune. |
-| S3 : 4-8 jan | Comptes et droits | T16, T17, T22, T34 | T20, T21, T33 | 4 jan : connexion, comptes | Visio de reprise. Hébergement de recette (T41) au plus tard le 8 jan. |
-| S4 : 11-15 jan | Réseaux, carte, recette | T28, T36 à T40, T42 | T23, T29 | 11 jan : réseaux, carte | Note de décision (15 jan). Choix du parcours (11 jan). |
-| S5 : 18-22 jan | Parcours national | T46, T47, T54 | T45, T48, T51 | 18 jan : aide, installation | Déployer la recette (T43). |
-| S6 : 25-29 jan | Socle en recette ; MVP prêt | T55, T56 | T49, T50, T52, T53 | 25 jan : parcours national | Recette à Sabine (29 jan). |
-| S7 : 1-5 fév | Test humain du MVP ; parité | P01 à P05 | P05, P07 | 1 fév : MVP complet | **Test du MVP** (T57), release v1.0.0. |
+| S3 : 4-8 jan | Comptes et droits | T16, T17, T22, T34 | T20, T21, T33a | 4 jan : connexion, comptes | Visio de reprise. Hébergement de recette (T41) au plus tard le 8 jan. |
+| S4 : 11-15 jan | Réseaux, carte, recette | T28, T36 à T40, T42 | T23, T29, T33b | 11 jan : réseaux, carte | Note de décision (15 jan). Choix du parcours (11 jan). |
+| S5 : 18-22 jan | Parcours national | T46, T47, T54 | T33c, T45, T48 | 18 jan : aide, installation | Déployer la recette (T43). |
+| S6 : 25-29 jan | Socle en recette ; MVP prêt | T55, T56 | T49, T50, T51 | 25 jan : parcours national | Recette à Sabine (29 jan). Audit RGAA à la main par Wassim (T51b, 31 jan). |
+| S7 : 1-5 fév | MVP prêt (T56, 3 fév) ; parité sans effet visible | T56, P00, P01, P02 | T52, T53 | 1 fév : MVP complet | Release v1.0.0 ; **test du MVP** (T57) du 3 au 10 fév. |
 | S8 : 8-12 fév | MVP livré ; parité | parité | parité | 8 fév : parité (début) | Validation écrite de Sabine (12 fév). |
 | S9 : 15-19 fév | Parité ; rapport | parité, R01, R03 | parité, R02, R04 | 15 fév : parité | Finir rapport et poster. |
 | S10 : 22-26 fév | Rendus, soutenance | parité | parité | — | Rendus (22 fév). Soutenance (24-26 fév). |
 
-**Estimation** (pas une mesure) : MVP = environ 50 PR d'agents ; parité = environ 45 PR. Je compte 2 à 3 PR fusionnées par agent et par jour. Le MVP sans le parcours national est fini vers le 10-15 janvier. Le parcours attend le choix de Sabine (au plus tard le 18 janvier) puis prend environ 6 jours : MVP prêt vers le 25-30 janvier. La parité commence dès qu'un agent n'a plus de tâche MVP prête (souvent mi-janvier), et finit vers le 15-25 février. Ce qui limite : le quota Pro sur Opus, les attentes humaines, le temps de revue.
+**Estimation** (pas une mesure) : MVP = environ 50 PR d'agents ; parité = environ 45 PR. Je compte 2 à 3 PR fusionnées par agent et par jour. Le MVP sans le parcours national est fini vers le 10-15 janvier. Le parcours attend le choix de Sabine (au plus tard le 18 janvier) puis prend environ 6 jours : MVP prêt vers le 25-30 janvier. La parité commence dès qu'un agent n'a plus de tâche MVP prête (souvent mi-janvier) ; avant la release v1.0.0, elle se limite aux tâches sans effet visible ou derrière le drapeau `FEATURE_PARITE` (D.2 règle 3). Elle finit vers le 15-25 février. Ce qui limite : le quota Pro sur Opus, les attentes humaines, le temps de revue.
 
 ---
 
@@ -111,22 +111,22 @@ Vérifier : `ci-ok` ; `node --test .claude/hooks/hooks.test.mjs` pour #91.
 Fait quand : #5, #6, #72, #73, #74, #75 fermées, chacune avec la preuve (fichier, ligne, test). #7 liée à T16, #8 à T17, #83 à T40, #58 à T09.
 
 **T04. `docs: add the project plan and the agent protocol`** — cette session · J1, 17 déc · accord de Marius · M
-Fait quand : `docs/plan/README.md` (sections A à J) ; `docs/plan/protocole-agents.md` (sections D et E, prompts sans adresse e-mail) ; `docs/heritage/` : backlog V2.4 en Markdown (copie `Fonctionnel/`), `inventaire-existant.md`, audit RGAA de l'existant (CSV), grilles NumÉcoDiag (remplie et vierge), outil de déclaration RGESN 2024. Pas d'images PNG, pas de comptes rendus. Wassim approuve la PR (règle du dépôt, simple formalité).
+Fait quand : `docs/plan/README.md` (sections A à J) ; `docs/plan/protocole-agents.md` (sections D et E, prompts sans adresse e-mail) ; `docs/heritage/` : backlog V2.4 en Markdown (copie `Fonctionnel/`), `inventaire-existant.md`, audit RGAA de l'existant (CSV), grilles NumÉcoDiag (remplie et vierge), outil de déclaration RGESN 2024. Pas d'images PNG, pas de comptes rendus. Wassim (code owner, coresponsable du plan) fait relire la PR par son Claude, puis l'approuve.
 
 **T05. Créer labels, jalons et issues** — cette session · J1, 17 déc · T04 · S (pas de PR)
 Fait quand : labels `agent:marius`, `agent:wassim`, `humain`, `humain:approve`, `humain:ok`, `status:ready`, `status:in-progress`, `status:review`, `status:blocked`, `schema`, `journal`, `bug`, `priorité`, `étape:mvp`, `étape:parité`, `étape:optionnels` ; 7 jalons (J1 à J5, « Étape 2 : parité », « Étape 3 : optionnels ») ; une issue par tâche, **dans l'ordre de ce plan**, avec « Bloquée par #… » et, si besoin, « Pas avant : <date> » ; issues de service « Journal de l'agent M », « Journal de l'agent W », « Suivi hebdomadaire » (épinglée).
 Repli : si le proxy refuse une création, `scripts/plan-to-github.sh` que Marius lance une fois.
 
 **T06. Régler le dépôt et les routines, puis tester le circuit** — humain (Marius 30 min, Wassim 20 min) · J1, 18 déc · T04, T05
-Fait quand : les 13 contrôles de D.10 sont verts ; ruleset `development` sans « branche à jour obligatoire » ; Wassim a son projet claude.ai avec `mxrjup/solalim` et son environnement (e-mail du 15 déc) ; les routines de la section E sont créées **dans chaque projet**, en pause ; « Lancer maintenant » sur chaque agent fait passer T07 par tout le circuit (PR, revue, approbation par l'autre agent, auto-merge) ; la routine de revue se lance bien à l'ouverture d'une PR ; puis les routines sont activées.
+Fait quand : les 16 contrôles de D.10 sont verts ; ruleset `development` sans « branche à jour obligatoire » ; Wassim a son projet claude.ai avec `mxrjup/solalim` et son environnement (e-mail du 15 déc) ; les routines de la section E sont créées **dans chaque projet**, en pause ; « Lancer maintenant » sur chaque agent fait passer T07 par tout le circuit (PR, revue, approbation par l'autre agent, auto-merge) ; la routine de revue se lance bien à l'ouverture d'une PR ; puis les routines sont activées.
 Repli si l'approbation est bloquée : D.8. Si la routine de revue ne se lance pas sur une PR : les routines de 2 h font la revue (étape 4 du prompt).
 
 **T07. `chore: fix stale Claude Code rules, PR hooks and subagent models`** — agent:marius · J1, 18 déc · aucune · S · **première PR du circuit de test**
-Fait quand : `.claude/rules/front.md` sans SSR ; `.claude/rules/back.md` sans `mapper`, avec `prisma migrate deploy` ; `HUSKY` et `CYPRESS_INSTALL_BINARY` retirés des scripts cloud ; test de hook n°8 corrigé ; hooks `pr-tests` et `pr-review` aussi sur `gh api … pulls` en POST ; `code-reviewer` et `security-auditor` passent en `model: sonnet` (`accessibility-tester` reste `haiku`) ; README et skill `release` disent `chore: release vX.Y.Z` ; le skill `prisma-migration` a une variante cloud (PostgreSQL 16 local, URL en variable d'environnement, pas de `.env`) ; ligne « Pièges » de `CLAUDE.md` sur `migrate dev` retirée ; `CLAUDE.md` gagne une ligne « Travail autonome : suivre `docs/plan/protocole-agents.md` » et, si le test D.10 n°1 échoue, le nom de branche `claude/<type>-<sujet>` ; `docs/claude-code.md` décrit les routines.
+Fait quand : `.claude/rules/front.md` sans SSR ; `.claude/rules/back.md` sans `mapper`, avec `prisma migrate deploy` ; `HUSKY` et `CYPRESS_INSTALL_BINARY` retirés des scripts cloud ; test de hook n°8 corrigé ; hooks `pr-tests` et `pr-review` aussi sur `gh api … pulls` en POST ; `code-reviewer` et `security-auditor` passent en `model: sonnet` (`accessibility-tester` reste `haiku`) ; README et skill `release` disent `chore: release vX.Y.Z` ; le skill `prisma-migration` a une variante cloud (PostgreSQL 16 local, URL en variable d'environnement, pas de `.env`) ; ligne « Pièges » de `CLAUDE.md` sur `migrate dev` retirée ; `CLAUDE.md` gagne les lignes « Travail autonome : suivre `docs/plan/protocole-agents.md` » et « Un agent (cloud ou local) ne pose jamais le label `humain:ok` et n'élargit jamais ses propres droits » et, si le test D.10 n°1 échoue, le nom de branche `claude/<type>-<sujet>` ; `docs/claude-code.md` décrit les routines.
 Vérifier : `node --test .claude/hooks/hooks.test.mjs` ; `ci-ok`.
 
 **T07b. `tech: fail CI when a quality rule is weakened`** — agent:marius · J1, 20 déc · T07 · S
-Fait quand : job `garde-fous` dans `ci.yml`, compris dans `ci-ok`, selon D.5 bis point 2 ; tests du script sur des exemples (un `.skip` ajouté = rouge) ; label `humain:ok` créé.
+Fait quand : job `garde-fous` dans `ci.yml`, compris dans `ci-ok`, selon D.5 bis point 2 (chemins surveillés : `.github/` dont `CODEOWNERS` et `dependabot.yml`, `.claude/`, `scripts/`, configs ESLint, TypeScript, Vitest, Jest, commitlint) ; le job lit la timeline de la PR et n'accepte `humain:ok` que si l'événement `labeled` n'a pas de `performed_via_github_app` (posé à la main, pas par une session Claude) et est plus récent que le dernier commit ; tests du script sur des exemples (un `.skip` ajouté = rouge ; `humain:ok` posé par l'app `claude` = rouge) ; label `humain:ok` créé. Cette PR change `ci.yml` : un humain pose `humain:ok` à la main.
 Outils : agent-skills:constraint-driven-development.
 
 **T08. `docs: propose three options for the national journey`** — agent:wassim · J3, 18 déc · T04 · S
@@ -140,11 +140,11 @@ Outils : agent-skills:deprecation-and-migration, agent-skills:source-driven-deve
 ### Étape 1 : MVP — authentification, rôles, comptes (J2)
 
 **T10. `docs: add ADR 0005 on authentication, roles and memberships`** — agent:marius · J2, 22 déc · T04 · M
-Fait quand : l'ADR décide : session PostgreSQL + cookie (`httpOnly`, `SameSite=Lax`, `Secure` en recette), contrôle `Origin` ; `scrypt` et ses paramètres ; 12 caractères minimum ; limite d'essais ; création de compte par un admin ; désactivation et suppression RGPD ; **modèle des rôles compatible avec l'app actuelle** : rôles globaux (admin national, admin régional avec plusieurs régions) + adhésion par réseau (acheteur, candidat, producteur, référent, régulateur ; cumulables ; historisée avec `validFrom` / `validUntil`) ; matrice des droits (R6) ; contrat d'API complet (routes, DTO, codes 400/401/403/404/409/429) ; journalisation des connexions ; alternatives écartées.
+Fait quand : l'ADR décide : session PostgreSQL + cookie (`httpOnly`, `SameSite=Lax`, `Secure` en recette), contrôle `Origin` ; `scrypt` et ses paramètres ; 12 caractères minimum ; limite d'essais ; création de compte par un admin ; désactivation et suppression RGPD ; **modèle des rôles compatible avec l'app actuelle** : rôles globaux (admin national, admin régional avec plusieurs régions) + adhésion par réseau (acheteur, candidat, producteur, référent, régulateur ; cumulables ; historisée avec `validFrom` / `validUntil`) ; matrice des droits (R6) ; contrat d'API complet (routes ; DTO d'entrée **et de réponse exacts** : forme de `GET /auth/me`, pagination `{ items, total, pageSize }` comme T25 pour toutes les listes, erreurs 400 par champ pour T27 ; codes 400/401/403/404/409/429) ; journalisation des connexions ; alternatives écartées.
 Vérifier : l'agent W confirme que le contrat suffit pour les écrans ; `security-auditor` sur l'ADR.
 
 **T11. `feat: add users, regions, memberships and communes to the data model`** — agent:marius · J2, 24 déc · T09, T10 · M · `schema`
-Fait quand : modèles `User`, `Session`, `Region` (18 régions écrites par la migration, codes INSEE), `RegionAdmin` (liaison admin régional ↔ régions), `Commune` (code INSEE, nom, département, région, latitude, longitude facultatives), `NetworkMembership` (rôles cumulables, historisée) ; `Network` gagne `communeId`, `latitude`, `longitude`, `shortDescription`, `visible`, `active` (le champ texte `location` est remplacé par la commune) ; une seule migration, créée avec le skill `prisma-migration`.
+Fait quand : modèles `User`, `Session`, `Region` (18 régions écrites par la migration, codes INSEE), `RegionAdmin` (liaison admin régional ↔ régions), `Commune` (code INSEE, nom, département, région, latitude, longitude facultatives), `NetworkMembership` (rôles cumulables, historisée), `JournalEntry` (date, auteur, action, cible ; sert aux connexions T14, à l'anonymisation T17 et au parcours national T47 ; les écrans du journal viennent en P24) ; `Network` gagne `communeId`, `latitude`, `longitude`, `shortDescription`, `visible`, `active` (le champ texte `location` est remplacé par la commune) ; une seule migration, créée avec le skill `prisma-migration`.
 Vérifier : CC back ; la CI applique la migration sur base vide.
 
 **T12. `feat: import the official list of French communes`** — agent:marius · J2, 28 déc · T11 · S
@@ -155,7 +155,7 @@ Vérifier : CC back ; test avec un petit extrait de données.
 Fait quand : `npm run seed` crée le jeu d'essai de R19 (réseaux placés dans de vraies communes) sans doublon ; `npm run create-admin -- --email …` crée le premier admin national et affiche le mot de passe temporaire une fois ; `SEED_PASSWORD` dans `env.ts`, `.env.example` et les deux fichiers compose.
 
 **T14. `feat: add login, logout and current user endpoints with sessions`** — agent:marius · J2, 31 déc · T11 · M
-Fait quand : `POST /auth/login`, `POST /auth/logout`, `GET /auth/me` (rôles globaux et adhésions), `POST /auth/password` ; 401 avec un message unique ; compte désactivé = 401 ; mot de passe temporaire = seule route permise `POST /auth/password` ; contrôle `Origin`.
+Fait quand : `POST /auth/login`, `POST /auth/logout`, `GET /auth/me` (rôles globaux et adhésions), `POST /auth/password` ; 401 avec un message unique ; compte désactivé = 401 ; mot de passe temporaire = seule route permise `POST /auth/password` ; contrôle `Origin` ; chaque connexion, réussie ou refusée, va dans `JournalEntry`.
 Vérifier : CC back ; tests HTTP de chaque cas ; `security-auditor` (branche seulement), 0 point important.
 
 **T15. `feat: limit login attempts`** — agent:marius · J2, 2 jan · T14 · S
@@ -170,7 +170,7 @@ Fait quand : lister (paginé, par périmètre), créer (mot de passe temporaire 
 Vérifier : tests HTTP par rôle ; `security-auditor`.
 
 **T18. `feat: add the login and logout pages`** — agent:wassim · J2, 31 déc · T10 (contrat) · M
-Fait quand : page `/connexion` accessible, déconnexion dans l'en-tête, store Pinia `auth`, page « changer mon mot de passe » forcée si mot de passe temporaire ; marche contre une API simulée, puis la vraie.
+Fait quand : nouvelle route et page `/connexion` accessible (l'ancienne `/login` a été supprimée par l'audit F5), déconnexion dans l'en-tête, store Pinia `auth`, page « changer mon mot de passe » forcée si mot de passe temporaire ; marche contre une API simulée, puis contre la vraie API (lancement local sans Docker de T32, ou e2e T33a).
 Vérifier : CC front ; tests vitest ; capture Playwright ; `accessibility-tester` (critères RGAA).
 
 **T19. `feat: guard pages and show the menu by role`** — agent:wassim · J2, 3 jan · T18 · S
@@ -206,10 +206,10 @@ Fait quand : table des erreurs connues (400 par champ, 401, 403, 404, 409, 413, 
 Fait quand : `GET /network/map` renvoie les réseaux visibles et actifs avec position (id, nom, commune, latitude, longitude), sans donnée personnelle ; réponse légère (pas d'image).
 
 **T29. `feat: add the network map with Leaflet and OpenStreetMap`** — agent:wassim · J2, 15 jan · T28 · M
-Fait quand : page carte (`/map-network` existante) avec Leaflet et tuiles OpenStreetMap, chargés **seulement** sur cette page ; liste accessible des mêmes réseaux à côté (la carte n'est pas le seul moyen) ; CSP nginx ouverte pour le domaine des tuiles ; page vie privée complétée (les tuiles sont servies par OpenStreetMap) ; attribution OSM affichée ; poids de la page noté pour le RGESN.
+Fait quand : nouvelle route et page `/carte` (`/map-network` a été supprimée par l'audit F4) avec Leaflet et tuiles OpenStreetMap, chargés **seulement** sur cette page ; liste accessible des mêmes réseaux à côté (la carte n'est pas le seul moyen) ; CSP nginx ouverte pour le domaine des tuiles (fichier du domaine M : l'agent M le vérifie dans sa revue) ; page vie privée complétée (les tuiles sont servies par OpenStreetMap) ; attribution OSM affichée ; poids de la page noté pour le RGESN.
 Vérifier : CC front ; capture ; `accessibility-tester`.
 
-**T30. `feat: add a help button and a help page`** — agent:wassim · J2, 3 jan · T19 · S
+**T30. `feat: add a help button and a help page`** — agent:wassim · J2, 3 jan · aucune · S
 Fait quand : bouton « Aide » visible sur chaque page (en-tête) ; page `/aide` en français très simple, par rôle, avec une section par fonction ; visite guidée **facultative** (lien « Découvrir l'application » sur la page d'aide et après la première connexion, jamais de fenêtre imposée) ; texte grand, contrastes RGAA.
 
 **T31. `fix: finish the design system follow-ups`** — agent:wassim · J2, 28 déc · aucune · S
@@ -218,11 +218,17 @@ Fait quand : bouton de menu lisible au survol et en page active (texte + indicat
 ### Étape 1 : MVP — CI de bout en bout, note de décision, recette
 
 **T32. `tech: run the full stack in CI for end-to-end tests`** — agent:marius · J2, 31 déc · T13 · M
-Fait quand : job `e2e` dans `ci.yml` : Docker Compose, migrations, import des communes (extrait), seed, puis Playwright ; captures et traces en artefact si échec ; dans `ci-ok` ; moins de 15 min.
+Fait quand : job `e2e` dans `ci.yml` : Docker Compose, migrations, import des communes (extrait), seed, puis Playwright ; captures et traces en artefact si échec ; dans `ci-ok` ; moins de 15 min. Plus un lancement local **sans Docker** pour les agents (`npm run e2e:local` : PostgreSQL 16 local, faux stockage d'images à la place de MinIO activé par une variable, jamais en recette ; back et front lancés), décrit dans `docs/claude-code.md`.
 
-**T33. `test: add Playwright end-to-end tests for login, users and networks`** — agent:wassim · J2, 8 jan · T32, T18 · M
-Fait quand : ADR 0006 (Playwright) ; scénarios connexion, déconnexion, création de compte, CRUD réseau par un admin régional, refus d'un référent, carte et liste ; axe-core sur chaque page.
+**T33a. `test: add Playwright end-to-end tests for login`** — agent:wassim · J2, 8 jan · T32, T18 · S
+Fait quand : ADR 0006 (Playwright) ; scénarios connexion, déconnexion, mot de passe temporaire ; axe-core sur chaque page ; la plupart des cas tournent aussi contre une API simulée (`page.route`) pour un retour rapide ; la CI lance la pile complète.
 Vérifier : job `e2e` vert ; 0 violation axe « serious » ou « critical ».
+
+**T33b. `test: add end-to-end tests for accounts and networks`** — agent:wassim · J2, 14 jan · T33a, T20, T23 · S
+Fait quand : création de compte, CRUD réseau par un admin régional, refus d'un référent ; axe-core sur chaque page.
+
+**T33c. `test: add end-to-end tests for the network map`** — agent:wassim · J2, 16 jan · T33a, T29 · S
+Fait quand : carte et liste accessible des réseaux ; axe-core sur la page.
 
 **T34. `docs: write the decision note on the technical stack`** — agent:marius · J1, 8 jan · T10 · M
 Fait quand : `docs/decision/note-de-decision-pile.md` (2 à 4 pages) : besoin, critères, options comparées, choix = pile actuelle, coûts, risques, liens ADR ; brouillon d'e-mail à Sabine (issue, label `humain`).
@@ -265,35 +271,43 @@ OVH si ouvert ; sinon demander un serveur à l'administrateur réseau de Polytec
 
 **T49. `feat: add the national journey screens (write)`** — agent:wassim · J3, 31 jan · T47, T48 · M
 
-**T50. `test: add end-to-end tests for the national journey`** — agent:wassim · J3, 2 fév · T49, T33 · S
+**T50. `test: add end-to-end tests for the national journey`** — agent:wassim · J3, 2 fév · T49, T33a · S
 
 ### Étape 1 : MVP — qualité, documentation, porte
 
-**T51. `docs: audit RGAA on the key pages`** — agent:wassim · J4, 2 fév (premier passage dès T23) · T23 · M
-Fait quand : `docs/qualite/audit-rgaa.md` : accueil, connexion, réseaux, carte, comptes, aide, parcours national, vie privée ; axe + grille manuelle RGAA 4.1 ; une issue par non-conformité bloquante.
+**T51. `docs: audit RGAA on the key pages`** — agent:wassim · J4, 29 jan (premier passage dès T23) · T23 · M
+Fait quand : `docs/qualite/audit-rgaa.md` : accueil, connexion, réseaux, carte, comptes, aide, parcours national, vie privée ; axe + ce qu'un agent peut vérifier de la grille RGAA 4.1 ; liste des critères qui demandent un humain (pour T51b) ; une issue par non-conformité bloquante.
 
-**T52. `fix: correct the blocking RGAA non-conformities`** — agent:wassim · J4, 5 fév · T51 · M
+**T51b. Faire l'audit RGAA à la main** — humain (Wassim, environ 2 h) · J4, 31 jan · T51
+Lecteur d'écran (NVDA ou VoiceOver), vraie navigation au clavier, Wave, sur les pages de T51. Wassim écrit ses résultats en commentaire de l'issue ; l'agent W les reporte dans `docs/qualite/audit-rgaa.md`. Le rapport dit que cette partie est faite par un humain.
 
-**T53. `docs: measure eco-design with NumÉcoDiag and the RGESN`** — agent:wassim · J4, 5 fév · T29 · M
-Fait quand : grille NumÉcoDiag remplie (comparée aux 37 % de l'app actuelle), déclaration RGESN 2024, mesures de pages par Playwright en CI.
+**T52. `fix: correct the blocking RGAA non-conformities`** — agent:wassim · J4, 2 fév · T51, T51b · M
+
+**T53. `docs: measure eco-design with NumÉcoDiag and the RGESN`** — agent:wassim · J4, 2 fév · T29 · M
+Fait quand : grille NumÉcoDiag remplie (comparée aux 37 % de l'app actuelle), déclaration RGESN 2024, mesures de pages par Playwright en CI (changement de `.github/workflows/` : un humain pose `humain:ok` à la main).
 
 **T54. `docs: write the technical documentation`** — agent:marius · J4, 30 jan · T17, T22 · M
 Fait quand : `docs/technique/` : architecture, modèle de données, API (routes, droits, erreurs), sécurité, tests, CI, ADR, comment reprendre le projet.
 
 **T55. `docs: start the AI usage log for the report`** — agent:marius · J5, 23 déc puis chaque lundi · aucune · S
 
-**T56. `chore: check that the MVP is ready and open the release`** — agent:marius · J4, 5 fév · toutes les tâches d'agents de l'étape 1 · S
-Fait quand : chaque engagement de la lettre est relié à une PR fusionnée et à un test ; CI, e2e, audits RGAA et RGESN verts ; une issue `humain` « Tester le MVP » avec la liste des tests à faire à la main (par rôle, 30 à 45 min) ; PR `chore: release v1.0.0` de `development` vers `main` ouverte (skill `release`), notes de version. **Pas de fusion par un agent.**
+**T56. `chore: check that the MVP is ready and open the release`** — agent:marius · J4, 3 fév · toutes les tâches d'agents de l'étape 1 · S
+Fait quand : chaque engagement de la lettre est relié à une PR fusionnée et à un test ; CI, e2e, audits RGAA et RGESN verts ; une issue `humain` « Tester le MVP » avec la liste des tests à faire à la main (par rôle, 30 à 45 min) ; PR `chore: release v1.0.0` de `development` vers `main` ouverte (skill `release`), notes de version ; drapeau de parité éteint vérifié. **Pas de fusion par un agent.** Wassim approuve la PR de release (ruleset `main-release` : Marius ne peut pas, il a fait le dernier push).
 
 **T57. Tester le MVP, le livrer et demander la validation** — humain (Marius, Wassim) · J4, 12 fév · T56
-Fait quand : Marius fusionne la PR de release (merge commit), pose le tag depuis son poste (`git fetch origin && git tag v1.0.0 origin/main && git push origin v1.0.0`), déploie la recette ; Marius et Wassim font **un** test avec la liste ; chaque bug = une issue avec les labels `bug` et `priorité` ; e-mail à Sabine pour la validation écrite (brouillon par l'agent M). Correctifs : `development` puis `v1.0.1`.
+Fait quand : Wassim approuve la PR de release, Marius la fusionne (merge commit), pose le tag depuis son poste (`git fetch origin && git tag v1.0.0 origin/main && git push origin v1.0.0`), déploie la recette ; Marius et Wassim font **un** test avec la liste ; chaque bug = une issue avec les labels `bug` et `priorité` ; e-mail à Sabine pour la validation écrite (brouillon par l'agent M). Correctifs : `development` puis `v1.0.1`.
 
 ### Étape 2 : parité avec l'app actuelle (jalon « Étape 2 : parité »)
 
-Source : `docs/heritage/inventaire-existant.md` (numéros V, C, P, G, A, T). Les 9 anomalies de la production (section 5 de l'inventaire) ne sont **pas** reproduites. G18 (sans route en production) n'est pas reprise. Chaque tâche ajoute son aide et ses tests e2e. Toutes ces tâches ont le label `étape:parité` et sont « Bloquée par » T56 sauf règle D.2 (domaine vide).
+Source : `docs/heritage/inventaire-existant.md` (numéros V, C, P, G, A, T). Les 9 anomalies de la production (section 5 de l'inventaire) ne sont **pas** reproduites. G18 (sans route en production) n'est pas reprise. Chaque tâche ajoute son aide et ses tests e2e. Toutes ces tâches ont le label `étape:parité` et sont « Bloquée par » T56 sauf règle D.2 (règle 3).
+
+**Avant la release v1.0.0** (PR de release de T57 fusionnée) : l'agent prend d'abord les tâches sans effet visible (P00, P01, modèles et migrations sans route publique). Une PR de parité qui ajoute une route ou un écran passe derrière le drapeau `FEATURE_PARITE` (back) / `VITE_FEATURE_PARITE` (front), éteint par défaut. Le drapeau reste éteint en recette jusqu'à P32.
+
+**P00. `tech: add the parity feature flag`** — agent:marius · S
+Fait quand : `FEATURE_PARITE` dans `env.ts`, `.env.example` et les deux compose (défaut `false`) ; `VITE_FEATURE_PARITE` lu au build ; les routes back marquées « parité » renvoient 404 quand le drapeau est éteint ; le routeur front masque les pages et liens de parité ; tests drapeau éteint et allumé.
 
 **P01. `docs: add ADR 0008 on orders, products and purchases`** — agent:marius · M
-Fait quand : modèle compatible avec l'app actuelle : sous-groupes, commande (5 états A à E, date de gel, date de distribution), produit (prix, unité, carton, quota, quantum, poids, image, ordre), achat (un par produit et par membre), message, journal, classement ; règles de droits (producteur limité à **ses** commandes : anomalie 3 corrigée ; changements d'état en POST, jamais en GET) ; contrat d'API.
+Fait quand : modèle compatible avec l'app actuelle : sous-groupes, commande (5 états A à E, date de gel, date de distribution), produit (prix, unité, carton, quota, quantum, poids, image, ordre), achat (un par produit et par membre), message, journal, classement ; règles de droits (producteur limité à **ses** commandes : anomalie 3 corrigée ; changements d'état en POST, jamais en GET) ; **texte riche** (description longue d'un réseau G4 et V3, présentation producteur P6) : choix de l'éditeur et nettoyage HTML côté back (risque XSS) ; contrat d'API.
 
 **P02. `feat: add network subgroups and the regulator role`** — agent:marius · M · `schema` — A10, rôle régulateur.
 **P03. `feat: manage subgroups and regulators`** — agent:wassim · S — écrans.
@@ -302,14 +316,14 @@ Fait quand : modèle compatible avec l'app actuelle : sous-groupes, commande (5 
 **P05. `feat: add sign-up, candidacy and join screens`** — agent:wassim · M — inscription, rejoindre, annuler, quitter, candidatures en attente (G2), réglages du réseau (G3), statut sur la page réseau (V3).
 
 **P06. `feat: add my account endpoints`** — agent:marius · S — C11, C12, C13 (refusé pour un admin).
-**P07. `feat: add my account screens`** — agent:wassim · S — C10, C11, C12, C13.
+**P07. `feat: add my account screens`** — agent:wassim · S — C10 (rang : après P21), C11, C12, C13.
 
 **P08. `feat: add the member management API`** — agent:marius · M — G13, A4 (adhésions historisées, rôles cumulables, sous-groupe).
 **P09. `feat: add the member management screen`** — agent:wassim · M.
 
 **P10. `feat: add orders and their life cycle`** — agent:marius · M · `schema` — G5, G7, G8, P2, P4.
 **P11. `feat: add products with unit normalisation and images`** — agent:marius · M — G6, P3, T4, T7 (image carrée, réduite).
-**P12. `feat: copy an order from an earlier one`** — agent:marius · S — G5, P2 (copie sans quotas).
+**P12. `feat: copy an order from an earlier one`** — agent:marius · S — G5, G6 (importer des produits d'anciennes commandes), P2 (copie sans quotas).
 **P13. `feat: add the admin dashboard`** — agent:wassim · M — G1, P1 (menu de saut entre réseaux).
 **P14. `feat: add order and product editing screens`** — agent:wassim · M — G6, G7, G8, P3, P4, prévisualisation.
 
@@ -324,7 +338,7 @@ Fait quand : modèle compatible avec l'app actuelle : sous-groupes, commande (5 
 **P21. `feat: add purchase history and buyer ranking`** — agent:marius + agent:wassim (2 PR S) — C9, A8, T2 (calcul de nuit).
 **P22. `feat: add network and global messages`** — agent:marius + agent:wassim (2 PR S) — G15, P7, A5.
 **P23. `feat: add network directories`** — agent:marius + agent:wassim (2 PR S) — C14, G14.
-**P24. `feat: add the action log`** — agent:marius + agent:wassim (2 PR S) — T3, A7 (1024 dernières actions).
+**P24. `feat: add the action log`** — agent:marius + agent:wassim (2 PR S) — T3, A7 (1024 dernières actions). Le modèle `JournalEntry` existe depuis T11 : cette tâche ajoute ce qui manque et les écrans.
 **P25. `feat: freeze orders automatically each night`** — agent:marius · S — T1 (anomalie 1 corrigée : une tâche par traitement).
 **P26. `feat: send e-mails (password reset, candidacy, order summary)`** — agent:marius + agent:wassim · M — V6, C15, G16, T8. **Bloquée par** l'issue humaine « Contact de l'expert technique et accès SMTP ».
 **P27. `feat: add the logged-in home page`** — agent:wassim · S — C1.
@@ -333,7 +347,7 @@ Fait quand : modèle compatible avec l'app actuelle : sous-groupes, commande (5 
 **P30. `feat: add network search`** — agent:marius + agent:wassim (2 PR S) — T5.
 **P31. `feat: let a national admin act as another user for support`** — agent:marius + agent:wassim (2 PR S) — A6, journalisé, bandeau visible, réservé à l'admin national.
 **P32. `chore: check parity and open the release`** — agent:marius · S
-Fait quand : tableau `docs/plan/parite.md` (66 fonctions → PR et test) ; issue `humain` « Tester la parité » ; PR `chore: release v2.0.0`.
+Fait quand : tableau `docs/plan/parite.md` (66 fonctions → PR et test) ; drapeau `FEATURE_PARITE` retiré (parité allumée) ; issue `humain` « Tester la parité » ; PR `chore: release v2.0.0` (Wassim l'approuve).
 **P33. Tester la parité et la livrer** — humain (Marius, Wassim) · comme T57.
 
 **H-P. Obtenir le contact de l'expert technique et l'accès SMTP** — humain (Marius, via Sabine) · avant la fin de janvier.
@@ -373,14 +387,17 @@ Voir [`protocole-agents.md`](protocole-agents.md), section E (routines, plafond 
 
 | Quand | Qui | Action | Durée | Lien |
 |---|---|---|---|---|
-| 16 déc | Marius | Approuver ce plan ; envoyer le lien à Wassim pour information | 20 min | ce document |
+| 15 déc | Marius | Approuver ce plan (fait) | — | ce document |
 | 16 déc | Wassim | Faire relire la PR du plan par son Claude (prompt de la section I), lire la revue, puis approuver la PR | 30 min | onglet Pull requests |
 | 16-17 déc | Wassim | Les 5 points de l'e-mail du 15 déc (projet claude.ai, GitHub, environnement, plugins, test) | 30 min | e-mail du 15 déc |
+| 17 déc | Wassim | Choisir la règle d'usage de ses routines (pas de plafond, arrêt à 70 %, ou toutes les 3 h) ; valider le pied de revue `_Revue de l'agent W_` | 5 min | E.1 bis, D.5 |
+| 17 déc | Marius, Wassim | Accepter (ou non) le risque restant de H : une session Claude **locale** qui poserait `humain:ok` n'est pas reconnue | 2 min | section H |
 | 17 déc | Marius | Ruleset `development` : décocher « Require branches to be up to date » | 2 min | https://github.com/mxrjup/solalim/rules/29185456 |
 | 17 déc | les deux | Signer la lettre, l'envoyer à la tutrice | 15 min | `solalim/lettre-de-mission/` |
 | 17-18 déc | Marius, Wassim | Créer les routines (E.1) dans son projet, en pause ; test T06 ; puis activer. Accorder Gmail à la routine du lundi seulement | 20 min chacun | page des routines du projet |
 | 18 déc | Marius | Envoyer à Sabine les 3 options du parcours national | 10 min | issue T08 |
 | 18 déc | Marius | Supprimer les 4 branches Dependabot orphelines (facultatif) | 1 min | https://github.com/mxrjup/solalim/branches |
+| Sur demande | Marius ou Wassim | Lire le diff, puis poser à la main `humain:ok` sur une PR qui change `.github/`, `.claude/` ou `scripts/` (T07, T07b, T32, T53, Dependabot des actions) | 5 min | lien dans la PR |
 | Chaque matin | les deux | Regarder les issues `humain` (s'il y en a) | 10 min | https://github.com/mxrjup/solalim/issues?q=is%3Aopen+label%3Ahumain |
 | Chaque lundi | Marius | Relire et envoyer le brouillon Gmail | 2 min | Gmail, brouillons |
 | 4 jan | Marius | Relancer Bastien et Sabine : accès Teams, OVH, **contact de l'expert technique et SMTP** | 10 min | issue H-P |
@@ -389,15 +406,19 @@ Voir [`protocole-agents.md`](protocole-agents.md), section E (routines, plafond 
 | 15 jan | Marius | Envoyer la note de décision | 10 min | issue T35 |
 | Semaine du 18 jan | Marius | Faire relire le jeu d'essai par Sabine | 5 min | issue T13 |
 | 22-29 jan | Marius | Déployer la recette, envoyer l'URL et les comptes de test | 45 min | `docs/installation.md` |
-| Quand le MVP est « prêt » (vers fin jan) | Marius, Wassim | Release v1.0.0, tag, déploiement ; **un** test du MVP avec la liste ; bugs en issues `bug` + `priorité` | 1 h 30 | issue T57 |
+| 31 jan | Wassim | Audit RGAA à la main : lecteur d'écran, clavier, Wave | 2 h | issue T51b |
+| Quand le MVP est « prêt » (au plus tard 3 fév) | Marius, Wassim | Wassim approuve la PR de release, Marius la fusionne, pose le tag v1.0.0 et déploie ; **un** test du MVP avec la liste ; bugs en issues `bug` + `priorité` | 1 h 30 | issue T57 |
 | 12 fév | Marius | Demander la validation écrite de Sabine | 10 min | issue T57 |
 | Toutes les 2 semaines | les deux | Point avec la tutrice | 30 min | brouillon du lundi |
 | 15-21 fév | les deux | Finir rapport, poster, fiche | plusieurs heures | `docs/pfe/` |
 | 22 fév | les deux | Rendus | 15 min | Moodle [à vérifier] |
 | 24-26 fév | les deux | Soutenance | — | `docs/pfe/demo.md` |
-| Quand la parité est « prête » | Marius, Wassim | Release v2.0.0 ; **un** test de la parité | 2 h | issue P33 |
+| Quand la parité est « prête » | Marius, Wassim | Release v2.0.0 (Wassim approuve, Marius fusionne et pose le tag) ; **un** test de la parité | 2 h | issue P33 |
 | Après la parité | Marius | Accord écrit de Sabine pour les optionnels | 10 min | issue O02 |
-| Si repli D.8 | Wassim / Marius | Approuver les PR `humain:approve` | 5 min par jour | lien dans le commentaire |
+| Si repli D.8 point 2 | Marius | Ajouter la règle `autoMode.allow` au script cloud (jamais un agent) | 15 min | D.8 |
+| Si repli D.8 point 3 | Wassim / Marius | Approuver les PR `humain:approve` | 5 min par jour | lien dans le commentaire |
+
+Charge de Wassim (estimation) : environ 10 min par jour (issues `humain`, `humain:ok`), plus 5 min par jour si repli D.8, plus environ 6 h au total pour les tests du MVP et de la parité et l'audit RGAA, hors rapport.
 
 ---
 
@@ -430,7 +451,9 @@ Voir [`protocole-agents.md`](protocole-agents.md), section E (routines, plafond 
 | Parité trop longue pour le 22 février | Moins de la moitié des tâches P fermées le 8 fév | Le MVP reste la livraison de la lettre ; la parité continue après la soutenance si Sabine le veut ; le rapport présente l'état réel. |
 | Pas de contact SMTP | Rien fin janvier | P26 reste bloquée ; le reste de la parité avance. |
 | Pas de coordonnées pour les communes | `geo.api.gouv.fr` inaccessible depuis le serveur | Le référent place le réseau sur la carte. |
-| Mélange MVP et parité | Bug de parité dans la recette du MVP | La recette suit `main` (v1.0.x) ; la parité reste sur `development`. |
+| Mélange MVP et parité | PR de parité visible fusionnée avant v1.0.0 | D.2 règle 3 : avant v1.0.0, parité sans effet visible d'abord, sinon derrière le drapeau `FEATURE_PARITE` éteint (P00) ; le réviseur refuse une PR visible sans drapeau ; T56 vérifie le drapeau. |
+| Un agent pose lui-même `humain:ok` (même compte GitHub que son humain) | Timeline : `labeled` par l'app `claude` | Le job `garde-fous` refuse ce label s'il vient d'une session Claude (D.5 bis). Reste un risque : une session Claude **locale** avec le jeton personnel n'est pas marquée. Règle écrite dans CLAUDE.md et les prompts. À accepter par Marius **et** Wassim (F, 17 déc). |
+| Quota de Wassim épuisé : plus personne n'approuve les PR de l'agent M | PR de M en `status:review` depuis plus de 12 h | Label `humain:approve` ; Wassim approuve en un clic (D.8 point 3). |
 | Conflits de fichiers entre agents | PR en conflit | D.2 règle 4, une PR `schema`, PR petites. |
 | Revue en boucle | 3 `REQUEST_CHANGES` | Escalade au 4e. |
 | Boucle qui consomme l'usage | Exécutions sans PR fusionnée, mêmes erreurs répétées | Plafonds de D.7 bis, chien de garde 24 h, arrêt à 70 % d'usage. |
@@ -444,11 +467,11 @@ Voir [`protocole-agents.md`](protocole-agents.md), section E (routines, plafond 
 ## I. Lancement, dans cet ordre
 
 1. **PR du plan** (cette session, 15 déc) : `docs: add the project plan and the agent protocol` vers `development` : `docs/plan/README.md`, `docs/plan/protocole-agents.md` (sections D et E, sans adresse e-mail), `docs/heritage/` (documents de R20).
-2. **Revue du plan par le Claude de Wassim** (16 déc) : Wassim colle le prompt de revue dans un fil de son projet. Son Claude relit tout le plan et poste une revue GitHub sous `wassim-png`. Cette session corrige le plan. Puis Wassim approuve, et la PR fusionne (auto-merge squash).
-3. **Création de la file** (cette session, après la fusion) : labels, 7 jalons, issues (T07 à T57, P01 à P33, H-P, O01, O02, R01 à R07, dans l'ordre, avec « Bloquée par » et « Pas avant »), issues de journal et de suivi. Repli : `scripts/plan-to-github.sh`.
+2. **Revue du plan par le Claude de Wassim** (16 déc) : Wassim colle le prompt de revue dans un fil de son projet. Son Claude relit tout le plan et poste une revue GitHub sous `wassim-png`. Cette session corrige le plan. Puis Wassim approuve, et la PR fusionne (auto-merge squash). Fait le 15 déc : 2 bloquants et 21 remarques, tous intégrés en version 2.1.
+3. **Création de la file** (cette session, après la fusion) : labels, 7 jalons, issues (T07 à T57, P00 à P33, H-P, O01, O02, R01 à R07, dans l'ordre, avec « Bloquée par » et « Pas avant »), issues de journal et de suivi. Repli : `scripts/plan-to-github.sh`.
 4. **T02 et T03** (cette session).
 5. **Vérifier les configurations** (16-17 déc) : Marius décoche « branche à jour obligatoire » ; Wassim fait les 5 points de l'e-mail du 15 déc ; chacun crée ses routines (E.1) **en pause** dans son projet.
-6. **Test à blanc** (16-17 déc, T06) : « Lancer maintenant » sur les routines ; T07 et T07b servent de PR de test ; les 13 contrôles de D.10 doivent être verts. Chaque échec : repli de D.10, correction, nouveau test.
+6. **Test à blanc** (16-17 déc, T06) : « Lancer maintenant » sur les routines ; T07 et T07b servent de PR de test ; les 16 contrôles de D.10 doivent être verts. Chaque échec : repli de D.10, correction, nouveau test.
 7. **Lancement** : activer les routines. Premier passage réel : agent M sur T09 (NestJS 12), agent W sur T08 (options du parcours).
 
 ### Prompt de revue du plan pour le Claude de Wassim (à coller dans un fil de son projet)
@@ -480,6 +503,7 @@ Poste une revue GitHub (gh api REST, POST .../pulls/N/reviews) : REQUEST_CHANGES
 | Format du rapport et du poster, lieu de dépôt (Moodle ?) | R01 à R05 |
 | Estimations : 2 à 3 PR par agent et par jour ; MVP prêt fin janvier ; parité vers le 15-25 février | A, B |
 | Le job e2e tient en moins de 15 min (MinIO construit depuis les sources) | T32 |
+| Nom actuel des routines dans la doc (« scheduled tasks » selon la revue de Wassim) | E.1 |
 
 ### J.2 Décisions prises à ta place
 
@@ -497,3 +521,5 @@ Poste une revue GitHub (gh api REST, POST .../pulls/N/reviews) : REQUEST_CHANGES
 | Bugs humains = labels `bug` + `priorité`, avant toute autre tâche | D.2 |
 | Release v1.0.0 pour le MVP, v2.0.0 pour la parité | T57, P33 |
 | Si le quota ne tient pas : d'abord routines toutes les 3 h, puis Sonnet pour les tâches simples, sur ta décision | E.1, H |
+| Avant v1.0.0 : parité sans effet visible d'abord, puis drapeau éteint (options b puis a de la revue de Wassim) | D.2, P00 |
+| Plafond de 5 pushes de CI pour les tâches e2e | D.7 bis |

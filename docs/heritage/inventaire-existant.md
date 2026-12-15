@@ -45,19 +45,19 @@ Rôles réels dans le code :
 
 ## 3. Inventaire par rôle
 
-Colonne « Nouveau dépôt » : **Oui** = fait, **Partiel** = commencé, **Non** = absent.
+Colonne « Nouveau dépôt » : **Oui** = fait, **Partiel** = commencé, **Non** = absent. Colonne mise à jour le 15 déc après l'audit (`docs/audit-2026-12.md`, F4 et F5) : V2, V4, V5 et V7.
 
 ### 3.1 Visiteur (non connecté)
 
 | N° | Fonction | Détail | Source | Nouveau dépôt |
 |---|---|---|---|---|
 | V1 | Page d'accueil | Texte d'accueil éditable (Wagtail) et liste des réseaux visibles et actifs, avec commune, département, description courte et bouton « Rejoindre ». | `/` · `views/index_views.py` · `index_unlogged.html` · `pages/models.py` (`TexteDAccueil`) | Partiel : liste paginée des réseaux (`/network`). Pas de texte éditable. |
-| V2 | Carte des réseaux | Carte des réseaux visibles avec position, et des producteurs géolocalisés de ces réseaux. | `/map.html` · `views/map_views.py` | Partiel : route `/map-network`, page vide (3 lignes). |
+| V2 | Carte des réseaux | Carte des réseaux visibles avec position, et des producteurs géolocalisés de ces réseaux. | `/map.html` · `views/map_views.py` | Non : la page vide `/map-network` a été supprimée par l'audit (F4). |
 | V3 | Page de présentation d'un réseau | Description riche, image, statut de l'utilisateur (non-membre, candidat, membre). | `/nw-<id>/presentation.html` · `views/network_views.py:reseau` | Partiel : `/network/:id` (nom, description, lieu, image). |
-| V4 | Créer un compte | Prénom, nom, téléphone, e-mail, mot de passe x2. Nom et prénom remis en forme. E-mail unique. Compte désactivé : inscription refusée. Connexion automatique après inscription. | `/accounts/register` · `views/user_registration.py` | Partiel : formulaire présent, envoie un `console.log`. |
-| V5 | Se connecter / se déconnecter | Identifiant = e-mail. Authentification Django. | `/accounts/` · `django-registration-redux` | Partiel : formulaire présent, pas de back. |
+| V4 | Créer un compte | Prénom, nom, téléphone, e-mail, mot de passe x2. Nom et prénom remis en forme. E-mail unique. Compte désactivé : inscription refusée. Connexion automatique après inscription. | `/accounts/register` · `views/user_registration.py` | Non : le faux formulaire a été supprimé par l'audit (F5). |
+| V5 | Se connecter / se déconnecter | Identifiant = e-mail. Authentification Django. | `/accounts/` · `django-registration-redux` | Non : le faux formulaire a été supprimé par l'audit (F5). |
 | V6 | Mot de passe oublié | Lien de réinitialisation par e-mail. | `/accounts/password/reset` | Non |
-| V7 | Pages de contenu | Pages éditables : « Lancez votre réseau ! », mentions légales. Recherche plein texte dans ces pages. | `/pages/…` · `pages/models.py` (`CustomPage`) · `search/views.py` | Partiel : pages `/about`, `/contact`, `/privacy` en dur, peu remplies. |
+| V7 | Pages de contenu | Pages éditables : « Lancez votre réseau ! », mentions légales. Recherche plein texte dans ces pages. | `/pages/…` · `pages/models.py` (`CustomPage`) · `search/views.py` | Partiel : page `/privacy` en dur ; `/about` et `/contact` supprimées par l'audit (F4). |
 
 ### 3.2 Consommateur (acheteur, « mangeur »)
 
