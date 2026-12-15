@@ -47,13 +47,13 @@
 
   .variant--green {
     background: var(--color-2);
-    color: black;
+    color: var(--color-text-inverse);
     box-shadow: 0 4px 10px rgba(34, 197, 94, 0.12);
   }
 
   .variant--red {
     background: var(--color-9);
-    color: black;
+    color: var(--color-text-inverse);
     box-shadow: 0 4px 10px rgba(239, 68, 68, 0.12);
   }
 

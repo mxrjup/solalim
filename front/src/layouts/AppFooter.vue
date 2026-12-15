@@ -19,8 +19,8 @@
     justify-content: space-between;
     align-items: center;
     padding: 1rem 2rem;
-    background: linear-gradient(to right, var(--color-2), var(--color-3));
-    color: var(--color-4);
+    background: var(--color-primary);
+    color: var(--color-text-inverse);
   }
 
   .right-footer-content {
@@ -31,12 +31,12 @@
   .right-footer-content p {
     margin: 0;
     margin-left: 1.5rem;
-    color: var(--color-4);
+    color: var(--color-text-inverse);
     text-decoration: none;
   }
 
   a {
-    color: var(--color-4);
+    color: var(--color-text-inverse);
     text-decoration: none;
   }
 

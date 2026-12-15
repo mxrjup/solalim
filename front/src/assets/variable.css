@@ -1,12 +1,13 @@
+/* Old names, kept so components do not break. New code uses tokens.css (see docs/design-system.md). */
 :root {
-  --main-color: #fffeed;
-  --color-1: #ffffff;
-  --color-2: #2f8617;
-  --color-3: #90e472;
-  --color-4: #000000;
-  --color-5: #c8ffb8;
-  --color-6: #ff5959;
-  --color-7: #f4f4f4;
-  --color-8: #898787;
-  --color-9: #ff2b2b;
+  --main-color: var(--color-surface);
+  --color-1: var(--color-surface);
+  --color-2: var(--color-primary);
+  --color-3: var(--color-primary-bg);
+  --color-4: var(--color-text);
+  --color-5: var(--color-primary-bg);
+  --color-6: var(--color-error);
+  --color-7: var(--color-surface-alt);
+  --color-8: var(--color-text-muted);
+  --color-9: var(--color-error);
 }
