@@ -30,7 +30,7 @@ Agent M = Claude de Marius (GitHub `mxrjup`). Agent W = Claude de Wassim (GitHub
 
 ### D.4 Cycle d'une PR
 
-1. Branche depuis `development` : `feat/…`, `fix/…`, `chore/…`, `docs/…`, `test/…`, `tech/…`.
+1. Branche depuis `development` : `feat/…`, `fix/…`, `chore/…` ou `docs/…` (CLAUDE.md et README). Repli si le proxy l'impose : `claude/<type>-<sujet>` (D.10 n°1).
 2. Tests d'abord ou avec le code. Identité git = l'humain (`git config user.name`).
 3. PR en brouillon tôt (`gh api -X POST repos/mxrjup/solalim/pulls … -F draft=true`), modèle de PR rempli, `Closes #N`.
 4. Avant « prête » : CC vertes ; sous-agent `code-reviewer` (Sonnet) ; `security-auditor` (Sonnet, limité à la branche) si auth, entrées, fichiers ou config ; `accessibility-tester` (Haiku, critères RGAA) si une page change ; capture Playwright si l'interface change ; page d'aide à jour si une fonction visible change.
@@ -167,6 +167,8 @@ Avant tout : lis CLAUDE.md, docs/plan/README.md et docs/plan/protocole-agents.md
 
 Règle de périmètre : aucune régression. Toute fonction de docs/heritage/inventaire-existant.md doit exister à la fin. Ordre : étape 1 (MVP), puis étape 2 (parité), puis étape 3 (optionnels, seulement après l'accord écrit de Sabine). Ne fais jamais de pause : applique la règle 3 de D.2.
 
+Identité git : avant chaque commit, vérifie que `git config user.name` et `git config user.email` sont ceux de Marius (mxrjup) (jamais « Claude »). Aucune ligne Co-Authored-By dans les commits.
+
 Sous-agents : lance code-reviewer et security-auditor avec le modèle sonnet, accessibility-tester avec le modèle haiku.
 
 Je t'autorise explicitement, pour ce dépôt et pendant toute cette exécution :
@@ -197,7 +199,7 @@ Fin : quand aucune tâche n'est prête dans toute la file, écris « FIN <date h
 
 ### E.4 Prompt de la routine de l'agent W (à coller)
 
-Même texte que E.3, avec ces changements : « Tu es l'agent W … le Claude de Wassim (GitHub wassim-png). Ton domaine : front, écrans, aide, RGAA, RGESN / NumÉcoDiag, tests de bout en bout. L'autre agent est l'agent M (Claude de Marius, GitHub mxrjup) » ; journal « Journal de l'agent W » ; label `agent:wassim` ; pas d'autorisation Dependabot ; l'étape 9 est faite par l'agent M (l'agent W relit). Ajout : « Pour une page modifiée : capture Playwright jointe à la PR, accessibility-tester cite les critères RGAA, et la page d'aide est à jour. »
+Même texte que E.3, avec ces changements : « Tu es l'agent W … le Claude de Wassim (GitHub wassim-png). Ton domaine : front, écrans, aide, RGAA, RGESN / NumÉcoDiag, tests de bout en bout. L'autre agent est l'agent M (Claude de Marius, GitHub mxrjup) » ; journal « Journal de l'agent W » ; label `agent:wassim` ; identité git de Wassim (`wassim-png`) ; pas d'autorisation Dependabot ; l'étape 9 est faite par l'agent M (l'agent W relit). Ajout : « Pour une page modifiée : capture Playwright jointe à la PR, accessibility-tester cite les critères RGAA, et la page d'aide est à jour. »
 
 ### E.5 Prompt des routines de revue (à coller)
 
@@ -226,7 +228,7 @@ Tu es l'agent M du projet Solalim (dépôt mxrjup/solalim). C'est la routine du 
 3. Poste ce message en commentaire de l'issue « Suivi hebdomadaire ».
 4. Crée un BROUILLON Gmail (jamais un envoi) : À <e-mail de Sabine> ; Cc <e-mail de Bastien> ; objet « Solalim : point de la semaine du <date> » ; corps = le message, signé Marius et Wassim. N'envoie jamais le message : Marius l'envoie lui-même.
 5. Toutes les 2 semaines (semaines paires), crée aussi un brouillon pour la tutrice, sans destinataire, avec le même résumé.
-6. Ajoute la semaine à docs/pfe/journal-ia.md dans une PR `docs: update the AI usage log` (chiffres tirés de GitHub).
+6. Ajoute la semaine à docs/pfe/journal-ia.md dans une PR `docs: update the AI usage log` (chiffres tirés de GitHub). Avant de committer, vérifie que git config user.name et user.email sont ceux de Marius ; aucune ligne Co-Authored-By.
 Puis arrête-toi.
 ```
 
