@@ -1,34 +1,16 @@
 <script setup lang="ts">
-  import { onMounted, onServerPrefetch } from 'vue'
   import { storeToRefs } from 'pinia'
   import { useNetworkStore } from '../store'
   import NetworkElement from './NetworkElement.vue'
 
-  const store = useNetworkStore()
-  const { networks, isLoading, error, currentPage } = storeToRefs(store)
-
-  const loadPage = async (page: number) => {
-    await store.fetchNetworks(page)
-  }
-
-  // SSR: appelé pendant le rendu serveur (si le composant est rendu)
-  onServerPrefetch(async () => {
-    await loadPage(currentPage.value)
-  })
-
-  // Client: fallback (utile si navigation client-only / hydration)
-  onMounted(async () => {
-    await loadPage(currentPage.value)
-  })
+  const { networks, isLoading, error } = storeToRefs(useNetworkStore())
 </script>
 
 <template>
   <div class="network-list">
-    <h2>Liste des réseaux</h2>
-
     <div v-if="isLoading">Chargement...</div>
-    <div v-else-if="error" class="error">{{ error }}</div>
-
+    <div v-else-if="error" class="error" role="alert">{{ error }}</div>
+    <p v-else-if="networks.length === 0">Aucun réseau sur cette page.</p>
     <ul v-else>
       <li v-for="network in networks" :key="network.id">
         <NetworkElement class="network-element" :network="network"></NetworkElement>
@@ -60,7 +42,7 @@
   }
 
   .error {
-    color: red;
+    color: #c00000;
     font-weight: bold;
   }
 </style>

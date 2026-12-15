@@ -1,23 +1,11 @@
-FROM node:22-alpine AS builder
+FROM node:22-alpine AS build
 WORKDIR /app
-
-COPY package*.json ./
-
-RUN npm install
-
+COPY package.json package-lock.json ./
+RUN npm ci --ignore-scripts
 COPY . .
-
+ARG VITE_API_BASE_URL
 RUN npm run build
 
-FROM node:22-alpine
-WORKDIR /app
-
-COPY --from=builder /app/dist ./dist
-COPY --from=builder /app/package.json /app/package-lock.json ./
-COPY --from=builder /app/server.js ./
-
-RUN npm ci --omit=dev --ignore-scripts
-
-EXPOSE 3000
-
-CMD ["npm", "run", "serve"]
+# Static files only: nginx serves the app and proxies /api and /image.
+FROM nginx:1.29-alpine
+COPY --from=build /app/dist /usr/share/nginx/html

@@ -1,10 +1,9 @@
-// Faux client MinIO pour les tests unitaires : aucun appel reseau.
-// Le vrai paquet n'est pas charge (une de ses dependances est un module ESM).
+// Fake MinIO client for unit tests: no network call.
+// The real package is not loaded (one of its dependencies is an ES module).
 export class Client {
   bucketExists = jest.fn();
   makeBucket = jest.fn();
   setBucketPolicy = jest.fn();
-  listBuckets = jest.fn();
   putObject = jest.fn();
   removeObject = jest.fn();
 }

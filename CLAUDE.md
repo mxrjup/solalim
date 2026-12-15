@@ -21,5 +21,10 @@ Plateforme web Solalim (PFE Polytech Montpellier, client Groupe ISIA / CIVAM). M
 - Subagent `security-auditor` : lui demander de se limiter au code de la branche (il est écrit pour des audits larges).
 
 # Pièges
-- L'authentification n'existe pas encore : login et register font un `console.log`. Aucune route n'est protégée.
-- L'URL des images est écrite en dur (`http://localhost/image`). Ne pas copier ce motif.
+- L'authentification n'existe pas encore : aucune route n'est protégée.
+- Toute la config passe par `.env` (modèle : `.env.example`). Le back valide chaque variable au démarrage (`back/src/config/env.ts`) : une variable ajoutée va dans `env.ts`, `.env.example` et les deux fichiers compose.
+- Entrées de l'API : DTO en classe avec `class-validator` (`ValidationPipe` global, `whitelist` + `forbidNonWhitelisted`, dans `app.setup.ts`). Images : type vérifié par signature (`minio/image-type.ts`), 5 Mo au plus.
+- Les images sont stockées par clé (`Network.imageKey`). L'URL publique vient de `MINIO_PUBLIC_URL`. Pas d'URL en dur.
+- Le front est une SPA Vite (pas de SSR) : la base de l'API vient de `VITE_API_BASE_URL`, lue au build.
+- Docker Hub n'a plus d'image MinIO : `docker/minio/Dockerfile` la construit depuis les sources (ADR 0004).
+- `.claude/rules/back.md` dit que le dev lance `prisma migrate dev` : c'est faux, il lance `prisma migrate deploy`.

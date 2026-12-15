@@ -6,32 +6,33 @@ Plateforme web de Solalim (Groupe ISIA et CIVAM, chaire REINE). Projet de fin d'
 
 | Dossier | Contenu |
 | --- | --- |
-| `front/` | Vue 3, TypeScript, Vite, SSR avec un serveur Express (`server.js`), Pinia, axios |
+| `front/` | Vue 3, TypeScript, Vite (SPA servie en statique par nginx), Pinia, axios |
 | `back/` | NestJS 11, Prisma 7, PostgreSQL 18, MinIO (images) |
 | `nginx/` | Configuration nginx (dev et prod) |
+| `docker/minio/` | Image MinIO construite depuis les sources (ADR 0004) |
 | `docker-compose.dev.yml` | Environnement de développement |
 | `docker-compose.yml` | Environnement de production |
 | `.github/` | CI, release, templates, Dependabot, CODEOWNERS |
-| `CLAUDE.md`, `.claude/`, `docs/` | Consignes pour Claude Code (voir `docs/claude-code.md`) |
+| `CLAUDE.md`, `.claude/`, `docs/` | Consignes pour Claude Code (voir `docs/claude-code.md`), décisions d'architecture (`docs/adr/`), audit (`docs/audit-2026-12.md`) |
 
 ## Lancer l'application (développement)
 
 Prérequis : Docker avec Docker Compose, `make`.
 
 ```bash
-cp .env.example .env      # optionnel : le fichier dev a des valeurs par défaut
+cp .env.example .env      # obligatoire : Docker Compose et le back lisent ce fichier
 make dev
 ```
 
-Ouvrir http://localhost. Arrêter : `make stop-dev`.
+Ouvrir http://localhost. Arrêter : `make stop-dev`. Le premier lancement construit l'image MinIO (quelques minutes). Si votre volume MinIO vient de l'ancienne image `minio/minio`, changez son propriétaire une fois (commande dans l'ADR 0004).
 
-Sans Docker : `make dev-db` lance seulement PostgreSQL et MinIO. Puis `cd back && npm ci && npx prisma migrate dev && npm run start:dev`, et `cd front && npm ci && npm run dev`.
+Back hors Docker : `make dev-db` lance seulement PostgreSQL et MinIO. Puis `cd back && npm ci && npx prisma migrate deploy && npm run start:dev`. Ce mode sert au back seul (tests, `curl` sur http://localhost:3001). Le front a besoin de nginx (`/api`, `/image`) : pour lui, utilisez `make dev`, qui lance aussi le back dans Docker.
 
 Versions de Node : `front/.nvmrc` (22) et `back/.nvmrc` (24).
 
 ## Variables d'environnement
 
-Voir `.env.example`. Copier ce fichier en `.env` à la racine. Ne jamais committer `.env`.
+Voir `.env.example` : il liste toutes les variables. Copier ce fichier en `.env` à la racine et changer les mots de passe. Ne jamais committer `.env`. Le back refuse de démarrer si une variable manque.
 
 ## Commandes de contrôle
 
@@ -43,7 +44,7 @@ cd front && npm ci && npx eslint . && npm run type-check && npx vitest run && np
 cd back && npm ci && npx prisma generate && npx eslint "{src,apps,libs,test}/**/*.ts" && npx jest && npm run build
 ```
 
-La CI (`.github/workflows/ci.yml`) lance ces commandes à chaque PR, tests unitaires compris.
+La CI (`.github/workflows/ci.yml`) lance ces commandes à chaque PR, tests unitaires compris. Elle vérifie aussi le titre de la PR avec commitlint (`cd front && echo "feat: …" | npx commitlint` pour tester en local).
 
 ## Base de données et migrations
 

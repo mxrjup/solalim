@@ -16,10 +16,7 @@
           Le site vous permet d'organiser vos commandes pour les groupements d'achats citoyens mais
           aussi de commander vos produits préférés en tant qu'acheteurs.
         </p>
-        <p>
-          On espère que vous y serez confortablement installés ! Cliquez sur « s'inscrire » pour la
-          suite.
-        </p>
+        <p>On espère que vous y serez confortablement installés !</p>
       </div>
     </div>
     <img src="../assets/basket.jpg" alt="Illustration de panier" class="basket-img" />
@@ -28,7 +25,7 @@
 
 <style scoped>
   h1 {
-    color: var(--main-color);
+    color: var(--color-2);
     text-align: center;
     margin-top: 2rem;
   }

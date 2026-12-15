@@ -1,143 +1,125 @@
-import { BadRequestException, Inject, Injectable } from '@nestjs/common';
-import { PrismaService } from 'src/prisma.service';
-import { Network, Prisma } from 'generated/prisma/client';
-import { MinioService } from 'src/minio/minio.service';
+import {
+  ConflictException,
+  Injectable,
+  Logger,
+  NotFoundException,
+} from '@nestjs/common';
+import { Network, Prisma } from '../../generated/prisma/client';
+import { MinioService } from '../minio/minio.service';
+import { PrismaService } from '../prisma/prisma.service';
+import { NetworkRequestDto } from './dto/NetworkRequestDto';
+import { NetworkResponseDto } from './dto/NetworkResponseDto';
+
+export const PAGE_SIZE = 10;
 
 @Injectable()
 export class NetworkService {
+  private readonly logger = new Logger(NetworkService.name);
+
   constructor(
     private readonly prisma: PrismaService,
-    @Inject('MinioService') private readonly minioService: MinioService,
+    private readonly minio: MinioService,
   ) {}
 
-  private async network(
-    networkWhereUniqueInput: Prisma.NetworkWhereUniqueInput,
-  ): Promise<Network | null> {
-    return this.prisma.network.findUnique({
-      where: networkWhereUniqueInput,
+  async list(page: number): Promise<NetworkResponseDto[]> {
+    const networks = await this.prisma.network.findMany({
+      skip: (page - 1) * PAGE_SIZE,
+      take: PAGE_SIZE,
+      orderBy: { id: 'asc' },
     });
+    return networks.map((network) => this.toResponse(network));
   }
 
-  private async networks(params: {
-    skip?: number;
-    take?: number;
-    cursor?: Prisma.NetworkWhereUniqueInput;
-    where?: Prisma.NetworkWhereInput;
-    orderBy?: Prisma.NetworkOrderByWithRelationInput;
-  }): Promise<Network[]> {
-    const { skip, take, cursor, where, orderBy } = params;
-    return this.prisma.network.findMany({
-      skip,
-      take,
-      cursor,
-      where,
-      orderBy,
-    });
+  async get(id: number): Promise<NetworkResponseDto> {
+    return this.toResponse(await this.findOrFail(id));
   }
 
-  async getNetwork(id: number): Promise<Network | null> {
-    return this.network({ id });
-  }
-
-  async getNetworks(page: number): Promise<Network[]> {
-    const nbByPage: number = 10;
-    return this.networks({ skip: (page - 1) * nbByPage, take: nbByPage });
-  }
-
-  async createNetwork(
-    network: Omit<Network, 'id' | 'createdAt' | 'updatedAt' | 'imageUrl'>,
+  async create(
+    dto: NetworkRequestDto,
     file: Express.Multer.File,
-  ): Promise<Network> {
-    let createdNetwork: Network | null = null;
-    const originalname: string = `${Date.now()}_${network.name}`;
+  ): Promise<NetworkResponseDto> {
+    const imageKey = await this.minio.uploadImage(file);
     try {
-      if (!file)
-        throw new BadRequestException('File is required for network creation');
-
-      file.originalname = originalname;
-      const url = await this.minioService.uploadFile(file);
-
-      const prismaInput: Prisma.NetworkCreateInput = {
-        name: network.name,
-        description: network.description,
-        location: network.location,
-        imageUrl: url,
-      };
-
-      createdNetwork = await this.prisma.network.create({
-        data: prismaInput,
+      const network = await this.prisma.network.create({
+        data: { ...fields(dto), imageKey },
       });
-
-      return createdNetwork;
+      return this.toResponse(network);
     } catch (error) {
-      if (file) await this.minioService.deleteFile(file.originalname);
-      throw error;
+      await this.removeImage(imageKey);
+      throw toHttpError(error);
     }
   }
 
-  async updateNetwork(
-    params: {
-      where: Prisma.NetworkWhereUniqueInput;
-      data: Prisma.NetworkUpdateInput;
-    },
+  /** Uploads the new image first and deletes the old one only once the row points to the new one. */
+  async update(
+    id: number,
+    dto: NetworkRequestDto,
     file?: Express.Multer.File,
-  ): Promise<Network> {
-    const { where, data } = params;
-    let network: Network | null = null;
+  ): Promise<NetworkResponseDto> {
+    const current = await this.findOrFail(id);
+    // Written only with a new file, so a concurrent image change is never undone.
+    const imageKey = file ? await this.minio.uploadImage(file) : undefined;
+
+    let network: Network;
     try {
       network = await this.prisma.network.update({
-        where,
-        data,
+        where: { id },
+        data: { ...fields(dto), imageKey },
       });
-
-      if (file) {
-        if (network?.imageUrl) {
-          const fileName = network.imageUrl.split('/').pop();
-          if (fileName) {
-            await this.minioService.deleteFile(fileName);
-          }
-        }
-
-        file.originalname = `${Date.now()}_${network?.name}`;
-        const url = await this.minioService.uploadFile(file);
-
-        data.imageUrl = url;
-
-        network = await this.prisma.network.update({
-          // Update the network with the new image URL
-          data,
-          where,
-        });
-      }
     } catch (error) {
-      if (file) {
-        await this.minioService.deleteFile(file.originalname);
-      }
-      throw error;
+      if (imageKey) await this.removeImage(imageKey);
+      throw toHttpError(error);
     }
 
+    if (imageKey) await this.removeImage(current.imageKey);
+    return this.toResponse(network);
+  }
+
+  async delete(id: number): Promise<void> {
+    let network: Network;
+    try {
+      network = await this.prisma.network.delete({ where: { id } });
+    } catch (error) {
+      throw toHttpError(error);
+    }
+    await this.removeImage(network.imageKey);
+  }
+
+  private async findOrFail(id: number): Promise<Network> {
+    const network = await this.prisma.network.findUnique({ where: { id } });
+    if (!network) throw new NotFoundException('Network not found');
     return network;
   }
 
-  async deleteNetwork(params: {
-    where: Prisma.NetworkWhereUniqueInput;
-  }): Promise<Network> {
-    const { where } = params;
-
+  // shortcut: a failed removal leaves an orphan object in the bucket (logged); add a cleanup job if it happens.
+  private async removeImage(key: string): Promise<void> {
     try {
-      const network = await this.prisma.network.delete({
-        where,
-      });
-
-      if (network?.imageUrl) {
-        const fileName = network.imageUrl.split('/').pop();
-        if (fileName) await this.minioService.deleteFile(fileName);
-      }
-
-      return network;
+      await this.minio.remove(key);
     } catch (error) {
-      console.debug('Error deleting network:', error);
-      throw error;
+      this.logger.error(`Could not remove image ${key}`, error);
     }
   }
+
+  private toResponse(network: Network): NetworkResponseDto {
+    const { imageKey, ...rest } = network;
+    return { ...rest, imageUrl: this.minio.publicUrl(imageKey) };
+  }
+}
+
+function fields(dto: NetworkRequestDto) {
+  return {
+    name: dto.name,
+    description: dto.description || null,
+    location: dto.location || null,
+  };
+}
+
+function toHttpError(error: unknown): unknown {
+  if (error instanceof Prisma.PrismaClientKnownRequestError) {
+    if (error.code === 'P2002')
+      return new ConflictException('A network with this name already exists');
+    if (error.code === 'P2025')
+      return new NotFoundException('Network not found');
+  }
+  return error;
 }

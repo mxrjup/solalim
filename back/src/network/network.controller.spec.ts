@@ -1,27 +1,149 @@
-import { NotFoundException } from '@nestjs/common';
-import { Test, TestingModule } from '@nestjs/testing';
-import { NetworkController } from './network.controller';
+import { INestApplication } from '@nestjs/common';
+import { Test } from '@nestjs/testing';
+import request from 'supertest';
+import { App } from 'supertest/types';
+import { png } from 'test/images';
+import { setupApp } from '../app.setup';
+import { MAX_IMAGE_BYTES, NetworkController } from './network.controller';
 import { NetworkService } from './network.service';
 
-describe('NetworkController', () => {
-  let controller: NetworkController;
-  const networkService = { getNetwork: jest.fn() };
+describe('NetworkController (HTTP)', () => {
+  let app: INestApplication<App>;
+  const service = {
+    list: jest.fn().mockResolvedValue([]),
+    get: jest.fn().mockResolvedValue({ id: 1 }),
+    create: jest.fn().mockResolvedValue({ id: 1 }),
+    update: jest.fn().mockResolvedValue({ id: 1 }),
+    delete: jest.fn().mockResolvedValue(undefined),
+  };
 
-  beforeEach(async () => {
-    const module: TestingModule = await Test.createTestingModule({
+  beforeAll(async () => {
+    const module = await Test.createTestingModule({
       controllers: [NetworkController],
-      providers: [{ provide: NetworkService, useValue: networkService }],
+      providers: [{ provide: NetworkService, useValue: service }],
     }).compile();
-
-    controller = module.get<NetworkController>(NetworkController);
+    app = module.createNestApplication();
+    setupApp(app);
+    await app.init();
   });
 
-  it('should be defined', () => {
-    expect(controller).toBeDefined();
+  afterAll(() => app.close());
+  beforeEach(() => jest.clearAllMocks());
+
+  const http = () => request(app.getHttpServer());
+
+  describe('GET', () => {
+    it('lists a page', async () => {
+      await http().get('/network/page/2').expect(200).expect([]);
+      expect(service.list).toHaveBeenCalledWith(2);
+    });
+
+    it('rejects page 0 and a non numeric page', async () => {
+      await http().get('/network/page/0').expect(400);
+      await http().get('/network/page/abc').expect(400);
+      await http().get('/network/page/214748365').expect(400);
+      expect(service.list).not.toHaveBeenCalled();
+    });
+
+    it('gets one network by numeric id', async () => {
+      await http().get('/network/7').expect(200);
+      expect(service.get).toHaveBeenCalledWith(7);
+      await http().get('/network/abc').expect(400);
+      await http().get('/network/0').expect(400);
+      await http().get('/network/1.5').expect(400);
+      await http().get('/network/2147483648').expect(400);
+    });
   });
 
-  it('should throw NotFoundException when the network does not exist', async () => {
-    networkService.getNetwork.mockResolvedValue(null);
-    await expect(controller.getNetwork(42)).rejects.toThrow(NotFoundException);
+  describe('POST', () => {
+    it('creates a network with a trimmed name and an image', async () => {
+      await http()
+        .post('/network')
+        .field('name', '  Réseau  ')
+        .field('location', 'Montpellier')
+        .attach('file', png, 'logo.png')
+        .expect(201);
+
+      const [dto, file] = service.create.mock.calls[0] as [
+        Record<string, unknown>,
+        Express.Multer.File,
+      ];
+      expect(dto).toEqual({ name: 'Réseau', location: 'Montpellier' });
+      expect(file.buffer).toEqual(png);
+    });
+
+    it('rejects a missing, blank or too long name', async () => {
+      for (const name of [undefined, '   ', 'x'.repeat(101)]) {
+        const req = http().post('/network').attach('file', png, 'logo.png');
+        if (name !== undefined) void req.field('name', name);
+        await req.expect(400);
+      }
+      expect(service.create).not.toHaveBeenCalled();
+    });
+
+    it('rejects unknown fields', async () => {
+      await http()
+        .post('/network')
+        .field('name', 'Réseau')
+        .field('imageKey', 'someone-else.png')
+        .attach('file', png, 'logo.png')
+        .expect(400);
+      expect(service.create).not.toHaveBeenCalled();
+    });
+
+    it('requires an image', async () => {
+      await http().post('/network').field('name', 'Réseau').expect(400);
+      expect(service.create).not.toHaveBeenCalled();
+    });
+
+    it('rejects a file that is not an image, whatever its name', async () => {
+      await http()
+        .post('/network')
+        .field('name', 'Réseau')
+        .attach('file', Buffer.from('<html><script>'), {
+          filename: 'logo.png',
+          contentType: 'image/png',
+        })
+        .expect(400);
+      expect(service.create).not.toHaveBeenCalled();
+    });
+
+    it('rejects an image over the size limit with 413', async () => {
+      const big = Buffer.concat([png, Buffer.alloc(MAX_IMAGE_BYTES)]);
+      await http()
+        .post('/network')
+        .field('name', 'Réseau')
+        .attach('file', big, 'logo.png')
+        .expect(413);
+      expect(service.create).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('PUT', () => {
+    it('updates without a new image', async () => {
+      await http().put('/network/3').field('name', 'Réseau').expect(200);
+      expect(service.update).toHaveBeenCalledWith(
+        3,
+        { name: 'Réseau' },
+        undefined,
+      );
+    });
+
+    it('validates the body and the image like POST', async () => {
+      await http().put('/network/3').field('name', '').expect(400);
+      await http()
+        .put('/network/3')
+        .field('name', 'Réseau')
+        .attach('file', Buffer.from('nope'), 'logo.png')
+        .expect(400);
+      expect(service.update).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('DELETE', () => {
+    it('deletes and answers 204', async () => {
+      await http().delete('/network/3').expect(204);
+      expect(service.delete).toHaveBeenCalledWith(3);
+    });
   });
 });

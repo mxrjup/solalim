@@ -8,7 +8,6 @@
       <p>&copy; 2025 Solalim - Tous droits réservés.</p>
     </div>
     <nav class="right-footer-content">
-      <RouterLink to="/contact"><p>Contact</p></RouterLink>
       <RouterLink to="/privacy"><p>Politique de Confidentialité</p></RouterLink>
     </nav>
   </footer>

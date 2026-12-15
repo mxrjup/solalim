@@ -4,101 +4,92 @@ import {
   Controller,
   Delete,
   Get,
-  InternalServerErrorException,
-  NotFoundException,
+  HttpCode,
   Param,
-  ParseIntPipe,
+  ParseFilePipe,
+  PipeTransform,
   Post,
   Put,
   UploadedFile,
   UseInterceptors,
 } from '@nestjs/common';
-import { NetworkService } from './network.service';
-import type { NetworkRequestDto } from './dto/NetworkRequestDto';
+import { FileInterceptor } from '@nestjs/platform-express';
+import { ImageTypeValidator } from '../minio/image-type';
+import { NetworkRequestDto } from './dto/NetworkRequestDto';
 import type { NetworkResponseDto } from './dto/NetworkResponseDto';
-import { NetworkMapper } from './network.mapper';
-import { FileInterceptor } from '@nestjs/platform-express/multer/interceptors/file.interceptor';
+import { NetworkService, PAGE_SIZE } from './network.service';
+
+export const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
+
+// multer rejects bigger files with 413 before they are fully buffered in memory.
+const imageUpload = FileInterceptor('file', {
+  limits: { fileSize: MAX_IMAGE_BYTES, files: 1 },
+});
+
+// PostgreSQL `integer` limit: Prisma answers 500 to a bigger value.
+const MAX_INT = 2_147_483_647;
+
+/** Parses a path parameter as an integer in [1, max]. */
+class PositiveIntPipe implements PipeTransform<string, number> {
+  constructor(private readonly max = MAX_INT) {}
+
+  // The global ValidationPipe may already have turned the value into a number.
+  transform(value: string | number): number {
+    const n = Number(value);
+    if (!Number.isInteger(n) || n < 1 || n > this.max)
+      throw new BadRequestException(
+        `Expected an integer between 1 and ${this.max}`,
+      );
+    return n;
+  }
+}
+
+const image = (required: boolean) =>
+  new ParseFilePipe({
+    fileIsRequired: required,
+    validators: [new ImageTypeValidator()],
+  });
 
 @Controller('network')
 export class NetworkController {
   constructor(private readonly networkService: NetworkService) {}
 
-  @Get('/:id')
-  async getNetwork(
-    @Param('id', ParseIntPipe) id: number,
-  ): Promise<NetworkResponseDto> {
-    const network = await this.networkService.getNetwork(id);
-    if (!network) throw new NotFoundException('Network not found');
-
-    return NetworkMapper.toResponseDto(network);
+  @Get('page/:page')
+  list(
+    // The row offset (page - 1) * PAGE_SIZE must stay an integer too.
+    @Param('page', new PositiveIntPipe(Math.floor(MAX_INT / PAGE_SIZE)))
+    page: number,
+  ): Promise<NetworkResponseDto[]> {
+    return this.networkService.list(page);
   }
 
-  @Get('/page/:page')
-  async getNetworks(
-    @Param('page', ParseIntPipe) page: number,
-  ): Promise<NetworkResponseDto[] | object> {
-    if (page < 1)
-      throw new BadRequestException('Page number must be greater than 0');
-
-    const networks = await this.networkService.getNetworks(page);
-
-    if (networks.length === 0)
-      throw new NotFoundException('No networks found for this page');
-
-    return networks.map((network) => NetworkMapper.toResponseDto(network));
+  @Get(':id')
+  get(@Param('id', PositiveIntPipe) id: number): Promise<NetworkResponseDto> {
+    return this.networkService.get(id);
   }
 
   @Post()
-  @UseInterceptors(FileInterceptor('file'))
-  async createNetwork(
-    @Body() createNetworkDto: NetworkRequestDto,
-    @UploadedFile() file: Express.Multer.File,
-  ): Promise<NetworkResponseDto | object> {
-    if (!createNetworkDto.name)
-      throw new BadRequestException('Network name is required');
-
-    const { network } = NetworkMapper.toEntity(createNetworkDto);
-    const createdNetwork = await this.networkService.createNetwork(
-      network,
-      file,
-    );
-
-    if (!createdNetwork)
-      throw new InternalServerErrorException('Network could not be created');
-
-    return NetworkMapper.toResponseDto(createdNetwork);
+  @UseInterceptors(imageUpload)
+  create(
+    @Body() dto: NetworkRequestDto,
+    @UploadedFile(image(true)) file: Express.Multer.File,
+  ): Promise<NetworkResponseDto> {
+    return this.networkService.create(dto, file);
   }
 
-  @Put('/:id')
-  @UseInterceptors(FileInterceptor('file'))
-  async updateNetwork(
-    @Param('id', ParseIntPipe) id: number,
-    @Body() updateNetworkDto: NetworkRequestDto,
-    @UploadedFile() file: Express.Multer.File,
-  ): Promise<NetworkResponseDto | object> {
-    const updatedNetwork = await this.networkService.updateNetwork(
-      { where: { id }, data: NetworkMapper.toEntity(updateNetworkDto).network },
-      file,
-    );
-
-    if (!updatedNetwork)
-      throw new InternalServerErrorException('Network could not be updated');
-
-    return NetworkMapper.toResponseDto(updatedNetwork);
+  @Put(':id')
+  @UseInterceptors(imageUpload)
+  update(
+    @Param('id', PositiveIntPipe) id: number,
+    @Body() dto: NetworkRequestDto,
+    @UploadedFile(image(false)) file: Express.Multer.File | undefined,
+  ): Promise<NetworkResponseDto> {
+    return this.networkService.update(id, dto, file);
   }
 
-  @Delete('/:id')
-  async deleteNetwork(@Param('id', ParseIntPipe) id: number) {
-    try {
-      const deleted = await this.networkService.deleteNetwork({
-        where: { id },
-      });
-      if (!deleted) throw new NotFoundException('Network not found');
-      return { message: 'Network deleted successfully' };
-    } catch (error) {
-      if ((error as { code?: string }).code === 'P2025')
-        throw new NotFoundException('Network not found');
-      throw new InternalServerErrorException('Network could not be deleted');
-    }
+  @Delete(':id')
+  @HttpCode(204)
+  delete(@Param('id', PositiveIntPipe) id: number): Promise<void> {
+    return this.networkService.delete(id);
   }
 }

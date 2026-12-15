@@ -1,67 +1,57 @@
 <script setup lang="ts">
-  import { onMounted, onServerPrefetch } from 'vue'
+  import { onMounted, ref } from 'vue'
   import { useRoute, useRouter } from 'vue-router'
   import { storeToRefs } from 'pinia'
-  import { useNetworkStore } from '../store'
   import CustomButton from '@/modules/basic/CustomButton.vue'
+  import { useNetworkStore } from '../store'
 
   const store = useNetworkStore()
   const router = useRouter()
   const { currentNetwork, isLoading, error } = storeToRefs(store)
+  const id = Number(useRoute().params.id)
+  const deleteError = ref('')
 
-  const route = useRoute()
-  const id = Number(route.params.id || 0)
+  onMounted(() => store.fetchNetwork(id))
 
-  const loadPage = async (id: number) => {
-    await store.fetchNetwork(id)
-  }
-
-  onServerPrefetch(async () => {
-    await loadPage(id)
-  })
-
-  onMounted(async () => {
-    await loadPage(id)
-  })
-
-  async function deleteNetwork(id: number) {
-    await store.deleteNetwork(id)
-    router.push('/network')
+  async function deleteNetwork() {
+    deleteError.value = ''
+    try {
+      await store.deleteNetwork(id)
+      await router.push('/network')
+    } catch (e) {
+      deleteError.value = e instanceof Error ? e.message : String(e)
+    }
   }
 </script>
+
 <template>
-  <div></div>
   <div class="content">
-    <RouterLink to="/network">
-      <CustomButton variant="white">Retour à la liste</CustomButton>
-    </RouterLink>
+    <CustomButton variant="white" to="/network">Retour à la liste</CustomButton>
     <div v-if="isLoading">Chargement...</div>
-    <div v-else-if="error" class="error">{{ error }}</div>
-    <div v-else-if="currentNetwork" class="card">
-      <img :src="currentNetwork.imageUrl" alt="logo" class="logo" />
+    <div v-else-if="error" class="error" role="alert">{{ error }}</div>
+    <div v-else-if="currentNetwork?.id === id" class="card">
+      <img :src="currentNetwork.imageUrl" alt="" class="logo" />
       <h1 class="title">{{ currentNetwork.name }}</h1>
       <p class="location">{{ currentNetwork.location }}</p>
 
       <section class="section">
-        <h3>Description</h3>
+        <h2>Description</h2>
         <p class="description">{{ currentNetwork.description }}</p>
       </section>
 
       <section class="date">
-        <h3>Date de création</h3>
-        <p>{{ new Date(currentNetwork.createdAt).toLocaleDateString() }}</p>
+        <h2>Date de création</h2>
+        <p>{{ new Date(currentNetwork.createdAt).toLocaleDateString('fr-FR') }}</p>
       </section>
 
       <div class="button">
-        <RouterLink :to="`/network/${currentNetwork.id}/edit`">
-          <CustomButton variant="white">Modifier</CustomButton>
-        </RouterLink>
-        <CustomButton variant="red" @click="deleteNetwork(currentNetwork.id)"
-          >Supprimer</CustomButton
-        >
+        <CustomButton variant="white" :to="`/network/${currentNetwork.id}/edit`">
+          Modifier
+        </CustomButton>
+        <CustomButton variant="red" @click="deleteNetwork">Supprimer</CustomButton>
       </div>
+      <p v-if="deleteError" class="error" role="alert">{{ deleteError }}</p>
     </div>
-    <div v-else>Réseau introuvable.</div>
   </div>
 </template>
 
@@ -115,7 +105,7 @@
   }
 
   .error {
-    color: red;
+    color: #c00000;
     font-weight: 600;
   }
 </style>
