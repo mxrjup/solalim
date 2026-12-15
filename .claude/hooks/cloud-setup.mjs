@@ -1,7 +1,8 @@
 // Cloud-only setup, called by session-context.mjs on SessionStart (startup, resume).
 // Local sessions: returns at once and does nothing. Never throws: a failed step is reported, not fatal.
 import { createHash } from 'node:crypto'
-import { appendFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs'
+import { appendFileSync, closeSync, existsSync, openSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { run, tail } from './lib.mjs'
 
@@ -55,8 +56,39 @@ async function gitIdentity() {
   return `git: commits as ${name}, unsigned`
 }
 
+// A cloud session reads the repo hooks and their copy in ~/.claude/settings.json (scripts/cloud-user-hooks.mjs),
+// so two SessionStart hooks start at the same time. Without a lock, both run "npm ci" in the same folder
+// and "git config --global" on the same file ("could not lock config file"). The lock lets one copy run, the other skips.
+const STALE_LOCK_MS = 10 * 60_000
+
+export const lockPath = (root) =>
+  path.join(tmpdir(), `solalim-cloud-setup-${createHash('sha256').update(root).digest('hex').slice(0, 12)}.lock`)
+
+function takeLock(file) {
+  try {
+    closeSync(openSync(file, 'wx'))
+    return true
+  } catch (error) {
+    if (error.code !== 'EEXIST') return true // no lock possible: run anyway, as before
+    try {
+      if (Date.now() - statSync(file).mtimeMs < STALE_LOCK_MS) return false
+      rmSync(file, { force: true }) // left by a killed run
+      closeSync(openSync(file, 'wx'))
+      return true
+    } catch {
+      return false
+    }
+  }
+}
+
 /** Installs dependencies and graphify in cloud sessions. Returns one status line (or more) per step. */
 export async function cloudSetup(root) {
   if (!isCloud()) return []
-  return Promise.all([npmCi(root, 'front'), npmCi(root, 'back'), graphify(), gitIdentity()])
+  const lock = lockPath(root)
+  if (!takeLock(lock)) return ['cloud setup: already running in the other copy of this hook, skipped']
+  try {
+    return await Promise.all([npmCi(root, 'front'), npmCi(root, 'back'), graphify(), gitIdentity()])
+  } finally {
+    rmSync(lock, { force: true })
+  }
 }
