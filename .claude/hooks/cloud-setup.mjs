@@ -49,11 +49,14 @@ async function graphify(root) {
 // A failure only costs the graph: the session starts anyway. --force rebuilds the whole graph at "resume".
 async function graphifyGraph(exe, root) {
   const start = Date.now()
+  let incomplete = ''
   for (const args of [['extract', '.', '--code-only', '--force'], ['cluster-only', '.', '--no-label', '--no-viz']]) {
     const r = await run(exe, args, { cwd: root, timeoutMs: 120_000 })
     if (r.code !== 0) return `, graph FAILED ("graphify ${args[0]}", ${r.timedOut ? 'timeout' : `code ${r.code}`})\n${tail(r.out, 10)}`
+    // "extract" exits 0 even when some files could not be read (.sql without graphifyy[sql]).
+    if (/AST extraction incomplete/.test(r.out)) incomplete = ', some files skipped'
   }
-  return `, graph built in ${((Date.now() - start) / 1000).toFixed(1)} s (graphify-out/, 0 token)`
+  return `, graph built${incomplete} in ${((Date.now() - start) / 1000).toFixed(1)} s (graphify-out/, 0 token)`
 }
 
 // The container writes its own ~/.gitconfig (Claude, signed with Claude's key) after the setup script, so this runs at every start.

@@ -182,6 +182,9 @@ test('cloudSetup : un graphe qui échoue est signalé, sans bloquer la session',
     Object.assign(process.env, { CLAUDE_CODE_REMOTE: 'true', PATH: `${bin}:${process.env.PATH}` })
     const lines = await cloudSetup(dir)
     assert.match(lines.join('\n'), /graphify: ok, graph FAILED \("graphify extract", code 3\)\nboom/)
+    // "extract" qui sort avec 0 mais signale une extraction incomplète : le graphe est construit, la ligne le dit.
+    writeFileSync(path.join(uvBin, 'graphify'), '#!/bin/sh\n[ "$1" = extract ] && echo "AST extraction incomplete for 2 source(s)"\nexit 0\n')
+    assert.match((await cloudSetup(dir)).join('\n'), /graph built, some files skipped in/)
   } finally {
     for (const k of Object.keys(process.env)) if (!(k in saved)) delete process.env[k]
     Object.assign(process.env, saved)
