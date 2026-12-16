@@ -37,7 +37,7 @@
     text-decoration: underline;
   }
 
-  .router-button.router-link-active {
+  .router-button.router-link-exact-active {
     font-weight: var(--font-weight-bold);
     border-bottom-color: var(--color-text);
   }

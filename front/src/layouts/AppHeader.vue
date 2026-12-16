@@ -120,14 +120,17 @@
       overflow: hidden;
       /* Closed menu: its links leave the tab order (RGAA 10.7, 12.8). */
       visibility: hidden;
+      /* visibility changes after the closing animation, at once on opening. */
       transition:
         max-height 0.3s ease-out,
-        box-shadow 0.3s ease;
+        box-shadow 0.3s ease,
+        visibility 0s linear 0.3s;
       box-shadow: none;
     }
 
     .nav-links.active {
       visibility: visible;
+      transition-delay: 0s;
       max-height: 400px;
       box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
       border-top: 1px solid var(--color-surface-alt);
