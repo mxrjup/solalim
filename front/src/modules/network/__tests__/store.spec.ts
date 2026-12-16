@@ -25,7 +25,7 @@ describe('useNetworkStore', () => {
 
   describe('fetchNetworks', () => {
     it('stores the page and its number', async () => {
-      mockedApi.getPage.mockResolvedValue([network(1)])
+      mockedApi.getPage.mockResolvedValue({ items: [network(1)], total: 1, pageSize: 10 })
       const store = useNetworkStore()
 
       await store.fetchNetworks(2)

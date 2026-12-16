@@ -17,7 +17,8 @@ export const useNetworkStore = defineStore('network', () => {
     isLoading.value = true
     error.value = null
     try {
-      networks.value = await networkApi.getPage(page)
+      // shortcut: the total is not used yet; T26 (#117) uses it for the last page.
+      networks.value = (await networkApi.getPage(page)).items
       currentPage.value = page
     } catch {
       error.value = 'Erreur lors du chargement des réseaux.'

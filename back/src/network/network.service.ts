@@ -8,7 +8,7 @@ import { Network, Prisma } from '../../generated/prisma/client';
 import { MinioService } from '../minio/minio.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { NetworkRequestDto } from './dto/NetworkRequestDto';
-import { NetworkResponseDto } from './dto/NetworkResponseDto';
+import { NetworkPageDto, NetworkResponseDto } from './dto/NetworkResponseDto';
 
 export const PAGE_SIZE = 10;
 
@@ -21,13 +21,20 @@ export class NetworkService {
     private readonly minio: MinioService,
   ) {}
 
-  async list(page: number): Promise<NetworkResponseDto[]> {
-    const networks = await this.prisma.network.findMany({
-      skip: (page - 1) * PAGE_SIZE,
-      take: PAGE_SIZE,
-      orderBy: { id: 'asc' },
-    });
-    return networks.map((network) => this.toResponse(network));
+  async list(page: number): Promise<NetworkPageDto> {
+    const [networks, total] = await Promise.all([
+      this.prisma.network.findMany({
+        skip: (page - 1) * PAGE_SIZE,
+        take: PAGE_SIZE,
+        orderBy: { id: 'asc' },
+      }),
+      this.prisma.network.count(),
+    ]);
+    return {
+      items: networks.map((network) => this.toResponse(network)),
+      total,
+      pageSize: PAGE_SIZE,
+    };
   }
 
   async get(id: number): Promise<NetworkResponseDto> {
