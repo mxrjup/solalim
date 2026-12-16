@@ -1,7 +1,7 @@
 // Cloud-only setup, called by session-context.mjs on SessionStart (startup, resume).
 // Local sessions: returns at once and does nothing. Never throws: a failed step is reported, not fatal.
 import { createHash } from 'node:crypto'
-import { appendFileSync, closeSync, existsSync, openSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { appendFileSync, closeSync, existsSync, linkSync, openSync, readFileSync, renameSync, rmSync, statSync, writeFileSync, writeSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { run, tail } from './lib.mjs'
@@ -64,20 +64,55 @@ const STALE_LOCK_MS = 10 * 60_000
 export const lockPath = (root) =>
   path.join(tmpdir(), `solalim-cloud-setup-${createHash('sha256').update(root).digest('hex').slice(0, 12)}.lock`)
 
+// The lock holds the PID of the copy that runs the setup. It is free again when that process is dead (setup killed)
+// or when it is older than STALE_LOCK_MS (PID reused, or a file without PID).
+function lockOwner(file) {
+  const ageMs = Date.now() - statSync(file).mtimeMs
+  const pid = Number(readFileSync(file, 'utf8'))
+  let alive = true // a file without PID yet: the other copy has just created it
+  if (pid > 0) {
+    try {
+      process.kill(pid, 0)
+    } catch (error) {
+      alive = error.code === 'EPERM'
+    }
+  }
+  return { pid, ageMs, free: !alive || ageMs >= STALE_LOCK_MS }
+}
+
+function create(file) {
+  const fd = openSync(file, 'wx')
+  writeSync(fd, String(process.pid))
+  closeSync(fd)
+}
+
+/** Returns null when the lock is taken, or the reason to skip the setup. */
 function takeLock(file) {
   try {
-    closeSync(openSync(file, 'wx'))
-    return true
+    create(file)
+    return null
   } catch (error) {
-    if (error.code !== 'EEXIST') return true // no lock possible: run anyway, as before
-    try {
-      if (Date.now() - statSync(file).mtimeMs < STALE_LOCK_MS) return false
-      rmSync(file, { force: true }) // left by a killed run
-      closeSync(openSync(file, 'wx'))
-      return true
-    } catch {
-      return false
+    if (error.code !== 'EEXIST') return null // no lock possible: run anyway, as before
+  }
+  try {
+    const owner = lockOwner(file)
+    if (!owner.free) return `already running in another copy of this hook (PID ${owner.pid || '?'}, started ${Math.round(owner.ageMs / 1000)} s ago)`
+    // Take-over: rename is atomic, so only one copy gets the old lock. If the renamed file is no longer free,
+    // another copy took it over just before: put it back and skip.
+    const old = `${file}.${process.pid}.old`
+    renameSync(file, old)
+    if (!lockOwner(old).free) {
+      try {
+        linkSync(old, file)
+      } catch {}
+      rmSync(old, { force: true })
+      return 'already running in another copy of this hook'
     }
+    rmSync(old, { force: true })
+    create(file)
+    return null
+  } catch {
+    return 'another copy of this hook took over the lock left by a stopped setup'
   }
 }
 
@@ -85,7 +120,8 @@ function takeLock(file) {
 export async function cloudSetup(root) {
   if (!isCloud()) return []
   const lock = lockPath(root)
-  if (!takeLock(lock)) return ['cloud setup: already running in the other copy of this hook, skipped']
+  const skip = takeLock(lock)
+  if (skip) return [`cloud setup: skipped, ${skip}. If nothing is installed, delete ${lock} and restart the session.`]
   try {
     return await Promise.all([npmCi(root, 'front'), npmCi(root, 'back'), graphify(), gitIdentity()])
   } finally {
