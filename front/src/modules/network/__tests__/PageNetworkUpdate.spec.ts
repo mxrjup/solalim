@@ -8,7 +8,6 @@ import PageNetworkUpdate from '../views/PageNetworkUpdate.vue'
 import { network } from './fixtures'
 
 vi.mock('../services/network.api', () => ({
-  PAGE_SIZE: 10,
   networkApi: { getOne: vi.fn(), update: vi.fn() },
 }))
 
