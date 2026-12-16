@@ -95,15 +95,14 @@
       padding: 1rem;
     }
 
+    /* No CSS reordering: the visual order stays the tab order (RGAA 12.8). */
     .hamburger {
       display: flex;
-      order: 2;
+      margin-left: auto;
     }
 
     .help-button {
-      order: 1;
-      margin-left: auto;
-      margin-right: var(--space-4);
+      margin-left: var(--space-4);
     }
 
     .nav-links {

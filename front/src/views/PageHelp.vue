@@ -80,7 +80,7 @@
       <p>Attention : un réseau supprimé ne revient pas.</p>
 
       <h3>Si un message d'erreur s'affiche</h3>
-      <p>Lisez le message en rouge sous le formulaire. Il dit quel champ corriger.</p>
+      <p>Lisez le message en rouge. Il dit quoi corriger, par exemple un champ obligatoire vide.</p>
     </section>
 
     <section id="roles" aria-labelledby="roles-titre">
