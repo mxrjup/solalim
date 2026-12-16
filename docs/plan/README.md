@@ -43,7 +43,7 @@ Dépôt lu le 15 décembre (CLAUDE.md, README, docs, `.claude/`, `.github/`, sch
 | R14 | Données | Modèle compatible avec l'app actuelle. Pas de script de reprise des données. |
 | R15 | Auth | Session PostgreSQL + cookie `httpOnly`. `scrypt` de Node, 12 caractères minimum. Limite d'essais de connexion. |
 | R16 | NestJS 12 | Tout de suite, avant l'authentification. |
-| R17 | E-mails | Aucun e-mail avant l'étape parité. Il faut d'abord le contact de l'expert technique (SMTP actuel). |
+| R17 | E-mails | Aucun e-mail avant l'étape parité. Pas de contact avec l'expert technique (décision de Marius, 15 déc) : l'envoi se règle par variables d'environnement. |
 | R18 | Tests de bout en bout | Playwright dans GitHub Actions (Docker Compose). |
 | R19 | Jeu d'essai | Fictif et réaliste : 18 régions dont 3 actives, 25 réseaux, 1 admin national, 3 régionaux, 20 référents. Relu par Sabine. |
 | R20 | Documents | Docs de l'an dernier dans `docs/heritage/` (sans images PNG ni comptes rendus). Brouillons PFE dans `docs/pfe/`. Doc technique en Markdown. |
@@ -340,7 +340,7 @@ Fait quand : modèle compatible avec l'app actuelle : sous-groupes, commande (5 
 **P23. `feat: add network directories`** — agent:marius + agent:wassim (2 PR S) — C14, G14.
 **P24. `feat: add the action log`** — agent:marius + agent:wassim (2 PR S) — T3, A7 (1024 dernières actions). Le modèle `JournalEntry` existe depuis T11 : cette tâche ajoute ce qui manque et les écrans.
 **P25. `feat: freeze orders automatically each night`** — agent:marius · S — T1 (anomalie 1 corrigée : une tâche par traitement).
-**P26. `feat: send e-mails (password reset, candidacy, order summary)`** — agent:marius + agent:wassim · M — V6, C15, G16, T8. **Bloquée par** l'issue humaine « Contact de l'expert technique et accès SMTP ».
+**P26. `feat: send e-mails (password reset, candidacy, order summary)`** — agent:marius + agent:wassim · M — V6, C15, G16, T8. Pas de contact avec l'expert technique (décision de Marius, 15 déc) : envoi réglé par variables d'environnement.
 **P27. `feat: add the logged-in home page`** — agent:wassim · S — C1.
 **P28. `feat: add producer profiles and producers on the map`** — agent:marius + agent:wassim (2 PR S) — P6, G17, V2 (producteurs géolocalisés), T6 (Plus Codes).
 **P29. `feat: add editable home text and content pages`** — agent:marius + agent:wassim (2 PR M) — V1 (texte d'accueil), V7 (pages libres, mentions légales qui marchent : anomalie 9), A9, recherche dans les pages.
@@ -350,7 +350,7 @@ Fait quand : modèle compatible avec l'app actuelle : sous-groupes, commande (5 
 Fait quand : tableau `docs/plan/parite.md` (66 fonctions → PR et test) ; drapeau `FEATURE_PARITE` retiré (parité allumée) ; issue `humain` « Tester la parité » ; PR `chore: release v2.0.0` (Wassim l'approuve).
 **P33. Tester la parité et la livrer** — humain (Marius, Wassim) · comme T57.
 
-**H-P. Obtenir le contact de l'expert technique et l'accès SMTP** — humain (Marius, via Sabine) · avant la fin de janvier.
+**H-P. ~~Obtenir le contact de l'expert technique et l'accès SMTP~~** — annulée le 16 déc : Marius ne demande rien à l'expert (issue #196 fermée).
 
 ### Étape 3 : optionnels (jalon « Étape 3 : optionnels »)
 
@@ -400,7 +400,7 @@ Voir [`protocole-agents.md`](protocole-agents.md), section E (routines, plafond 
 | Sur demande | Marius ou Wassim | Lire le diff, puis poser à la main `humain:ok` sur une PR qui change `.github/`, `.claude/` ou `scripts/` (T07, T07b, T32, T53, Dependabot des actions) | 5 min | lien dans la PR |
 | Chaque matin | les deux | Regarder les issues `humain` (s'il y en a) | 10 min | https://github.com/mxrjup/solalim/issues?q=is%3Aopen+label%3Ahumain |
 | Chaque lundi | Marius | Relire et envoyer le brouillon Gmail | 2 min | Gmail, brouillons |
-| 4 jan | Marius | Relancer Bastien et Sabine : accès Teams, OVH, **contact de l'expert technique et SMTP** | 10 min | issue H-P |
+| 4 jan | Marius | Relancer Bastien et Sabine : accès Teams, OVH (rien pour l'expert technique) | 10 min | — |
 | 8 jan | Marius | Hébergement de recette : OVH, sinon admin réseau de Polytech + nom de domaine | 30 min | issue T41 |
 | 11 jan (limite 18) | Marius | Faire choisir le parcours national | 10 min | issue T44 |
 | 15 jan | Marius | Envoyer la note de décision | 10 min | issue T35 |
