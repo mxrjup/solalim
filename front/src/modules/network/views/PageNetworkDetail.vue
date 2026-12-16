@@ -10,10 +10,23 @@
   const { currentNetwork, isLoading, error } = storeToRefs(store)
   const id = Number(useRoute().params.id)
   const deleteError = ref('')
+  // Native modal dialog: the browser makes the rest of the page inert (focus stays inside) and Escape closes it.
+  const confirmDialog = ref<HTMLDialogElement>()
+  let openedFrom: HTMLElement | null = null
+
+  function askDelete() {
+    openedFrom = document.activeElement as HTMLElement | null
+    confirmDialog.value?.showModal()
+  }
+
+  function returnFocus() {
+    openedFrom?.focus()
+  }
 
   onMounted(() => store.fetchNetwork(id))
 
   async function deleteNetwork() {
+    confirmDialog.value?.close()
     deleteError.value = ''
     try {
       await store.deleteNetwork(id)
@@ -48,9 +61,23 @@
         <CustomButton variant="white" :to="`/network/${currentNetwork.id}/edit`">
           Modifier
         </CustomButton>
-        <CustomButton variant="red" @click="deleteNetwork">Supprimer</CustomButton>
+        <CustomButton variant="red" @click="askDelete">Supprimer</CustomButton>
       </div>
       <p v-if="deleteError" class="error" role="alert">{{ deleteError }}</p>
+      <dialog
+        ref="confirmDialog"
+        class="confirm"
+        aria-labelledby="confirm-title"
+        aria-describedby="confirm-text"
+        @close="returnFocus"
+      >
+        <h2 id="confirm-title">Supprimer le réseau « {{ currentNetwork.name }} » ?</h2>
+        <p id="confirm-text">Cette action est définitive.</p>
+        <div class="actions">
+          <CustomButton variant="white" @click="confirmDialog?.close()">Annuler</CustomButton>
+          <CustomButton variant="red" @click="deleteNetwork">Supprimer définitivement</CustomButton>
+        </div>
+      </dialog>
     </div>
   </div>
 </template>
@@ -102,6 +129,23 @@
     white-space: pre-wrap;
     margin-top: 0.5rem;
     color: #222;
+  }
+
+  .confirm {
+    border: none;
+    border-radius: 1rem;
+    padding: 1.5rem;
+    max-width: 32rem;
+  }
+
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1rem;
+  }
+
+  .confirm::backdrop {
+    background: rgba(0, 0, 0, 0.5);
   }
 
   .error {
