@@ -8,9 +8,6 @@ import { run, tail } from './lib.mjs'
 
 export const isCloud = () => process.env.CLAUDE_CODE_REMOTE === 'true'
 
-// Same variables as CI: the Cypress binary host is not reachable from cloud sessions, and husky needs no hooks there.
-const NPM_ENV = { CYPRESS_INSTALL_BINARY: '0', HUSKY: '0' }
-
 async function npmCi(root, area) {
   const dir = path.join(root, area)
   const lock = path.join(dir, 'package-lock.json')
@@ -19,7 +16,7 @@ async function npmCi(root, area) {
   const hash = createHash('sha256').update(readFileSync(lock)).digest('hex')
   const stamp = path.join(dir, 'node_modules', '.cloud-setup-hash')
   if (existsSync(stamp) && readFileSync(stamp, 'utf8') === hash) return `${area}: node_modules already up to date`
-  const r = await run('npm', ['ci', '--no-audit', '--no-fund'], { cwd: dir, timeoutMs: 280_000, env: NPM_ENV })
+  const r = await run('npm', ['ci', '--no-audit', '--no-fund'], { cwd: dir, timeoutMs: 280_000 })
   if (r.code !== 0) return `${area}: npm ci FAILED (${r.timedOut ? 'timeout' : `code ${r.code}`})\n${tail(r.out, 15)}`
   writeFileSync(stamp, hash)
   return `${area}: npm ci ok`

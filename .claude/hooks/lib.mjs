@@ -62,10 +62,27 @@ export function git(args, cwd) {
   return r.status === 0 ? r.stdout.replace(/\s+$/, '') : ''
 }
 
-/** Branche de base de la PR : --base/-B de la commande, sinon origin/development, sinon origin/main. */
+const QUOTED = /"(?:[^"\\]|\\.)*"|'[^']*'/g
+
+/**
+ * Vrai si la commande crée une PR : `gh pr create`, ou `gh api repos/<o>/<r>/pulls` en POST
+ * (méthode donnée, ou champs -f/-F sans méthode : gh passe alors en POST).
+ * shortcut: lecture à la regex, pas un vrai analyseur de shell ; passer à un analyseur si une commande composée échappe au test.
+ */
+export function isPrCreation(command = '') {
+  if (/(?:^|[\s;&|(])gh\s+pr\s+create(?:\s|$)/.test(command)) return true
+  const masked = command.replace(QUOTED, '""')
+  if (!/\bgh\s+api\b/.test(masked)) return false
+  if (!/\brepos\/[\w.{}-]+\/[\w.{}-]+\/pulls["']?(?=\s|$)/.test(command)) return false
+  const method = /(?:^|\s)(?:-X|--method)[ =]*(\w+)/i.exec(masked)
+  if (method) return method[1].toUpperCase() === 'POST'
+  return /(?:^|\s)(?:-[fF]|--field|--raw-field|--input)(?=[\s=]|$|\w)/.test(masked)
+}
+
+/** Branche de base de la PR : --base/-B (gh pr) ou -f base= (gh api), sinon origin/development, sinon origin/main. */
 export function baseRef(command, cwd) {
-  const unquoted = (command || '').replace(/"(?:[^"\\]|\\.)*"|'[^']*'/g, '""')
-  const m = /(?:^|\s)(?:--base|-B)[ =]+([\w./-]+)/.exec(unquoted)
+  const unquoted = (command || '').replace(QUOTED, '""')
+  const m = /(?:^|\s)(?:(?:--base|-B)[ =]+|(?:-[fF]|--field|--raw-field)[ =]*base=)([\w./-]+)/.exec(unquoted)
   const candidates = [m && `origin/${m[1]}`, m && m[1], 'origin/development', 'origin/main'].filter(Boolean)
   return candidates.find((ref) => git(['rev-parse', '--verify', '--quiet', ref], cwd)) || null
 }

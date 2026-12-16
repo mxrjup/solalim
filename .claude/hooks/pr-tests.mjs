@@ -3,19 +3,21 @@
 // Si un test échoue, la PR est bloquée et l'agent reçoit le résultat.
 import { existsSync } from 'node:fs'
 import path from 'node:path'
-import { allow, baseRef, block, changedFiles, hasBin, projectDir, readInput, run, tail } from './lib.mjs'
+import { allow, baseRef, block, changedFiles, hasBin, isPrCreation, projectDir, readInput, run, tail } from './lib.mjs'
 
 const input = readInput()
+// Une commande Bash qui ne crée pas de PR n'est pas concernée (settings.json lance ce hook pour toute commande `gh`).
+if (input.tool_input?.command !== undefined && !isPrCreation(input.tool_input.command)) allow('PreToolUse')
 const root = projectDir(input)
 const base = baseRef(input.tool_input?.command, root)
 const files = changedFiles(base, root)
 
 const suites = []
 if (files.some((f) => f.startsWith('front/'))) {
-  suites.push({ area: 'front', bin: 'vitest', args: ['--no-install', 'vitest', 'run'] })
+  suites.push({ area: 'front', bin: 'vitest', cmd: 'npx', args: ['--no-install', 'vitest', 'run'] })
 }
 if (files.some((f) => f.startsWith('back/'))) {
-  suites.push({ area: 'back', bin: 'jest', args: ['--no-install', 'jest'] })
+  suites.push({ area: 'back', bin: 'jest', cmd: 'npm', args: ['test'] }) // npm test : le script du back est la seule source des options de jest
 }
 if (suites.length === 0) allow('PreToolUse', 'Tests non lancés : aucun fichier de front/ ou back/ modifié.')
 
@@ -34,7 +36,7 @@ const results = await Promise.all(
       const gen = await run('npx', ['--no-install', 'prisma', 'generate'], { cwd: dir, timeoutMs: 120_000 })
       if (gen.code !== 0) return { ...s, code: 1, timedOut: gen.timedOut, out: `"prisma generate" a échoué :\n${gen.out}` }
     }
-    return { ...s, ...(await run('npx', s.args, { cwd: dir, timeoutMs: 280_000 })) }
+    return { ...s, ...(await run(s.cmd, s.args, { cwd: dir, timeoutMs: 280_000 })) }
   }),
 )
 

@@ -70,7 +70,7 @@ Règles :
 
 ### Release
 
-1. Ouvrir une PR `release: vX.Y.Z` de `development` vers `main`.
+1. Ouvrir une PR `chore: release vX.Y.Z` de `development` vers `main`.
 2. La fusionner avec un **merge commit** (pas de squash : les deux branches gardent le même historique).
 3. Poser et pousser le tag sur `main` : `git tag vX.Y.Z origin/main && git push origin vX.Y.Z`.
 4. Le workflow `release.yml` crée la release GitHub. Il échoue si le commit tagué n'est pas dans `main`.
