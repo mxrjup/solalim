@@ -13,8 +13,9 @@ describe('networkApi', () => {
   beforeEach(() => vi.clearAllMocks())
 
   it('reads a page', async () => {
-    http.get.mockResolvedValue({ data: [network(1)] })
-    await expect(networkApi.getPage(2)).resolves.toEqual([network(1)])
+    const page = { items: [network(1)], total: 11, pageSize: 10 }
+    http.get.mockResolvedValue({ data: page })
+    await expect(networkApi.getPage(2)).resolves.toEqual(page)
     expect(http.get).toHaveBeenCalledWith('/network/page/2')
   })
 

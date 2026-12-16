@@ -8,3 +8,10 @@ export interface NetworkResponseDto {
   updatedAt: string
   imageUrl: string
 }
+
+/** Same shape as NetworkPageDto in back/src/network/dto/NetworkResponseDto.ts. */
+export interface NetworkPageDto {
+  items: NetworkResponseDto[]
+  total: number
+  pageSize: number
+}

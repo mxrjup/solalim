@@ -24,6 +24,7 @@ const prismaError = (code: string) =>
 function setup() {
   const network = {
     findMany: jest.fn(),
+    count: jest.fn().mockResolvedValue(0),
     findUnique: jest.fn(),
     create: jest.fn(),
     update: jest.fn(),
@@ -46,6 +47,7 @@ describe('NetworkService', () => {
     it('returns one page with public image URLs', async () => {
       const { service, network } = setup();
       network.findMany.mockResolvedValue([row]);
+      network.count.mockResolvedValue(21);
 
       const result = await service.list(3);
 
@@ -54,23 +56,32 @@ describe('NetworkService', () => {
         take: PAGE_SIZE,
         orderBy: { id: 'asc' },
       });
-      expect(result).toEqual([
-        {
-          id: 1,
-          name: 'Réseau',
-          description: null,
-          location: 'Montpellier',
-          createdAt: row.createdAt,
-          updatedAt: row.updatedAt,
-          imageUrl: '/image/network/old.png',
-        },
-      ]);
+      expect(result).toEqual({
+        items: [
+          {
+            id: 1,
+            name: 'Réseau',
+            description: null,
+            location: 'Montpellier',
+            createdAt: row.createdAt,
+            updatedAt: row.updatedAt,
+            imageUrl: '/image/network/old.png',
+          },
+        ],
+        total: 21,
+        pageSize: PAGE_SIZE,
+      });
     });
 
     it('returns an empty list after the last page', async () => {
       const { service, network } = setup();
       network.findMany.mockResolvedValue([]);
-      await expect(service.list(99)).resolves.toEqual([]);
+      network.count.mockResolvedValue(5);
+      await expect(service.list(99)).resolves.toEqual({
+        items: [],
+        total: 5,
+        pageSize: PAGE_SIZE,
+      });
     });
   });
 

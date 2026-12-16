@@ -118,7 +118,7 @@ test('cloudSetup : rien en local, installation et PATH en cloud', async () => {
     chmodSync(path.join(bin, name), 0o755)
   }
   fake('npm', 'exit 0')
-  fake('uv', `[ "$2" = dir ] && echo "${uvBin}"; [ "$2" = install ] && printf '#!/bin/sh\\nexit 0\\n' > "${uvBin}/graphify" && chmod +x "${uvBin}/graphify"; exit 0`)
+  fake('uv', `[ "$2" = dir ] && echo "${uvBin}"; [ "$2" = install ] && printf '#!/bin/sh\\necho "graphify $*" >> "${log}"\\nexit 0\\n' > "${uvBin}/graphify" && chmod +x "${uvBin}/graphify"; exit 0`)
   for (const area of ['front', 'back']) {
     mkdirSync(path.join(dir, area, 'node_modules'), { recursive: true })
     writeFileSync(path.join(dir, area, 'package-lock.json'), '{}')
@@ -136,7 +136,12 @@ test('cloudSetup : rien en local, installation et PATH en cloud', async () => {
       HOME: home, GIT_USER_NAME: 'mxrjup', GIT_USER_EMAIL: 'm@users.noreply.github.com' })
     const lines = await cloudSetup(dir)
     assert.equal(lines.length, 4)
-    assert.ok(lines.every((l) => /(ok|unsigned)$/.test(l)), lines.join('\n'))
+    assert.ok(lines.every((l) => /(ok|unsigned|0 token\))$/.test(l)), lines.join('\n'))
+    // Graphe du code seul, sans LLM : extraction AST (--code-only) puis clustering sans nommage (--no-label).
+    const calls = readFileSync(log, 'utf8')
+    assert.ok(calls.includes('graphify extract . --code-only --force'))
+    assert.ok(calls.includes('graphify cluster-only . --no-label --no-viz'))
+    assert.match(lines.find((l) => l.startsWith('graphify')), /graph built in/)
     // Identité git réécrite à chaque démarrage (le conteneur écrit son propre ~/.gitconfig), sans signature.
     const gitGet = (k) => execFileSync('git', ['config', '--global', k], { env: { ...process.env, HOME: home }, encoding: 'utf8' }).trim()
     assert.equal(gitGet('user.name'), 'mxrjup')
@@ -154,6 +159,32 @@ test('cloudSetup : rien en local, installation et PATH en cloud', async () => {
     assert.equal(uvCalls(), before + 1)
     assert.deepEqual(both.map((l) => l.length).sort(), [1, 4])
     assert.equal(existsSync(lockPath(dir)), false)
+  } finally {
+    for (const k of Object.keys(process.env)) if (!(k in saved)) delete process.env[k]
+    Object.assign(process.env, saved)
+  }
+})
+
+test('cloudSetup : un graphe qui échoue est signalé, sans bloquer la session', async () => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'hooks-'))
+  const uvBin = path.join(dir, 'uvbin')
+  mkdirSync(uvBin)
+  const bin = path.join(dir, 'bin')
+  mkdirSync(bin)
+  writeFileSync(path.join(bin, 'uv'), `#!/bin/sh\n[ "$2" = dir ] && echo "${uvBin}"\nexit 0\n`)
+  chmodSync(path.join(bin, 'uv'), 0o755)
+  writeFileSync(path.join(uvBin, 'graphify'), '#!/bin/sh\n[ "$1" = extract ] && { echo boom; exit 3; }\nexit 0\n')
+  chmodSync(path.join(uvBin, 'graphify'), 0o755)
+  const saved = { ...process.env }
+  try {
+    delete process.env.GIT_USER_NAME
+    delete process.env.GIT_USER_EMAIL
+    Object.assign(process.env, { CLAUDE_CODE_REMOTE: 'true', PATH: `${bin}:${process.env.PATH}` })
+    const lines = await cloudSetup(dir)
+    assert.match(lines.join('\n'), /graphify: ok, graph FAILED \("graphify extract", code 3\)\nboom/)
+    // "extract" qui sort avec 0 mais signale une extraction incomplète : le graphe est construit, la ligne le dit.
+    writeFileSync(path.join(uvBin, 'graphify'), '#!/bin/sh\n[ "$1" = extract ] && echo "AST extraction incomplete for 2 source(s)"\nexit 0\n')
+    assert.match((await cloudSetup(dir)).join('\n'), /graph built, some files skipped in/)
   } finally {
     for (const k of Object.keys(process.env)) if (!(k in saved)) delete process.env[k]
     Object.assign(process.env, saved)

@@ -10,7 +10,7 @@ import { NetworkService } from './network.service';
 describe('NetworkController (HTTP)', () => {
   let app: INestApplication<App>;
   const service = {
-    list: jest.fn().mockResolvedValue([]),
+    list: jest.fn().mockResolvedValue({ items: [], total: 0, pageSize: 10 }),
     get: jest.fn().mockResolvedValue({ id: 1 }),
     create: jest.fn().mockResolvedValue({ id: 1 }),
     update: jest.fn().mockResolvedValue({ id: 1 }),
@@ -34,7 +34,10 @@ describe('NetworkController (HTTP)', () => {
 
   describe('GET', () => {
     it('lists a page', async () => {
-      await http().get('/network/page/2').expect(200).expect([]);
+      await http()
+        .get('/network/page/2')
+        .expect(200)
+        .expect({ items: [], total: 0, pageSize: 10 });
       expect(service.list).toHaveBeenCalledWith(2);
     });
 
