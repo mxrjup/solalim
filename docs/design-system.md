@@ -161,9 +161,15 @@ Tous les anciens noms (`--color-1` … `--color-9`, `--main-color`) pointent ver
 | `BaseForm` bouton    | blanc sur `--color-2`      | 4,62                                                  | 5,68                       |
 | `NetworkElement`     | `--color-6` sur blanc      | 3,08                                                  | 5,13                       |
 
+Fait (T31, #122) :
+
+- `PageHome` : le titre h1 utilise `--color-2` (`#4F7100`) sur blanc : 5,68. Lisible.
+- `RouterButton` (menu) : texte `--color-text` sur `--color-primary-bg` (14,76). Survol : fond blanc et texte souligné. Page active : texte en gras et barre foncée sous le bouton (`aria-current="page"` posé par le routeur). L'état ne dépend jamais de la couleur seule. Focus : contour `--color-focus` de 3 px.
+- Menu mobile replié : `visibility: hidden`, ses liens sortent de l'ordre de tabulation. Le bouton du menu a `aria-controls`.
+- Logos de la section 2 branchés : bloc « Partenaires » du pied de page (CIVAM, Région Occitanie, Toulouse Métropole, Fondation Banque Populaire Occitane), 48 px de haut, sur une tuile blanche, `loading="lazy"`, largeur et hauteur fixées.
+- Couleurs en dur retirées de `AppHeader` et `RouterButton`.
+
 Reste à faire :
 
-- `--main-color` passe de `#FFFEED` (crème) à blanc, et `--color-3` / `--color-5` à `#ECFCD8` (vert très clair). Changement visuel léger.
-- `PageHome` : le titre h1 a la couleur `--main-color` sur un fond `--main-color`. Il est invisible (1:1), avant et après ce changement.
-- `RouterButton` : au survol et sur la page active, texte blanc sur `--main-color`. Invisible avant (1,02) et après (1:1).
-- Couleurs en dur à remplacer : `#333`, `#eee` (AppHeader), `#ccc`, `#f9f9f9` (BaseForm, ElementForm), `#666` (NetworkElement, PageNetworkDetail), `#222` (PageNetworkDetail), `black` / `white` (RouterButton, PageSelector…), `red` (BaseForm).
+- Couleurs en dur à remplacer : `#ccc`, `#f9f9f9` (BaseForm, ElementForm), `#666` (NetworkElement, PageNetworkDetail), `#222` (PageNetworkDetail), `black` / `white` (PageSelector…), `red` (BaseForm).
+- Logo Solalim de l'en-tête : toujours `plante.png`, en attente d'un logo du CIVAM.
