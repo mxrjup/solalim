@@ -70,6 +70,9 @@ updates:
     schedule:
       interval: weekly
     ignore:
+      # PostgreSQL : une version majeure demande une migration des donnees (pg_upgrade). A faire a la main.
+      - dependency-name: postgres
+        update-types: ['version-update:semver-major']
       # Node : on suit les versions LTS (paires) a la main. Pas de Node 25.
       - dependency-name: node
         update-types: ['version-update:semver-major']
