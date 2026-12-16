@@ -1,4 +1,4 @@
-import { beforeAll, describe, expect, it, vi } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { createMemoryHistory, createRouter } from 'vue-router'
@@ -20,6 +20,11 @@ beforeAll(() => {
     this.open = false
     this.dispatchEvent(new Event('close'))
   }
+})
+afterAll(() => {
+  const proto = HTMLDialogElement.prototype as Partial<HTMLDialogElement>
+  delete proto.showModal
+  delete proto.close
 })
 
 async function mountPage() {
@@ -67,6 +72,21 @@ describe('PageNetworkDetail', () => {
     expect(dialog.open).toBe(false)
     expect(networkApi.delete).toHaveBeenCalledWith(3)
     expect(router.currentRoute.value.path).toBe('/network')
+    wrapper.unmount()
+  })
+  it('closes the dialog and shows the error when the delete fails', async () => {
+    const { wrapper, router, button, dialog } = await mountPage()
+    vi.mocked(networkApi.delete).mockRejectedValue(new Error('boom'))
+    const del = button('Supprimer')
+    ;(del.element as HTMLElement).focus()
+    await del.trigger('click')
+    await button('Supprimer définitivement').trigger('click')
+    await flushPromises()
+
+    expect(dialog.open).toBe(false)
+    expect(document.activeElement).toBe(del.element)
+    expect(wrapper.find('[role=alert]').text()).toBe('Impossible de supprimer le réseau.')
+    expect(router.currentRoute.value.path).toBe('/network/3')
     wrapper.unmount()
   })
 })
