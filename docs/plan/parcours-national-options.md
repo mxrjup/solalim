@@ -35,13 +35,13 @@ Il n'y a pas encore de commandes, de produits ni d'acheteurs dans le MVP (étape
 
 **Données** : `Region` gagne un champ « ouverte » (booléen, et la date d'ouverture). `RegionAdmin` et `JournalEntry` existent déjà dans T11. Pas d'autre table.
 
-**Effort** : environ 6 jours d'agents, déjà prévus au plan (T45 à T50 : API lecture, API écriture, écrans lecture, écrans écriture, tests e2e).
+**Effort** : environ 6 jours d'agents, déjà prévus au plan (T45 spécification, puis T46 à T50 : API lecture, API écriture, écrans lecture, écrans écriture, tests e2e).
 
 **Risques**
 
 - Règle à fixer avec Sabine : que devient une région fermée qui a déjà des réseaux ? Proposition : on ne peut pas fermer une région qui a un réseau actif.
 - Démo : une seule région est réelle aujourd'hui. Le jeu d'essai (3 régions actives) sert pour la démo.
-- Le champ « ouverte » doit entrer dans la migration de T11 pour éviter une deuxième migration.
+- Le choix de Sabine arrive après T11 (24 déc). Comme A est l'option par défaut, nous proposons d'ajouter le champ « ouverte » dès T11. Sinon, T46 ajoute une petite migration.
 
 **Lien avec le backlog V2.4** : « Déploiement de la plateforme décentralisé par région » (super-admins, nice to have) et « Panel de modération » (super-admins).
 
@@ -54,13 +54,13 @@ Il n'y a pas encore de commandes, de produits ni d'acheteurs dans le MVP (étape
 **Étapes**
 
 1. L'admin national ouvre le « Tableau de bord ».
-2. Il voit des chiffres clés : réseaux actifs, réseaux visibles, référents, comptes jamais connectés, réseaux sans référent.
-3. Il filtre par région, puis ouvre la liste des réseaux qui demandent une action (par exemple : sans référent, inactif depuis longtemps).
+2. Il voit des chiffres clés : réseaux actifs, réseaux visibles, référents, comptes jamais connectés (lus dans le journal), réseaux sans référent.
+3. Il filtre par région, puis ouvre la liste des réseaux qui demandent une action (par exemple : sans référent, non visible, inactif).
 4. Il télécharge la liste en CSV.
 
 **Écrans** (2) : tableau de bord (chiffres et tableau, pas de graphique obligatoire) ; liste filtrée des réseaux « à traiter ».
 
-**Données** : aucune nouvelle table. Lecture de `Network`, `NetworkMembership`, `User` (date de dernière connexion) et `JournalEntry`.
+**Données** : aucune nouvelle table. Lecture de `Network`, `NetworkMembership`, `User` et `JournalEntry` (les connexions y sont écrites par T14).
 
 **Effort** : environ 4 jours d'agents (une API de lecture, deux écrans, un export, des tests e2e).
 
