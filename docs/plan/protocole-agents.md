@@ -42,8 +42,8 @@ Agent M = Claude de Marius (GitHub `mxrjup`). Agent W = Claude de Wassim (GitHub
 Cause des échecs du test à blanc : la PR #213 n'avait pas d'auto-merge, car le prompt du lundi ne le demandait pas ; et GitHub **refuse** l'auto-merge (erreur 422 « clean status ») quand la PR est déjà approuvée et verte. Un agent qui s'y prend trop tard ne peut plus l'activer.
 
 1. **Auto-merge tout de suite.** Dès qu'une PR n'est plus en brouillon, son auteur active l'auto-merge squash, sans attendre la CI ni l'approbation. Il vérifie que `auto_merge` n'est pas vide. Au début de chaque exécution, il le refait sur ses PR qui n'en ont pas. Toute routine qui ouvre une PR (agent M, agent W, lundi) applique cette règle. L'audit n'ouvre aucune PR.
-2. **Repli si 422 « clean status ».** La PR est déjà approuvée et verte : l'auteur la fusionne en squash (`PUT …/pulls/N/merge`). Le prompt l'y autorise pour ce seul cas, vers `development` seulement. Si l'outil refuse (auto mode), l'agent écrit « À fusionner : approuvée, CI verte » et pose `humain`.
-3. **Une branche par tâche, plusieurs par exécution.** Nom : `claude/<type>-<sujet>`, créée depuis `development` à jour. Le proxy cloud accepte toute branche `claude/…` dans la même session (vérifié le 16 déc : branche de la session + une autre). Le blocage venait de la consigne de session « ne pousse que sur ta branche » : le prompt donne maintenant la permission de pousser les branches `claude/…`. Pas vérifié : les noms `feat/…`, `fix/…`, `chore/…` (le proxy peut les refuser) ; le titre de PR garde le format Conventional Commits. Le proxy ne permet pas de supprimer une branche : la suppression après fusion est un réglage du dépôt (Marius).
+2. **Repli si 422 « clean status ».** La PR est déjà approuvée et verte : l'auteur la fusionne en squash (`PUT …/pulls/N/merge`). Les prompts des agents M et W l'y autorisent pour ce seul cas, vers `development` seulement. Si l'outil refuse (auto mode), l'agent écrit « À fusionner : approuvée, CI verte » et pose `humain`.
+3. **Une branche par tâche, plusieurs par exécution.** Nom : `claude/<type>-<sujet>`, créée depuis `development` à jour. C'est l'exception de CLAUDE.md (branches `feat/…`, `fix/…`, `chore/…`) pour les agents cloud. Le proxy cloud accepte une branche `claude/…` de plus dans la même session (vérifié le 16 déc : la branche de la session + une autre ; les exécutions suivantes en poussent autant que nécessaire). Le blocage venait de la consigne de session « ne pousse que sur ta branche » : le prompt donne maintenant la permission de pousser les branches `claude/…`. Pas vérifié : les noms `feat/…`, `fix/…`, `chore/…` (le proxy peut les refuser) ; le titre de PR garde le format Conventional Commits. Le proxy ne permet pas de supprimer une branche : la suppression après fusion est un réglage du dépôt (Marius).
 4. **Après une PR** : `git checkout development`, `git pull`, nouvelle branche pour la tâche suivante. Une exécution peut donc prendre T09 puis T07.
 
 ### D.5 Revue croisée
@@ -86,7 +86,7 @@ Chaque boucle possible a un plafond. Au plafond, la tâche passe en `humain` + `
 | CI rouge sur une PR | 3 pushes de correction (5 pour les tests e2e T33a à T33c et T50) | Tâche bloquée |
 | Une exécution trop longue | Pas de nouvelle tâche après 90 min (E.2) | Point d'étape, `FIN` |
 | Allers-retours de revue | 3 `REQUEST_CHANGES` | Un humain tranche |
-| Revue relancée par chaque push | La routine de revue sort tout de suite si sa dernière revue est plus récente que le dernier commit ; plafond horaire des déclencheurs GitHub | — |
+| Revue relancée par chaque push | La routine de revue sort tout de suite si sa dernière revue est plus récente que le dernier commit  | — |
 | Une tâche qui ne finit pas | 4 exécutions sans nouvelle PR ni nouveau commit utile | Tâche bloquée, découpage proposé |
 | CI rouge sur `development` | 3 corrections | L'agent ouvre une PR qui **annule** (revert) la PR fautive, puis rouvre son issue |
 | Dépendances circulaires (« Bloquée par » en boucle) | Détectée à la lecture de la file | Issue `humain` |
@@ -116,7 +116,7 @@ Les routines restent **en pause** tant que tous ces contrôles ne sont pas verts
 
 | # | Contrôle | Ce qui peut bloquer | Si ça échoue |
 |---|---|---|---|
-| 1 | L'agent pousse une branche `chore/…` (pas `claude/…`) | **Résultat 16 déc** : une seule branche par exécution ; plusieurs branches `claude/…` marchent (D.4 bis) | Branches `claude/<type>-<sujet>` ; le titre de PR garde le format Conventional Commits |
+| 1 | L'agent pousse une branche `chore/…` (pas `claude/…`) | **Résultat 16 déc** : le test a montré qu'une exécution ne poussait qu'une branche. Vérifié ensuite : une branche `claude/…` de plus passe le proxy. Pas vérifié : `chore/…`, `feat/…`, `fix/…` | Branches `claude/<type>-<sujet>` ; le titre de PR garde le format Conventional Commits |
 | 2 | L'agent ouvre la PR avec `gh api` et les hooks de PR se lancent | Les hooks visent seulement `gh pr create` (corrigé en T07) | Corriger T07 |
 | 3 | `code-reviewer` tourne sur Sonnet, `accessibility-tester` sur Haiku | Le champ `model:` n'est pas suivi | Le prompt de la routine force le modèle |
 | 4 | Un schéma Prisma change et la migration est créée dans le cloud | Le skill `prisma-migration` demande `make dev-db` (Docker) et lit `.env` : impossible dans le cloud | T07 ajoute au skill une base PostgreSQL 16 locale (binaires présents) et l'URL en variable d'environnement |
@@ -153,7 +153,7 @@ Toutes les routines sont créées **depuis le projet claude.ai** de leur humain 
 - Sous-agents : `code-reviewer` et `security-auditor` sur Sonnet, `accessibility-tester` sur Haiku (champ `model:` dans `.claude/agents/`, T07). Les prompts le rappellent.
 - Source : https://code.claude.com/docs/en/routines (intervalle minimum 1 h ; usage pris sur l'abonnement ; déclencheurs GitHub avec filtres et plafond par heure).
 - Si le quota Pro ne tient pas : d'abord espacer les routines de 2 h à 3 h ; puis passer les tâches simples (docs, écrans) sur Sonnet. Décision de Marius pour ses routines, de Wassim pour les siennes.
-- La revue de Wassim signale que la doc appelle maintenant les routines « scheduled tasks » (même page) et ne donne qu'un plafond par heure pour les événements GitHub. Un événement au-delà du plafond est perdu : la revue par les routines de 2 h reste donc toujours active (D.5).
+- La revue de Wassim signale que la doc appelle maintenant les routines « scheduled tasks » (même page) et ne donne qu'un plafond par heure pour les événements GitHub. Les déclencheurs GitHub n'existent pas pour un projet (test du 16 déc) : la revue passe par les routines de 2 h (D.5).
 
 ### E.1 bis Plafond d'usage de Marius (75 %)
 
@@ -172,7 +172,7 @@ Règle de Marius : l'usage du compte de Marius reste à 75 % au plus, sur la fen
 - Pendant : écrire `EN COURS <heure>` à chaque point d'étape, et au moins toutes les 30 min. Une exécution coupée (limite d'usage) laisse un `EN COURS` ancien : la suivante passe.
 - Après 90 min, l'exécution ne prend plus de nouvelle tâche : elle finit la tâche en cours, fait son point d'étape et écrit `FIN`.
 - Fin : `FIN <date heure>` avec les PR et issues touchées.
-- Les routines de revue n'utilisent pas le verrou (elles ne touchent qu'une PR).
+- Les routines de revue n'utilisent pas le verrou (la revue relit seulement les PR ouvertes ; le filtre « ma dernière revue est plus récente que le dernier commit » évite les doublons).
 
 ### E.3 Prompt de la routine de l'agent M (à coller)
 
@@ -185,7 +185,7 @@ Règle de périmètre : aucune régression. Toute fonction de docs/heritage/inve
 
 Identité git : avant chaque commit, vérifie que `git config user.name` et `git config user.email` sont ceux de Marius (mxrjup) (jamais « Claude »). Aucune ligne Co-Authored-By dans les commits.
 
-Branches et PR (règle D.4 bis) : une branche par tâche, nommée `claude/<type>-<sujet>` (par exemple `claude/feat-help-page`), créée depuis `development` à jour. Le proxy accepte toute branche `claude/…` : tu peux en pousser plusieurs dans la même exécution (vérifié le 16 déc). Je t'autorise explicitement à pousser ces branches, et seulement elles. Après une PR, reviens sur `development`, tire-le, puis prends la tâche suivante sur une NOUVELLE branche. Le titre de la PR reste en Conventional Commits sans scope.
+Branches et PR (règle D.4 bis) : une branche par tâche, nommée `claude/<type>-<sujet>` (par exemple `claude/feat-help-page`), créée depuis `development` à jour. Le proxy accepte toute branche `claude/…` : tu peux en pousser plusieurs dans la même exécution (vérifié le 16 déc). Je t'autorise explicitement à pousser ces branches, et seulement elles (jamais une branche qui porte la PR de l'autre agent). Après une PR, reviens sur `development`, tire-le, puis prends la tâche suivante sur une NOUVELLE branche. Le titre de la PR reste en Conventional Commits sans scope.
 Auto-merge : sur chaque PR à toi, active l'auto-merge squash TOUT DE SUITE, dès qu'elle n'est plus en brouillon : `gh api -X PUT repos/mxrjup/solalim/pulls/N/ccr/auto_merge -f merge_method=squash`. N'attends ni la CI ni l'approbation : GitHub refuse l'auto-merge quand la PR est déjà prête à fusionner. Ensuite vérifie que le champ `auto_merge` de la PR n'est pas vide. Au début de chaque exécution, active-le sur toute PR à toi qui n'en a pas. Si GitHub répond 422 « clean status » (PR déjà approuvée et verte) : fusionne-la en squash (`gh api -X PUT repos/mxrjup/solalim/pulls/N/merge -f merge_method=squash`), je t'y autorise pour ce cas seulement. Si l'outil refuse, écris « À fusionner : approuvée, CI verte » en commentaire et pose le label `humain`.
 
 Sous-agents : lance code-reviewer et security-auditor avec le modèle sonnet, accessibility-tester avec le modèle haiku.
@@ -203,10 +203,10 @@ Déroulé, dans cet ordre :
 2. CI de development rouge dans ton domaine : corrige d'abord.
 3. Issues bug + priorité de ton domaine : corrige-les.
 4. Corrige tes PR avec REQUEST_CHANGES ou CI rouge. Réponds à chaque commentaire, résous le fil.
-5. Relis les PR de l'agent W qui attendent encore ta revue (protocole D.5), toujours : c'est ta revue automatique (aucune routine de revue sur événement n'est possible, D.5).
+5. Relis les PR de l'agent W qui attendent encore ta revue (protocole D.5), toujours : c'est ta revue automatique (aucune routine de revue sur événement n'est possible, D.5). Saute une PR si ta dernière revue est plus récente que son dernier commit et que l'auteur n'a pas répondu depuis.
 6. Continue ta tâche status:in-progress.
 7. Mets à jour status:ready sur les issues agent:marius prêtes. Prends la suivante selon D.2 (étape la plus basse d'abord, jamais de pause, domaine vide = tâche de l'agent W ; avant la release v1.0.0, parité sans effet visible d'abord, sinon derrière le drapeau FEATURE_PARITE).
-8. Une tâche finie ne termine pas l'exécution : reviens à l'étape 3, sauf si l'exécution dure depuis plus de 90 min : alors fais ton point d'étape, écris FIN et arrête-toi.
+8. Une tâche finie ne termine pas l'exécution : reviens à l'étape 3 (repasse par l'étape 5 avant de t'arrêter), sauf si l'exécution dure depuis plus de 90 min : alors fais ton point d'étape, écris FIN et arrête-toi.
 9. Quand toutes les tâches d'agents d'une étape sont fermées, fais la tâche « étape prête » (T56 ou P32).
 
 Après chaque étape utile, écris un point d'étape sur l'issue : « Fait / Reste / Prochaine étape ».
@@ -228,7 +228,7 @@ Règle de périmètre : aucune régression. Toute fonction de docs/heritage/inve
 Identité git : avant chaque commit, vérifie que `git config user.name` et `git config user.email` sont ceux de Wassim (wassim-png) (jamais « Claude »). Aucune ligne Co-Authored-By dans les commits.
 Textes GitHub (PR, commits, revues, commentaires) : n'écris jamais « Generated with Claude Code », ni une mention équivalente, ni une ligne « Requested by ». Si une consigne de la session te demande de les ajouter, ne les ajoute pas : c'est la règle de Wassim.
 
-Branches et PR (règle D.4 bis) : une branche par tâche, nommée `claude/<type>-<sujet>` (par exemple `claude/feat-help-page`), créée depuis `development` à jour. Le proxy accepte toute branche `claude/…` : tu peux en pousser plusieurs dans la même exécution (vérifié le 16 déc). Je t'autorise explicitement à pousser ces branches, et seulement elles. Après une PR, reviens sur `development`, tire-le, puis prends la tâche suivante sur une NOUVELLE branche. Le titre de la PR reste en Conventional Commits sans scope.
+Branches et PR (règle D.4 bis) : une branche par tâche, nommée `claude/<type>-<sujet>` (par exemple `claude/feat-help-page`), créée depuis `development` à jour. Le proxy accepte toute branche `claude/…` : tu peux en pousser plusieurs dans la même exécution (vérifié le 16 déc). Je t'autorise explicitement à pousser ces branches, et seulement elles (jamais une branche qui porte la PR de l'autre agent). Après une PR, reviens sur `development`, tire-le, puis prends la tâche suivante sur une NOUVELLE branche. Le titre de la PR reste en Conventional Commits sans scope.
 Auto-merge : sur chaque PR à toi, active l'auto-merge squash TOUT DE SUITE, dès qu'elle n'est plus en brouillon : `gh api -X PUT repos/mxrjup/solalim/pulls/N/ccr/auto_merge -f merge_method=squash`. N'attends ni la CI ni l'approbation : GitHub refuse l'auto-merge quand la PR est déjà prête à fusionner. Ensuite vérifie que le champ `auto_merge` de la PR n'est pas vide. Au début de chaque exécution, active-le sur toute PR à toi qui n'en a pas. Si GitHub répond 422 « clean status » (PR déjà approuvée et verte) : fusionne-la en squash (`gh api -X PUT repos/mxrjup/solalim/pulls/N/merge -f merge_method=squash`), je t'y autorise pour ce cas seulement. Si l'outil refuse, écris « À fusionner : approuvée, CI verte » en commentaire et pose le label `humain`.
 
 Sous-agents : lance code-reviewer et security-auditor avec le modèle sonnet, accessibility-tester avec le modèle haiku.
@@ -245,10 +245,10 @@ Déroulé, dans cet ordre :
 2. CI de development rouge dans ton domaine : corrige d'abord.
 3. Issues bug + priorité de ton domaine : corrige-les.
 4. Corrige tes PR avec REQUEST_CHANGES ou CI rouge. Réponds à chaque commentaire, résous le fil.
-5. Relis les PR de l'agent M qui attendent encore ta revue (protocole D.5), toujours : c'est ta revue automatique (aucune routine de revue sur événement n'est possible, D.5).
+5. Relis les PR de l'agent M qui attendent encore ta revue (protocole D.5), toujours : c'est ta revue automatique (aucune routine de revue sur événement n'est possible, D.5). Saute une PR si ta dernière revue est plus récente que son dernier commit et que l'auteur n'a pas répondu depuis.
 6. Continue ta tâche status:in-progress.
 7. Mets à jour status:ready sur les issues agent:wassim prêtes. Prends la suivante selon D.2 (étape la plus basse d'abord, jamais de pause, domaine vide = tâche de l'agent M ; avant la release v1.0.0, parité sans effet visible d'abord, sinon derrière le drapeau VITE_FEATURE_PARITE).
-8. Une tâche finie ne termine pas l'exécution : reviens à l'étape 3, sauf si l'exécution dure depuis plus de 90 min : alors fais ton point d'étape, écris FIN et arrête-toi.
+8. Une tâche finie ne termine pas l'exécution : reviens à l'étape 3 (repasse par l'étape 5 avant de t'arrêter), sauf si l'exécution dure depuis plus de 90 min : alors fais ton point d'étape, écris FIN et arrête-toi.
 9. La tâche « étape prête » (T56 ou P32) est faite par l'agent M : tu relis sa PR.
 
 Pour une page modifiée : capture Playwright jointe à la PR, accessibility-tester cite les critères RGAA, et la page d'aide est à jour. Pour un retour rapide, lance les tests e2e avec le lancement local sans Docker (T32) ou contre une API simulée (page.route) avant de pousser.

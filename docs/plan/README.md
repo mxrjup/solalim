@@ -445,11 +445,11 @@ Charge de Wassim (estimation) : environ 10 min par jour (issues `humain`, `humai
 | L'outil refuse l'approbation ou l'auto-merge | Test T06 en échec | Repli D.8. |
 | Usage de Marius au-dessus de 75 % | `usage.json` à 70 % souvent ; page claude.ai/settings/usage | Arrêt automatique à 70 % (E.1 bis) ; sinon routines plus espacées. |
 | Quota Pro trop court avec tout sur Opus | Journaux sans `FIN`, peu de PR par jour | Routines toutes les 3 h ; puis Sonnet pour les tâches simples (décision de Marius). |
-| La routine de revue ne se lance pas depuis le projet | Test T06 | Les routines de 2 h font la revue. |
+| La routine de revue ne se lance pas depuis le projet | Confirmé le 16 déc (test T06) | Les routines de 2 h font la revue (étape 5) ; routine horaire facultative. |
 | Hébergement de recette en retard | Rien le 8 jan | Serveur de Polytech + nom de domaine ; sinon démo sur le poste de Marius. |
 | Sabine ne choisit pas le parcours | Rien le 18 jan | Option A. |
 | Parité trop longue pour le 22 février | Moins de la moitié des tâches P fermées le 8 fév | Le MVP reste la livraison de la lettre ; la parité continue après la soutenance si Sabine le veut ; le rapport présente l'état réel. |
-| Pas de contact SMTP | Rien fin janvier | P26 reste bloquée ; le reste de la parité avance. |
+| Pas de serveur d'envoi d'e-mails choisi | Pas de contact avec l'expert (décision du 15 déc) | P26 n'est plus bloquée : envoi réglé par variables d'environnement (`env.ts`, `.env.example`, compose). Marius et Wassim choisissent le serveur réel avant la mise en recette. |
 | Pas de coordonnées pour les communes | `geo.api.gouv.fr` inaccessible depuis le serveur | Le référent place le réseau sur la carte. |
 | Mélange MVP et parité | PR de parité visible fusionnée avant v1.0.0 | D.2 règle 3 : avant v1.0.0, parité sans effet visible d'abord, sinon derrière le drapeau `FEATURE_PARITE` éteint (P00) ; le réviseur refuse une PR visible sans drapeau ; T56 vérifie le drapeau. |
 | Un agent pose lui-même `humain:ok` (même compte GitHub que son humain) | Timeline : `labeled` par l'app `claude` | Le job `garde-fous` refuse ce label s'il vient d'une session Claude (D.5 bis). Reste un risque : une session Claude **locale** avec le jeton personnel n'est pas marquée. Règle écrite dans CLAUDE.md et les prompts. À accepter par Marius **et** Wassim (F, 17 déc). |
@@ -468,7 +468,7 @@ Charge de Wassim (estimation) : environ 10 min par jour (issues `humain`, `humai
 
 1. **PR du plan** (cette session, 15 déc) : `docs: add the project plan and the agent protocol` vers `development` : `docs/plan/README.md`, `docs/plan/protocole-agents.md` (sections D et E, sans adresse e-mail), `docs/heritage/` (documents de R20).
 2. **Revue du plan par le Claude de Wassim** (16 déc) : Wassim colle le prompt de revue dans un fil de son projet. Son Claude relit tout le plan et poste une revue GitHub sous `wassim-png`. Cette session corrige le plan. Puis Wassim approuve, et la PR fusionne (auto-merge squash). Fait le 15 déc : 2 bloquants et 21 remarques, tous intégrés en version 2.1.
-3. **Création de la file** (cette session, après la fusion) : labels, 7 jalons, issues (T07 à T57, P00 à P33, H-P, O01, O02, R01 à R07, dans l'ordre, avec « Bloquée par » et « Pas avant »), issues de journal et de suivi. Repli : `scripts/plan-to-github.sh`.
+3. **Création de la file** (cette session, après la fusion) : labels, 7 jalons, issues (T07 à T57, P00 à P33, O01, O02, R01 à R07, dans l'ordre, avec « Bloquée par » et « Pas avant »), issues de journal et de suivi. Repli : `scripts/plan-to-github.sh`.
 4. **T02 et T03** (cette session).
 5. **Vérifier les configurations** (16-17 déc) : Marius décoche « branche à jour obligatoire » ; Wassim fait les 5 points de l'e-mail du 15 déc ; chacun crée ses routines (E.1) **en pause** dans son projet.
 6. **Test à blanc** (16-17 déc, T06) : « Lancer maintenant » sur les routines ; T07 et T07b servent de PR de test ; les 16 contrôles de D.10 doivent être verts. Chaque échec : repli de D.10, correction, nouveau test.
