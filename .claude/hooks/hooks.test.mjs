@@ -66,6 +66,7 @@ test('baseRef ignore --base dans le titre', () => {
   assert.equal(baseRef('gh pr create --title "fix --base release"', dir), 'origin/main')
   assert.equal(baseRef('gh api -X POST repos/o/r/pulls -f base=release', dir), 'origin/release')
   assert.equal(baseRef('gh api repos/o/r/pulls --raw-field base=release', dir), 'origin/release')
+  assert.equal(baseRef('gh api -X POST repos/o/r/pulls -f base="release"', dir), 'origin/release')
 })
 
 test('isPrCreation : gh pr create et gh api .../pulls en POST seulement', () => {
@@ -73,10 +74,10 @@ test('isPrCreation : gh pr create et gh api .../pulls en POST seulement', () => 
     'gh pr create --title x', 'cd back && gh pr create --base development',
     'gh api -X POST repos/mxrjup/solalim/pulls -f title=x -f head=feat/x -f base=development',
     'gh api repos/mxrjup/solalim/pulls -F draft=true -f title="a b && c"',
-    'gh api --method POST "repos/mxrjup/solalim/pulls" -f title=x', 'gh api repos/{owner}/{repo}/pulls -ftitle=x',
+    'gh api --method POST "repos/mxrjup/solalim/pulls" -f title=x', 'gh api repos/{owner}/{repo}/pulls -ftitle=x', 'gh api repos/$GITHUB_REPOSITORY/pulls -f title=x',
   ]
   const no = [
-    'gh pr view 3', 'gh api repos/mxrjup/solalim/pulls', 'gh api "repos/mxrjup/solalim/pulls?state=open"',
+    'gh pr view 3', 'gh issue comment 3 -b "lancer gh pr create"', 'gh api repos/mxrjup/solalim/pulls', 'gh api "repos/mxrjup/solalim/pulls?state=open"',
     'gh api repos/mxrjup/solalim/pulls/12', 'gh api repos/mxrjup/solalim/pulls/12/reviews -X POST -f event=APPROVE',
     'gh api -X PUT repos/mxrjup/solalim/pulls/9/ccr/auto_merge -f merge_method=squash',
     'gh api -X GET repos/mxrjup/solalim/pulls -f state=open', 'ls',

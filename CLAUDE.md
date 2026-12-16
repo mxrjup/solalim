@@ -12,7 +12,7 @@ Plateforme web Solalim (PFE Polytech Montpellier, client Groupe ISIA / CIVAM). M
 # Git
 - Branche `feat/…`, `fix/…` ou `chore/…` depuis `development`. PR vers `development`, fusion en squash. Pour une release : skill `release`.
 - Titre de PR et de commit : Conventional Commits **sans scope** (`feat: …`). Types : feat, fix, tech, refactor, improvement, chore, docs, style, test, revert.
-- Session cloud : la branche est celle que la session impose (par exemple `claude/project-thread-…` ; un autre nom est refusé au push). Le titre de la PR garde le format Conventional Commits.
+- Session cloud : si la session donne une branche (`claude/project-thread-…`), pousser là. Sinon, si le proxy refuse `feat/…`, utiliser `claude/<type>-<sujet>` (D.10 n°1). Le titre de la PR garde le format Conventional Commits.
 - Commits et PR sous le nom GitHub de la personne qui lance Claude, jamais sous un compte « Claude ». Avant de committer, vérifier `git config user.name` et `git config user.email`. Pas de ligne `Co-Authored-By`.
 
 # Règles

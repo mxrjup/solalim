@@ -17,7 +17,7 @@ if (files.some((f) => f.startsWith('front/'))) {
   suites.push({ area: 'front', bin: 'vitest', cmd: 'npx', args: ['--no-install', 'vitest', 'run'] })
 }
 if (files.some((f) => f.startsWith('back/'))) {
-  suites.push({ area: 'back', bin: 'jest', cmd: 'npm', args: ['test'] }) // npm test : le script du back est la seule source des options de jest
+  suites.push({ area: 'back', bin: 'jest', cmd: 'npm', args: ['test'] }) // npm test : suit le script `test` du back (une seule source ; NestJS 12 en ESM y ajoutera ses options, voir #100)
 }
 if (suites.length === 0) allow('PreToolUse', 'Tests non lancés : aucun fichier de front/ ou back/ modifié.')
 

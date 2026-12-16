@@ -81,5 +81,5 @@ Deux agents travaillent seuls, en alternance : l'agent M (Claude de Marius : bac
 - **Verrou** : chaque agent écrit `DÉBUT`, `EN COURS` et `FIN` dans son issue « Journal de l'agent M » (ou W). Une exécution ne démarre pas si la dernière entrée a moins de 60 minutes.
 - **Revue croisée** : chaque agent relit les PR de l'autre. Auto-merge en squash quand la CI est verte et qu'une approbation est donnée. Les règles de refus sont en D.5 et D.5 bis.
 - **Gardé aux humains** : la release `development` vers `main` et le tag, l'hébergement, le label `humain:ok`, les messages à Sabine. Un agent ne change jamais ses propres droits.
-- **Branche en cloud** : la session impose sa branche (par exemple `claude/project-thread-…` ; un autre nom est refusé au push). Le titre de la PR garde le format Conventional Commits.
+- **Branche en cloud** : si la session donne une branche (`claude/project-thread-…`), on pousse là ; sinon, si le proxy refuse `feat/…`, `claude/<type>-<sujet>` (D.10 n°1). Le titre de la PR garde le format Conventional Commits.
 - **Arrêt** : à 70 % d'usage pour l'agent M (fenêtre de 5 h ou de 7 jours ; Wassim choisit sa règle pour l'agent W), après 90 minutes, ou quand aucune tâche n'est prête. Pas de pause entre deux tâches sinon.

@@ -15,7 +15,7 @@ description: Changer le schéma Prisma et créer la migration. À utiliser quand
 
 ## Variante cloud (PostgreSQL 16 local, sans Docker ni `.env`)
 
-Ne jamais créer ni lire `.env` (le hook `protect-files` le bloque). Les binaires PostgreSQL 16 sont dans `/usr/lib/postgresql/16/bin`. PostgreSQL refuse de tourner en root : utiliser l'utilisateur `postgres`.
+Ne jamais créer ni lire `.env` (le hook `protect-files` le bloque). La base est jetable et n'écoute que sur `localhost` de cette VM. Les binaires PostgreSQL 16 sont dans `/usr/lib/postgresql/16/bin`. PostgreSQL refuse de tourner en root : utiliser l'utilisateur `postgres`.
 
 ```bash
 PGBIN=/usr/lib/postgresql/16/bin
