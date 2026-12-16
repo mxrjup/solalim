@@ -16,7 +16,10 @@ import {
 import { FileInterceptor } from '@nestjs/platform-express';
 import { ImageTypeValidator } from '../minio/image-type';
 import { NetworkRequestDto } from './dto/NetworkRequestDto';
-import type { NetworkResponseDto } from './dto/NetworkResponseDto';
+import type {
+  NetworkPageDto,
+  NetworkResponseDto,
+} from './dto/NetworkResponseDto';
 import { NetworkService, PAGE_SIZE } from './network.service';
 
 export const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
@@ -59,7 +62,7 @@ export class NetworkController {
     // The row offset (page - 1) * PAGE_SIZE must stay an integer too.
     @Param('page', new PositiveIntPipe(Math.floor(MAX_INT / PAGE_SIZE)))
     page: number,
-  ): Promise<NetworkResponseDto[]> {
+  ): Promise<NetworkPageDto> {
     return this.networkService.list(page);
   }
 

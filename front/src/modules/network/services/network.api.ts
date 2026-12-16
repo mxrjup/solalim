@@ -1,5 +1,5 @@
 import api from '@/config/axios'
-import type { NetworkResponseDto } from '../types/NetworkResponseDto'
+import type { NetworkPageDto, NetworkResponseDto } from '../types/NetworkResponseDto'
 
 const URL = '/network'
 
@@ -8,8 +8,8 @@ export const PAGE_SIZE = 10
 
 /** The FormData holds name, description, location and the image in "file". */
 export const networkApi = {
-  async getPage(page: number): Promise<NetworkResponseDto[]> {
-    const { data } = await api.get<NetworkResponseDto[]>(`${URL}/page/${page}`)
+  async getPage(page: number): Promise<NetworkPageDto> {
+    const { data } = await api.get<NetworkPageDto>(`${URL}/page/${page}`)
     return data
   },
 
