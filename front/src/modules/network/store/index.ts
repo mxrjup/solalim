@@ -4,6 +4,8 @@ import { apiErrorMessage, isNotFound } from '@/config/axios'
 import { networkApi } from '../services/network.api'
 import type { NetworkResponseDto } from '../types/NetworkResponseDto'
 
+const DUPLICATE_NAME = { 409: 'Un réseau porte déjà ce nom.' }
+
 export const useNetworkStore = defineStore('network', () => {
   const networks = ref<NetworkResponseDto[]>([])
   const currentNetwork = ref<NetworkResponseDto | null>(null)
@@ -42,7 +44,7 @@ export const useNetworkStore = defineStore('network', () => {
     try {
       return await networkApi.create(form)
     } catch (e) {
-      throw new Error(apiErrorMessage(e, 'Impossible de créer le réseau.'))
+      throw new Error(apiErrorMessage(e, 'Impossible de créer le réseau.', DUPLICATE_NAME))
     }
   }
 
@@ -51,7 +53,12 @@ export const useNetworkStore = defineStore('network', () => {
       currentNetwork.value = await networkApi.update(id, form)
       return currentNetwork.value
     } catch (e) {
-      throw new Error(apiErrorMessage(e, 'Impossible de modifier le réseau.'))
+      throw new Error(
+        apiErrorMessage(e, 'Impossible de modifier le réseau.', {
+          ...DUPLICATE_NAME,
+          404: 'Ce réseau n’existe plus.',
+        }),
+      )
     }
   }
 
@@ -59,7 +66,11 @@ export const useNetworkStore = defineStore('network', () => {
     try {
       await networkApi.delete(id)
     } catch (e) {
-      throw new Error(apiErrorMessage(e, 'Impossible de supprimer le réseau.'))
+      throw new Error(
+        apiErrorMessage(e, 'Impossible de supprimer le réseau.', {
+          404: 'Ce réseau n’existe plus.',
+        }),
+      )
     }
     networks.value = networks.value.filter((n) => n.id !== id)
     currentNetwork.value = null

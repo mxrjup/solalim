@@ -85,21 +85,20 @@ describe('useNetworkStore', () => {
       expect(store.currentNetwork).toEqual(network(5))
     })
 
-    it('throw the API message so the form can show it', async () => {
+    it('throw a French message so the form can show it', async () => {
       mockedApi.create.mockRejectedValue(axiosError(409, 'A network with this name already exists'))
       mockedApi.update.mockRejectedValue(axiosError(400, ['name should not be empty', 'x']))
       const store = useNetworkStore()
 
-      await expect(store.addNetwork(new FormData())).rejects.toThrow(
-        'A network with this name already exists',
-      )
+      await expect(store.addNetwork(new FormData())).rejects.toThrow('Un réseau porte déjà ce nom.')
+      // One unknown message: no English text, a generic French one.
       await expect(store.updateNetwork(1, new FormData())).rejects.toThrow(
-        'name should not be empty x',
+        'Certaines données sont invalides. Vérifiez le formulaire.',
       )
     })
 
-    it('fall back to a generic message without an API message', async () => {
-      mockedApi.create.mockRejectedValue(new Error('Network Error'))
+    it('fall back to a generic message for an unknown error', async () => {
+      mockedApi.create.mockRejectedValue(new Error('boom'))
       const store = useNetworkStore()
 
       await expect(store.addNetwork(new FormData())).rejects.toThrow(
@@ -127,7 +126,7 @@ describe('useNetworkStore', () => {
       const store = useNetworkStore()
       store.networks = [network(1)]
 
-      await expect(store.deleteNetwork(1)).rejects.toThrow('Network not found')
+      await expect(store.deleteNetwork(1)).rejects.toThrow('Ce réseau n’existe plus.')
       expect(store.networks).toEqual([network(1)])
     })
   })
