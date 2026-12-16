@@ -1,5 +1,5 @@
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
-import { flushPromises, mount } from '@vue/test-utils'
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
+import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import { networkApi } from '../services/network.api'
@@ -11,16 +11,18 @@ vi.mock('../services/network.api', () => ({
   networkApi: { getOne: vi.fn(), delete: vi.fn() },
 }))
 
-// jsdom has no modal dialog: the browser part (inert page, Escape) is checked with Playwright.
+// jsdom has no modal dialog. The browser part (inert page, Escape) was checked by hand in Chromium; the e2e tests (T33a) will cover it.
 beforeAll(() => {
   HTMLDialogElement.prototype.showModal = function (this: HTMLDialogElement) {
     this.open = true
   }
   HTMLDialogElement.prototype.close = function (this: HTMLDialogElement) {
+    if (!this.open) return
     this.open = false
     this.dispatchEvent(new Event('close'))
   }
 })
+enableAutoUnmount(afterEach)
 afterAll(() => {
   const proto = HTMLDialogElement.prototype as Partial<HTMLDialogElement>
   delete proto.showModal
@@ -39,7 +41,10 @@ async function mountPage() {
     ],
   })
   await router.push('/network/3')
-  const wrapper = mount(PageNetworkDetail, { global: { plugins: [router] }, attachTo: document.body })
+  const wrapper = mount(PageNetworkDetail, {
+    global: { plugins: [router] },
+    attachTo: document.body,
+  })
   await flushPromises()
   const button = (text: string) => wrapper.findAll('button').find((b) => b.text() === text)!
   return { wrapper, router, button, dialog: wrapper.find('dialog').element as HTMLDialogElement }
@@ -47,9 +52,10 @@ async function mountPage() {
 
 describe('PageNetworkDetail', () => {
   it('asks for confirmation and deletes nothing on cancel, then gives the focus back', async () => {
-    const { wrapper, button, dialog } = await mountPage()
+    const { button, dialog } = await mountPage()
     const del = button('Supprimer')
-    ;(del.element as HTMLElement).focus()
+    // Like Safari: the click does not move the focus to the button.
+    ;(document.body as HTMLElement).focus()
 
     await del.trigger('click')
     expect(dialog.open).toBe(true)
@@ -60,11 +66,10 @@ describe('PageNetworkDetail', () => {
     expect(dialog.open).toBe(false)
     expect(networkApi.delete).not.toHaveBeenCalled()
     expect(document.activeElement).toBe(del.element)
-    wrapper.unmount()
   })
 
   it('deletes the network after confirmation and goes back to the list', async () => {
-    const { wrapper, router, button, dialog } = await mountPage()
+    const { router, button, dialog } = await mountPage()
     await button('Supprimer').trigger('click')
     await button('Supprimer définitivement').trigger('click')
     await flushPromises()
@@ -72,13 +77,11 @@ describe('PageNetworkDetail', () => {
     expect(dialog.open).toBe(false)
     expect(networkApi.delete).toHaveBeenCalledWith(3)
     expect(router.currentRoute.value.path).toBe('/network')
-    wrapper.unmount()
   })
   it('closes the dialog and shows the error when the delete fails', async () => {
     const { wrapper, router, button, dialog } = await mountPage()
     vi.mocked(networkApi.delete).mockRejectedValue(new Error('boom'))
     const del = button('Supprimer')
-    ;(del.element as HTMLElement).focus()
     await del.trigger('click')
     await button('Supprimer définitivement').trigger('click')
     await flushPromises()
@@ -87,6 +90,5 @@ describe('PageNetworkDetail', () => {
     expect(document.activeElement).toBe(del.element)
     expect(wrapper.find('[role=alert]').text()).toBe('Impossible de supprimer le réseau.')
     expect(router.currentRoute.value.path).toBe('/network/3')
-    wrapper.unmount()
   })
 })
