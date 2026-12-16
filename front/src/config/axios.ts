@@ -9,7 +9,10 @@ const STATUS_MESSAGES: Record<number, string> = {
   404: 'Élément introuvable.',
   409: 'Cet élément existe déjà.',
   413: "L'image est trop lourde : 5 Mo au plus.",
-  429: 'Trop d’essais. Attendez un peu, puis réessayez.',
+  429: "Trop d'essais. Attendez un peu, puis réessayez.",
+  502: 'Le service est indisponible. Réessayez dans quelques minutes.',
+  503: 'Le service est indisponible. Réessayez dans quelques minutes.',
+  504: 'Le service est indisponible. Réessayez dans quelques minutes.',
 }
 
 const FIELDS: Record<string, string> = {
@@ -20,6 +23,7 @@ const FIELDS: Record<string, string> = {
 }
 
 // One rule per class-validator or Nest message of the API. "f" is the field label.
+// Order = priority: for a field with several messages, only the first rule's message is shown.
 const RULES: [RegExp, (f: string, n: string) => string][] = [
   [/^(\w+) should not be empty$/, (f) => `${f} : champ obligatoire.`],
   [
@@ -35,20 +39,30 @@ const RULES: [RegExp, (f: string, n: string) => string][] = [
   [/^File is required$/, () => 'Image : champ obligatoire.'],
 ]
 
-function fieldMessage(message: string): string | undefined {
-  for (const [pattern, text] of RULES) {
+type FieldMessage = { field: string; rank: number; text: string }
+
+function fieldMessage(message: string): FieldMessage | undefined {
+  for (const [rank, [pattern, text]] of RULES.entries()) {
     const m = pattern.exec(message)
     if (!m) continue
-    const field = m[1] ?? ''
-    return text(
-      Object.prototype.hasOwnProperty.call(FIELDS, field) ? FIELDS[field]! : field,
-      m[2] ?? '',
-    )
+    const field = m[1] ?? 'file'
+    const label = Object.prototype.hasOwnProperty.call(FIELDS, field) ? FIELDS[field]! : field
+    return { field, rank, text: text(label, m[2] ?? '') }
   }
 }
 
+/** One message per field, the one of the highest-priority rule; fields keep the API order. */
+function oneMessagePerField(messages: FieldMessage[]): string {
+  const best = new Map<string, FieldMessage>()
+  for (const m of messages) {
+    const kept = best.get(m.field)
+    if (!kept || m.rank < kept.rank) best.set(m.field, m)
+  }
+  return [...best.values()].map((m) => m.text).join(' ')
+}
+
 /**
- * Message for the user, always in French: one line per invalid field for a 400,
+ * Message for the user, always in French: one sentence per invalid field for a 400,
  * else the message of the status (`overrides` first), else the fallback.
  */
 export function apiErrorMessage(
@@ -62,7 +76,8 @@ export function apiErrorMessage(
   if (overrides[status]) return overrides[status]
   if (status === 400) {
     const messages = [data?.message ?? []].flat().map(fieldMessage)
-    if (messages.length && messages.every(Boolean)) return messages.join(' ')
+    if (messages.length && messages.every(Boolean))
+      return oneMessagePerField(messages as FieldMessage[])
     return 'Certaines données sont invalides. Vérifiez le formulaire.'
   }
   return STATUS_MESSAGES[status] ?? fallback

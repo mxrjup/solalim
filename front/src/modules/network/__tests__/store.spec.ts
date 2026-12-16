@@ -139,6 +139,15 @@ describe('useNetworkStore', () => {
         'Impossible de créer le réseau.',
       )
     })
+
+    it('says the network is gone when the update gets a 404', async () => {
+      mockedApi.update.mockRejectedValue(axiosError(404, 'Network not found'))
+      const store = useNetworkStore()
+
+      await expect(store.updateNetwork(1, new FormData())).rejects.toThrow(
+        'Ce réseau n’existe plus.',
+      )
+    })
   })
 
   describe('deleteNetwork', () => {
