@@ -40,7 +40,10 @@ function fieldMessage(message: string): string | undefined {
     const m = pattern.exec(message)
     if (!m) continue
     const field = m[1] ?? ''
-    return text(Object.hasOwn(FIELDS, field) ? FIELDS[field]! : field, m[2] ?? '')
+    return text(
+      Object.prototype.hasOwnProperty.call(FIELDS, field) ? FIELDS[field]! : field,
+      m[2] ?? '',
+    )
   }
 }
 
