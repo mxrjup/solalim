@@ -33,6 +33,9 @@
         <RouterButton to="/network" img="/network.png">Réseaux</RouterButton>
       </div>
     </nav>
+
+    <!-- Outside the menu: always visible, also on a small screen with the menu closed. -->
+    <RouterButton to="/aide" class="help-button">Aide</RouterButton>
   </header>
 </template>
 
@@ -94,6 +97,13 @@
 
     .hamburger {
       display: flex;
+      order: 2;
+    }
+
+    .help-button {
+      order: 1;
+      margin-left: auto;
+      margin-right: var(--space-4);
     }
 
     .nav-links {
@@ -127,7 +137,7 @@
       gap: 1rem;
     }
 
-    :deep(.router-button) {
+    .nav-wrapper :deep(.router-button) {
       width: 80%;
       justify-content: center;
     }

@@ -1,0 +1,125 @@
+<template>
+  <div class="help">
+    <h1>Aide</h1>
+    <p>Cette page explique comment utiliser Solalim, étape par étape.</p>
+    <p><a href="#decouvrir">Découvrir l'application</a> : une visite en 4 étapes.</p>
+
+    <nav aria-label="Sommaire de l'aide">
+      <h2>Sommaire</h2>
+      <ul>
+        <li><a href="#decouvrir">Découvrir l'application</a></li>
+        <li><a href="#tout-le-monde">Pour tout le monde</a></li>
+        <li><a href="#gerer">Pour gérer les réseaux</a></li>
+        <li><a href="#roles">Qui peut faire quoi ?</a></li>
+      </ul>
+    </nav>
+
+    <section id="decouvrir" aria-labelledby="decouvrir-titre">
+      <h2 id="decouvrir-titre">Découvrir l'application</h2>
+      <p>Suivez ces étapes à votre rythme. Vous pouvez arrêter à tout moment.</p>
+      <ol>
+        <li>
+          Ouvrez la page <RouterLink to="/network">Réseaux</RouterLink> avec le bouton « Réseaux »
+          en haut de l'écran.
+        </li>
+        <li>Lisez la liste. Pour voir plus de réseaux, cliquez sur « Suivant » en bas.</li>
+        <li>Cliquez sur « Voir les détails » sous un réseau pour lire sa présentation.</li>
+        <li>Revenez ici à tout moment avec le bouton « Aide » en haut de l'écran.</li>
+      </ol>
+    </section>
+
+    <section id="tout-le-monde" aria-labelledby="tout-le-monde-titre">
+      <h2 id="tout-le-monde-titre">Pour tout le monde</h2>
+
+      <h3>Voir la liste des réseaux</h3>
+      <ol>
+        <li>Cliquez sur « Réseaux » en haut de l'écran.</li>
+        <li>Les réseaux s'affichent, 10 par page.</li>
+        <li>Utilisez « Précédent » et « Suivant » pour changer de page.</li>
+      </ol>
+
+      <h3>Voir un réseau</h3>
+      <ol>
+        <li>Dans la liste, cliquez sur « Voir les détails ».</li>
+        <li>Vous voyez le nom, le lieu, la description et la date de création du réseau.</li>
+        <li>Pour revenir, cliquez sur « Retour à la liste ».</li>
+      </ol>
+    </section>
+
+    <section id="gerer" aria-labelledby="gerer-titre">
+      <h2 id="gerer-titre">Pour gérer les réseaux</h2>
+
+      <h3>Créer un réseau</h3>
+      <ol>
+        <li>Dans la liste des réseaux, cliquez sur « Créer un réseau ».</li>
+        <li>
+          Remplissez le nom et choisissez une image. Le lieu et la description sont facultatifs.
+        </li>
+        <li>L'image doit être un fichier JPEG, PNG ou WebP de 5 Mo au plus.</li>
+        <li>Cliquez sur « Enregistrer ».</li>
+      </ol>
+
+      <h3>Modifier un réseau</h3>
+      <ol>
+        <li>Ouvrez le réseau, puis cliquez sur « Modifier ».</li>
+        <li>
+          Changez les champs, puis cliquez sur « Enregistrer ». L'image est gardée si vous n'en
+          choisissez pas une autre.
+        </li>
+      </ol>
+
+      <h3>Supprimer un réseau</h3>
+      <ol>
+        <li>Ouvrez le réseau, puis cliquez sur « Supprimer ».</li>
+        <li>Une fenêtre vous demande de confirmer.</li>
+        <li>
+          Cliquez sur « Supprimer définitivement » pour confirmer, ou sur « Annuler » pour garder le
+          réseau.
+        </li>
+      </ol>
+      <p>Attention : un réseau supprimé ne revient pas.</p>
+
+      <h3>Si un message d'erreur s'affiche</h3>
+      <p>Lisez le message en rouge sous le formulaire. Il dit quel champ corriger.</p>
+    </section>
+
+    <section id="roles" aria-labelledby="roles-titre">
+      <h2 id="roles-titre">Qui peut faire quoi ?</h2>
+      <p>La connexion arrive bientôt. Ensuite, chaque personne aura un rôle :</p>
+      <ul>
+        <li><strong>Admin national</strong> : gère tous les réseaux et tous les comptes.</li>
+        <li><strong>Admin régional</strong> : gère les réseaux de ses régions.</li>
+        <li><strong>Référent de réseau</strong> : modifie les réseaux dont il s'occupe.</li>
+        <li><strong>Visiteur</strong> : voit la liste et la présentation des réseaux.</li>
+      </ul>
+      <p>Cette page d'aide sera complétée à chaque nouvelle fonction.</p>
+    </section>
+  </div>
+</template>
+
+<style scoped>
+  .help {
+    max-width: 48rem;
+    margin: 0 auto;
+    font-size: var(--font-size-md);
+    line-height: var(--line-height-base);
+    color: var(--color-text);
+  }
+
+  section {
+    margin-top: var(--space-8);
+  }
+
+  h3 {
+    margin-top: var(--space-6);
+  }
+
+  li {
+    margin-bottom: var(--space-2);
+  }
+
+  a {
+    color: var(--color-primary);
+    text-decoration: underline;
+  }
+</style>
