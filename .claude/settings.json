@@ -97,14 +97,14 @@
             "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/pr-tests.mjs\"",
             "timeout": 600,
             "statusMessage": "Tests avant PR…",
-            "if": "Bash(gh pr create*)"
+            "if": "Bash(gh *)"
           },
           {
             "type": "command",
             "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/pr-review.mjs\"",
             "timeout": 600,
             "statusMessage": "Revue de code avant PR…",
-            "if": "Bash(gh pr create*)"
+            "if": "Bash(gh *)"
           }
         ]
       },

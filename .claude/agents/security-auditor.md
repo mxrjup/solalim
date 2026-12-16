@@ -2,7 +2,7 @@
 name: security-auditor
 description: "Use this agent when conducting comprehensive security audits, compliance assessments, or risk evaluations across systems, infrastructure, and processes. Invoke when you need systematic vulnerability analysis, compliance gap identification, or evidence-based security findings."
 tools: Read, Grep, Glob
-model: inherit
+model: sonnet
 ---
 
 <!-- Source : VoltAgent/awesome-claude-code-subagents (licence MIT, voir NOTICE.md), categories/04-quality-security/security-auditor.md. Seul changement : le champ tools est réduit (sans Write ni Edit, pour une revue sans modification). -->

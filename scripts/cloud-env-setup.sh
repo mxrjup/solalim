@@ -8,8 +8,6 @@
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 BIN_LINK_DIR="${BIN_LINK_DIR:-/usr/local/bin}" # folder that is already in PATH
-# Same variables as CI: the Cypress binary host is not reachable from cloud sessions, and husky needs no hooks there.
-export CYPRESS_INSTALL_BINARY=0 HUSKY=0
 # Keep equal to the local version (rtk --version). To upgrade, change this tag.
 RTK_VERSION="${RTK_VERSION:-v1.3.0}"
 
