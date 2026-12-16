@@ -17,15 +17,15 @@ Ce document est pour les humains. `CLAUDE.md` ne garde que ce que Claude doit sa
 | Après `Edit`/`Write` | `prisma-reminder.mjs` | Si `schema.prisma` change : rappel de créer la migration dans la même PR. |
 | Avant `Edit`/`Write` | `protect-files.mjs` | Bloque `.env*` (sauf `.env.example`), `.git/`, `package-lock.json`, `back/generated/` et les migrations Prisma déjà fusionnées. |
 | Avant une commande Bash | `guard-bash.mjs` | Bloque `rm -rf` large, `git push` vers `main` ou `development`, push forcé, `--no-verify`, `git reset --hard`, `git clean -f`, `prisma migrate reset`, `docker compose down -v`, `DROP`/`TRUNCATE`. |
-| Avant `gh pr create` | `pr-tests.mjs` | Lance `vitest` (si `front/` change) et `jest` (si `back/` change). Un test qui échoue bloque la PR. |
-| Avant `gh pr create` | `pr-review.mjs` | En local : lance un agent séparé (`claude -p`) avec le skill `code-review`. Un problème bloquant bloque la PR une fois, avec le rapport. Le même commit n'est relu qu'une fois. En cloud : voir « Sessions cloud ». |
+| Avant `gh pr create` ou `gh api repos/<o>/<r>/pulls` en POST | `pr-tests.mjs` | Lance `vitest` (si `front/` change) et `npm test` du back (si `back/` change). Un test qui échoue bloque la PR. Le hook se lance pour toute commande `gh` mais sort tout de suite si la commande ne crée pas de PR. |
+| Même déclencheur | `pr-review.mjs` | En local : lance un agent séparé (`claude -p`) avec le skill `code-review`. Un problème bloquant bloque la PR une fois, avec le rapport. Le même commit n'est relu qu'une fois. En cloud : voir « Sessions cloud ». |
 | Au démarrage | `session-context.mjs` | Donne la branche, les derniers commits, l'état de `node_modules` et l'identité git. En cloud, appelle d'abord `cloud-setup.mjs`. |
 
 ## Sessions cloud
 
 Quand `CLAUDE_CODE_REMOTE=true` (session Claude Code sur le web) :
 
-- `cloud-setup.mjs` (appelé au `startup` et au `resume`) lance `npm ci` dans `front/` et `back/` (sans binaire Cypress ni husky, comme la CI), puis installe `graphify` (`uv tool install graphifyy` et `graphify install --platform claude`) et ajoute son dossier au `PATH` des commandes suivantes. `npm ci` est sauté si `package-lock.json` n'a pas changé. Une étape qui échoue est signalée dans le contexte de session, sans bloquer la session. En local, le script ne fait rien.
+- `cloud-setup.mjs` (appelé au `startup` et au `resume`) lance `npm ci` dans `front/` et `back/`, puis installe `graphify` (`uv tool install graphifyy` et `graphify install --platform claude`) et ajoute son dossier au `PATH` des commandes suivantes. `npm ci` est sauté si `package-lock.json` n'a pas changé. Une étape qui échoue est signalée dans le contexte de session, sans bloquer la session. En local, le script ne fait rien.
 - **Graphe de code** : après l'installation, `cloud-setup.mjs` construit le graphe à chaque `startup` et `resume` : `graphify extract . --code-only --force` puis `graphify cluster-only . --no-label --no-viz`. Le graphe est dans `graphify-out/` (ignoré par git). Il couvre `front/`, `back/` et `scripts/` (réglé par `.graphifyignore`). Il coûte **0 token** : `--code-only` est une analyse AST locale, sans LLM ni clé d'API, et `--no-label` évite que `cluster-only` demande à un LLM de nommer les groupes (vérifié : lancé sans aucun réseau, le rapport indique « Token cost: 0 input · 0 output »). Durée mesurée : quelques secondes (1 à 5 s) pour 76 fichiers de code (472 nœuds). Si graphify manque ou échoue, la session démarre sans graphe. Pour l'interroger : `graphify query "…"`, `graphify def NOM`, `graphify callers NOM`, ou le skill `/graphify`. Un fichier `.sql` n'est pas lu (il faudrait `graphifyy[sql]`) : les migrations Prisma n'entrent pas dans le graphe, et la ligne de session dit « some files skipped ».
 - `pr-review.mjs` n'appelle pas `claude -p` (un `claude` lancé dans une session cloud n'a pas de connexion). Il bloque la création de la PR une fois par branche et demande à l'agent de la session de lancer le subagent `code-reviewer` du projet. Une fois les points bloquants corrigés, la même commande passe.
 - Limite : un thread cloud d'un projet claude.ai et une session avec plusieurs dépôts ne lisent pas les hooks de `.claude/settings.json` (ni lint, ni garde de PR, ni revue). Pour ces threads, le script d'environnement `scripts/cloud-env-setup.sh` installe les dépendances et copie les hooks dans les réglages utilisateur de la VM (voir plus bas). Les hooks restent disponibles dans un thread lancé sur ta machine (Remote Control).
@@ -62,6 +62,7 @@ Points à connaître :
 
 ## Subagents de revue (`.claude/agents/`)
 
+- `code-reviewer` et `security-auditor` tournent sur Sonnet, `accessibility-tester` sur Haiku (champ `model:` de chaque fichier).
 - `code-reviewer`, `security-auditor`, `accessibility-tester` viennent de VoltAgent/awesome-claude-code-subagents (licence MIT, voir `.claude/agents/NOTICE.md`). Ils lisent le code et ne le modifient pas.
 - Les lancer avec : « utilise le subagent security-auditor sur les changements de la branche ».
 - `accessibility-tester` parle de WCAG, mais le projet suit le RGAA : citer le critère RGAA dans le rapport. `security-auditor` est écrit pour des audits larges (SOC 2, ISO) : lui demander de se limiter au code de la branche.
@@ -71,3 +72,14 @@ Points à connaître :
 
 - `.claude/rules/` : règles qui se chargent seulement quand Claude touche les fichiers concernés (front, back, dépendances).
 - `.claude/skills/` : `prisma-migration` (changer le schéma) et `release` (publier une version, à lancer à la main).
+
+## Routines des agents (travail autonome)
+
+Deux agents travaillent seuls, en alternance : l'agent M (Claude de Marius : back, auth, base de données, infra, CI) et l'agent W (Claude de Wassim : front, aide, accessibilité, tests de bout en bout). Chaque agent est une routine du projet claude.ai de son humain, lancée toutes les 2 heures (M aux heures paires, W aux heures impaires). Les prompts, les règles et le protocole sont dans `docs/plan/protocole-agents.md` (sections D et E) : c'est ce fichier qui fait foi.
+
+- **File de travail** : les issues GitHub. Chaque agent prend la première issue `status:ready` de son label (`agent:marius` ou `agent:wassim`), dans l'étape la plus basse (MVP, puis parité, puis optionnels).
+- **Verrou** : chaque agent écrit `DÉBUT`, `EN COURS` et `FIN` dans son issue « Journal de l'agent M » (ou W). Une exécution ne démarre pas si la dernière entrée a moins de 60 minutes.
+- **Revue croisée** : chaque agent relit les PR de l'autre. Auto-merge en squash quand la CI est verte et qu'une approbation est donnée. Les règles de refus sont en D.5 et D.5 bis.
+- **Gardé aux humains** : la release `development` vers `main` et le tag, l'hébergement, le label `humain:ok`, les messages à Sabine. Un agent ne change jamais ses propres droits.
+- **Branche en cloud** : si la session donne une branche (`claude/project-thread-…`), on pousse là ; sinon, si le proxy refuse `feat/…`, `claude/<type>-<sujet>` (D.10 n°1). Le titre de la PR garde le format Conventional Commits.
+- **Arrêt** : à 70 % d'usage pour l'agent M (fenêtre de 5 h ou de 7 jours ; Wassim choisit sa règle pour l'agent W), après 90 minutes, ou quand aucune tâche n'est prête. Pas de pause entre deux tâches sinon.

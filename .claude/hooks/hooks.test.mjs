@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url'
 import { test } from 'node:test'
 import { cloudSetup, lockPath } from './cloud-setup.mjs'
 import { checkCommand } from './guard-rules.mjs'
-import { baseRef, changedFiles, parseReview } from './lib.mjs'
+import { baseRef, changedFiles, isPrCreation, parseReview } from './lib.mjs'
 
 test('guard-bash bloque', () => {
   const blocked = [
@@ -64,6 +64,26 @@ test('baseRef ignore --base dans le titre', () => {
   sh('update-ref', 'refs/remotes/origin/release', 'HEAD')
   assert.equal(baseRef('gh pr create --base release', dir), 'origin/release')
   assert.equal(baseRef('gh pr create --title "fix --base release"', dir), 'origin/main')
+  assert.equal(baseRef('gh api -X POST repos/o/r/pulls -f base=release', dir), 'origin/release')
+  assert.equal(baseRef('gh api repos/o/r/pulls --raw-field base=release', dir), 'origin/release')
+  assert.equal(baseRef('gh api -X POST repos/o/r/pulls -f base="release"', dir), 'origin/release')
+})
+
+test('isPrCreation : gh pr create et gh api .../pulls en POST seulement', () => {
+  const yes = [
+    'gh pr create --title x', 'cd back && gh pr create --base development',
+    'gh api -X POST repos/mxrjup/solalim/pulls -f title=x -f head=feat/x -f base=development',
+    'gh api repos/mxrjup/solalim/pulls -F draft=true -f title="a b && c"',
+    'gh api --method POST "repos/mxrjup/solalim/pulls" -f title=x', 'gh api repos/{owner}/{repo}/pulls -ftitle=x', 'gh api repos/$GITHUB_REPOSITORY/pulls -f title=x',
+  ]
+  const no = [
+    'gh pr view 3', 'gh issue comment 3 -b "lancer gh pr create"', 'gh api repos/mxrjup/solalim/pulls', 'gh api "repos/mxrjup/solalim/pulls?state=open"',
+    'gh api repos/mxrjup/solalim/pulls/12', 'gh api repos/mxrjup/solalim/pulls/12/reviews -X POST -f event=APPROVE',
+    'gh api -X PUT repos/mxrjup/solalim/pulls/9/ccr/auto_merge -f merge_method=squash',
+    'gh api -X GET repos/mxrjup/solalim/pulls -f state=open', 'ls',
+  ]
+  for (const c of yes) assert.ok(isPrCreation(c), `devrait être une création de PR : ${c}`)
+  for (const c of no) assert.equal(isPrCreation(c), false, `ne devrait pas en être une : ${c}`)
 })
 
 test('changedFiles garde le premier fichier modifié (espace de tête de git status)', () => {
@@ -79,6 +99,18 @@ test('changedFiles garde le premier fichier modifié (espace de tête de git sta
 })
 
 const here = path.dirname(fileURLToPath(import.meta.url))
+
+test('pr-tests et pr-review laissent passer une commande gh qui ne crée pas de PR', () => {
+  for (const hook of ['pr-tests.mjs', 'pr-review.mjs']) {
+    const r = spawnSync(process.execPath, [path.join(here, hook)], {
+      input: JSON.stringify({ tool_input: { command: 'gh api repos/mxrjup/solalim/pulls' } }),
+      encoding: 'utf8',
+      env: { ...process.env, CLAUDE_CODE_REMOTE: 'true' },
+    })
+    assert.equal(r.status, 0, hook)
+    assert.equal(r.stderr, '', hook)
+  }
+})
 
 test('pr-review en cloud : bloque une fois par branche, sans appeler claude', () => {
   const dir = mkdtempSync(path.join(tmpdir(), 'hooks-'))

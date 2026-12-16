@@ -41,7 +41,7 @@ Voir `.env.example` : il liste toutes les variables. Copier ce fichier en `.env`
 cd front && npm ci && npx eslint . && npm run type-check && npx vitest run && npm run build
 
 # back
-cd back && npm ci && npx prisma generate && npx eslint "{src,apps,libs,test}/**/*.ts" && npx jest && npm run build
+cd back && npm ci && npx prisma generate && npx eslint "{src,apps,libs,test}/**/*.ts" && npm test && npm run build
 ```
 
 La CI (`.github/workflows/ci.yml`) lance ces commandes à chaque PR, tests unitaires compris. Elle vérifie aussi le titre de la PR avec commitlint (`cd front && echo "feat: …" | npx commitlint` pour tester en local).
@@ -70,7 +70,7 @@ Règles :
 
 ### Release
 
-1. Ouvrir une PR `release: vX.Y.Z` de `development` vers `main`.
+1. Ouvrir une PR `chore: release vX.Y.Z` de `development` vers `main`.
 2. La fusionner avec un **merge commit** (pas de squash : les deux branches gardent le même historique).
 3. Poser et pousser le tag sur `main` : `git tag vX.Y.Z origin/main && git push origin vX.Y.Z`.
 4. Le workflow `release.yml` crée la release GitHub. Il échoue si le commit tagué n'est pas dans `main`.

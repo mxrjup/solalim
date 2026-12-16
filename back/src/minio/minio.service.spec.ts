@@ -1,4 +1,5 @@
 import { ConfigService } from '@nestjs/config';
+import { Env } from '../config/env';
 import { imageFile, jpeg } from 'test/images';
 import { MinioService } from './minio.service';
 
@@ -18,7 +19,10 @@ type FakeClient = Record<
 >;
 
 function createService() {
-  const config = { get: (key: string) => env[key] } as unknown as ConfigService;
+  const config = { get: (key: string) => env[key] } as unknown as ConfigService<
+    Env,
+    true
+  >;
   const service = new MinioService(config);
   const client = (service as unknown as { client: FakeClient }).client;
   return { service, client };
