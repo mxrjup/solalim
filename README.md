@@ -41,7 +41,7 @@ Voir `.env.example` : il liste toutes les variables. Copier ce fichier en `.env`
 cd front && npm ci && npx eslint . && npm run type-check && npx vitest run && npm run build
 
 # back
-cd back && npm ci && npx prisma generate && npx eslint "{src,apps,libs,test}/**/*.ts" && npx jest && npm run build
+cd back && npm ci && npx prisma generate && npx eslint "{src,apps,libs,test}/**/*.ts" && npm test && npm run build
 ```
 
 La CI (`.github/workflows/ci.yml`) lance ces commandes à chaque PR, tests unitaires compris. Elle vérifie aussi le titre de la PR avec commitlint (`cd front && echo "feat: …" | npx commitlint` pour tester en local).
