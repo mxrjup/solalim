@@ -5,8 +5,8 @@ Plateforme web Solalim (PFE Polytech Montpellier, client Groupe ISIA / CIVAM). M
 
 # Commandes de contrôle (à lancer avant de dire « fini »)
 - front (Node 22) : `cd front && npx eslint . && npm run type-check && npx vitest run && npm run build`
-- back (Node 24) : `cd back && npx prisma generate && npx eslint "{src,apps,libs,test}/**/*.ts" && npx jest && npm run build`
-- Un seul fichier de test : `cd front && npx vitest run <fichier>` ou `cd back && npx jest <fichier>`.
+- back (Node 24) : `cd back && npx prisma generate && npx eslint "{src,apps,libs,test}/**/*.ts" && npm test && npm run build`
+- Un seul fichier de test : `cd front && npx vitest run <fichier>` ou `cd back && npm test -- <fichier>`.
 - Ne pas utiliser `npm run lint` : il a `--fix` et modifie les fichiers.
 
 # Git
@@ -26,5 +26,6 @@ Plateforme web Solalim (PFE Polytech Montpellier, client Groupe ISIA / CIVAM). M
 - Entrées de l'API : DTO en classe avec `class-validator` (`ValidationPipe` global, `whitelist` + `forbidNonWhitelisted`, dans `app.setup.ts`). Images : type vérifié par signature (`minio/image-type.ts`), 5 Mo au plus.
 - Les images sont stockées par clé (`Network.imageKey`). L'URL publique vient de `MINIO_PUBLIC_URL`. Pas d'URL en dur.
 - Le front est une SPA Vite (pas de SSR) : la base de l'API vient de `VITE_API_BASE_URL`, lue au build.
+- NestJS 12 est en ESM : le back se teste avec `npm test` (Node 24 et `--experimental-vm-modules`). `npx jest` seul échoue.
 - Docker Hub n'a plus d'image MinIO : `docker/minio/Dockerfile` la construit depuis les sources (ADR 0004).
 - `.claude/rules/back.md` dit que le dev lance `prisma migrate dev` : c'est faux, il lance `prisma migrate deploy`.
