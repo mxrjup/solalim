@@ -21,6 +21,7 @@ describe('apiErrorMessage', () => {
       "L'image doit être un fichier JPEG, PNG ou WebP.",
     )
     expect(msg(400, 'File is required')).toBe('Image : champ obligatoire.')
+    expect(msg(400, 'property constructor should not exist')).toBe('constructor : champ non prévu.')
   })
 
   it('never shows an unknown English 400 message', () => {

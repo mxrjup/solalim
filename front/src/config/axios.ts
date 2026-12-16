@@ -38,7 +38,9 @@ const RULES: [RegExp, (f: string, n: string) => string][] = [
 function fieldMessage(message: string): string | undefined {
   for (const [pattern, text] of RULES) {
     const m = pattern.exec(message)
-    if (m) return text(FIELDS[m[1] ?? ''] ?? m[1] ?? '', m[2] ?? '')
+    if (!m) continue
+    const field = m[1] ?? ''
+    return text(Object.hasOwn(FIELDS, field) ? FIELDS[field]! : field, m[2] ?? '')
   }
 }
 
