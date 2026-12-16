@@ -62,18 +62,19 @@ clean:
 
 # shortcut: archive de /data pendant que MinIO tourne ; une image envoyée pendant la sauvegarde peut manquer. Passer à `mc mirror` si le trafic grandit.
 backup:
-	@mkdir -p $(BACKUP_DIR)
-	@stamp=$$(date +%Y%m%d-%H%M%S) && \
-	$(COMPOSE) exec -T solalim-db sh -c 'pg_dump -U "$$POSTGRES_USER" -d "$$POSTGRES_DB" -Fc' > $(BACKUP_DIR)/db-$$stamp.dump && \
-	$(COMPOSE) exec -T minIO tar -C /data -cf - . > $(BACKUP_DIR)/minio-$$stamp.tar && \
-	echo "Sauvegarde : $(BACKUP_DIR)/db-$$stamp.dump et $(BACKUP_DIR)/minio-$$stamp.tar"
+	@umask 077 && mkdir -p $(BACKUP_DIR) && chmod 700 $(BACKUP_DIR) && \
+	s=$$(date +%Y%m%d-%H%M%S) && d=$(BACKUP_DIR) && \
+	$(COMPOSE) exec -T solalim-db sh -c 'pg_dump -U "$$POSTGRES_USER" -d "$$POSTGRES_DB" -Fc' > $$d/db-$$s.dump.tmp && \
+	$(COMPOSE) exec -T minIO tar -C /data -cf - . > $$d/minio-$$s.tar.tmp && \
+	mv $$d/db-$$s.dump.tmp $$d/db-$$s.dump && mv $$d/minio-$$s.tar.tmp $$d/minio-$$s.tar && \
+	echo "Sauvegarde : $$d/db-$$s.dump et $$d/minio-$$s.tar"
 
 # Remplace la base par la sauvegarde (une transaction : rien ne change en cas d'erreur). MinIO : les images de la sauvegarde sont réécrites ; une image plus récente reste, sans réseau qui la cite.
 # shortcut: --clean ne retire pas une table créée après la sauvegarde (migration plus récente) ; dans ce cas, repartir d'un volume de base vide avant de restaurer.
 restore:
 	@test -f "$(DB)" && test -f "$(MINIO)" || { echo "Usage : make restore DB=backups/db-….dump MINIO=backups/minio-….tar"; exit 1; }
 	$(COMPOSE) stop solalim-back
-	$(COMPOSE) exec -T solalim-db sh -c 'pg_restore -U "$$POSTGRES_USER" -d "$$POSTGRES_DB" --clean --if-exists --no-owner --single-transaction' < "$(DB)"
+	$(COMPOSE) exec -T solalim-db sh -c 'pg_restore -U "$$POSTGRES_USER" -d "$$POSTGRES_DB" --clean --if-exists --no-owner --single-transaction' < "$(DB)" || { echo "Échec : base inchangée, back arrêté."; exit 1; }
 	$(COMPOSE) stop minIO
 	$(COMPOSE) run --rm -T --no-deps --entrypoint tar minIO -C /data -xf - < "$(MINIO)"
 	$(COMPOSE) start minIO solalim-back

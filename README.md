@@ -60,7 +60,8 @@ La CI (`.github/workflows/ci.yml`) lance ces commandes à chaque PR, tests unita
 - En développement, ajoutez `COMPOSE="docker compose -f docker-compose.dev.yml"`.
 - Gardez une copie des sauvegardes hors du serveur.
 - Restaurez une sauvegarde faite au même niveau de migration. Une table créée après la sauvegarde reste en place.
-- Si la restauration échoue, la base ne change pas et le back reste arrêté : corrigez la cause, puis relancez la commande.
+- Si la restauration de la base échoue, la base ne change pas et le back reste arrêté : corrigez la cause, puis relancez la commande. Si seule l'étape MinIO échoue, la base est déjà restaurée : relancez la commande avant de rouvrir le site.
+- Une sauvegarde ratée laisse seulement un fichier `.tmp`, jamais un faux `.dump` ou `.tar`. Les fichiers de `backups/` sont lisibles par leur seul propriétaire.
 
 ## Flux de travail Git
 
