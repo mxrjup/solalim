@@ -1,0 +1,8 @@
+# Graphe graphify : code de l'appli seulement (voir docs/claude-code.md)
+/*
+!/front/
+!/back/
+!/scripts/
+# Jamais de secret dans le graphe
+.env*
+*.pem
