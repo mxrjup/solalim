@@ -160,7 +160,7 @@ test('cloudSetup : rien en local, installation et PATH en cloud', async () => {
   }
 })
 
-test('cloudSetup : un verrou récent fait sauter l\'installation, un verrou ancien est repris', async () => {
+test('cloudSetup : verrou d\'une copie vivante sauté, verrou d\'un setup tué ou ancien repris', async () => {
   const dir = mkdtempSync(path.join(tmpdir(), 'hooks-'))
   const emptyBin = path.join(dir, 'bin')
   mkdirSync(emptyBin) // ni npm ni uv : aucune installation réelle pendant le test
@@ -170,13 +170,25 @@ test('cloudSetup : un verrou récent fait sauter l\'installation, un verrou anci
     delete process.env.GIT_USER_NAME
     delete process.env.GIT_USER_EMAIL
     Object.assign(process.env, { CLAUDE_CODE_REMOTE: 'true', PATH: emptyBin })
+    // Verrou d'une copie vivante : setup sauté, avec le PID, l'âge et le fichier à supprimer.
+    writeFileSync(lock, String(process.pid))
+    const skipped = (await cloudSetup(dir)).join('\n')
+    assert.match(skipped, new RegExp(`skipped.*PID ${process.pid}`))
+    assert.ok(skipped.includes(lock))
+    assert.equal(readFileSync(lock, 'utf8'), String(process.pid)) // le verrou de l'autre copie reste en place
+    // Verrou d'un setup tué (PID mort) : repris tout de suite, sans attendre 10 minutes.
+    writeFileSync(lock, '999999999')
+    assert.equal((await cloudSetup(dir)).length, 4)
+    assert.equal(existsSync(lock), false)
+    // Verrou ancien sans PID : repris.
     writeFileSync(lock, '')
-    assert.match((await cloudSetup(dir)).join('\n'), /skipped$/)
-    assert.equal(existsSync(lock), true) // le verrou de l'autre copie reste en place
     const old = new Date(Date.now() - 60 * 60_000)
     utimesSync(lock, old, old)
-    assert.equal((await cloudSetup(dir)).length, 4) // verrou laissé par une copie tuée : repris
+    assert.equal((await cloudSetup(dir)).length, 4)
     assert.equal(existsSync(lock), false)
+    // Verrou récent sans PID (l'autre copie vient de le créer) : setup sauté.
+    writeFileSync(lock, '')
+    assert.match((await cloudSetup(dir)).join('\n'), /skipped/)
   } finally {
     for (const k of Object.keys(process.env)) if (!(k in saved)) delete process.env[k]
     Object.assign(process.env, saved)
@@ -197,8 +209,6 @@ test('scripts/cloud-env-setup.sh : npm ci, stamp, graphify, hooks utilisateur, i
   fake(bin, 'npm', 'mkdir -p node_modules')
   fake(bin, 'claude', 'exit 0')
   fake(bin, 'curl', 'exit 1') // sans réseau : le script saute rtk, qui ajouterait son propre hook dans les réglages
-  // Pas de réseau dans le test : curl échoue, donc RTK n'est pas installé et "rtk init -g" n'ajoute pas son hook PreToolUse.
-  fake(bin, 'curl', 'exit 1')
   fake(bin, 'uv', `[ "$2" = dir ] && echo "${uvBin}"; exit 0`)
   fake(uvBin, 'graphify', 'exit 0')
   for (const area of ['front', 'back']) {
