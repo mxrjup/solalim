@@ -24,6 +24,18 @@ describe('apiErrorMessage', () => {
     expect(msg(400, 'property constructor should not exist')).toBe('constructor : champ non prévu.')
   })
 
+  it('shows one message per field, the most useful first', () => {
+    // What class-validator sends for a missing name.
+    expect(
+      msg(400, [
+        'name must be shorter than or equal to 100 characters',
+        'name should not be empty',
+        'name must be a string',
+        'location must be a string',
+      ]),
+    ).toBe('Nom : champ obligatoire. Lieu : texte attendu.')
+  })
+
   it('never shows an unknown English 400 message', () => {
     expect(msg(400, ['name should not be empty', 'Expected an integer between 1 and 10'])).toBe(
       'Certaines données sont invalides. Vérifiez le formulaire.',
@@ -37,7 +49,10 @@ describe('apiErrorMessage', () => {
     [404, 'Élément introuvable.'],
     [409, 'Cet élément existe déjà.'],
     [413, "L'image est trop lourde : 5 Mo au plus."],
-    [429, 'Trop d’essais. Attendez un peu, puis réessayez.'],
+    [429, "Trop d'essais. Attendez un peu, puis réessayez."],
+    [502, 'Le service est indisponible. Réessayez dans quelques minutes.'],
+    [503, 'Le service est indisponible. Réessayez dans quelques minutes.'],
+    [504, 'Le service est indisponible. Réessayez dans quelques minutes.'],
     [500, 'Repli.'],
   ])('gives a French message for %i, never the API text', (status, text) => {
     expect(msg(status, 'Some English text')).toBe(text)
