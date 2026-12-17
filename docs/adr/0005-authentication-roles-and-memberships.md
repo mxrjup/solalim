@@ -37,12 +37,12 @@ Le cookie est `SameSite=Lax` : un site tiers ne peut pas faire envoyer le cookie
 ### 4. Limite d'essais de connexion
 
 `@nestjs/throttler` sur `POST /auth/login` : 5 essais par 15 minutes pour la clé `IP + adresse e-mail`, 30 par 15 minutes par IP seule. **Pas** de limite par adresse e-mail seule : elle compterait aussi les essais du vrai utilisateur et permettrait à un tiers de verrouiller n'importe quel compte dont il connaît l'adresse. Risque accepté : un attaquant qui change d'IP n'est freiné que par les 12 caractères minimum. Et `POST /auth/password` : 5 essais par 15 minutes par compte (une session volée ne sert pas à deviner `currentPassword`). Au-delà : 429 avec `Retry-After`. La clé normalise l'adresse **avant** la validation (texte seulement, `trim`, NFKC, minuscules), et la base a un index unique sur l'adresse normalisée. Un succès ne remet pas le compteur à zéro : cinq connexions réussies en 15 minutes donnent aussi un 429, et un bureau derrière une même IP peut se gêner sur un même compte (le front affiche « Trop d'essais. Attendez un peu »).
-- **IP réelle** : nginx envoie `proxy_set_header X-Forwarded-For $remote_addr;` (et non `$proxy_add_x_forwarded_for`, qui garde une valeur envoyée par le client) et le back règle `trust proxy` sur un seul saut. Si l'hébergeur place un proxy devant nginx, il faut le module `real_ip` côté nginx, sinon tous les visiteurs partagent une même IP et une personne peut bloquer tout le monde. À vérifier en recette (IP vue par le back). Le compteur est en mémoire : il est remis à zéro au redémarrage (acceptable avec une seule instance ; passer à un stockage partagé si on ajoute des instances).
+- **IP réelle** : nginx envoie `proxy_set_header X-Forwarded-For $remote_addr;` (et non `$proxy_add_x_forwarded_for`, qui garde une valeur envoyée par le client) et le back règle `trust proxy` sur un seul saut. Si l'hébergeur place un proxy devant nginx, il faut le module `real_ip` côté nginx, sinon tous les visiteurs partagent une même IP et une personne peut bloquer tout le monde. À vérifier en recette (IP vue par le back), et que le port du back n'est **pas publié** hors du réseau Docker (T43, T44) : sinon un `X-Forwarded-For` forgé contourne la limite. Le compteur est en mémoire : il est remis à zéro au redémarrage (acceptable avec une seule instance ; passer à un stockage partagé si on ajoute des instances).
 
 ### 5. Création, désactivation et suppression des comptes
 
 - **Pas d'inscription publique dans le MVP** (R8). Un admin crée le compte : le back renvoie le mot de passe temporaire **une seule fois**, dans la réponse. Il n'est jamais écrit dans le journal ni dans les logs.
-- **Désactiver** (`active = false`) : le compte ne peut plus se connecter, ses sessions sont supprimées, l'historique reste. Réversible.
+- **Désactiver** (`active = false`) : le compte ne peut plus se connecter, ses sessions sont supprimées, l'historique reste. Réversible : `User.deactivatedById` garde qui l'a fait, et un compte désactivé par un admin national ne peut être réactivé que par un admin national.
 - **Supprimer définitivement** (RGPD, droit à l'effacement) : admin national seulement. Le journal ne contient que des **identifiants**, jamais d'adresse e-mail ni de nom (l'écran du journal résout le nom à l'affichage, et affiche « compte supprimé » quand il n'existe plus). Le back fait, **dans une seule transaction** : `authorId = NULL` sur les entrées écrites par la personne (`onDelete: SetNull`), `details = NULL` sur les entrées dont `targetType = 'User'` et `targetId` est cet id, puis suppression du compte, de ses adhésions, de ses liens de région et de ses sessions. Le journal est purgé après 12 mois. Les sauvegardes gardent la donnée jusqu'à leur expiration (à écrire dans le guide de sauvegarde, tâche #132).
 - Garde-fous : on ne se désactive pas et on ne se supprime pas soi-même ; on ne retire pas le dernier admin national actif, que ce soit par désactivation, suppression **ou changement de `globalRole`** (409).
 - Premier compte : une commande `npm run create-admin` (T13) demande l'adresse e-mail (argument), génère un mot de passe temporaire (`mustChangePassword = true`) et l'affiche une fois. Aucun mot de passe dans le `.env` de production ni dans le compose de production. Aucun compte par défaut. Le jeu d'essai (`npm run seed`, T13) crée des comptes avec `SEED_PASSWORD` : il **refuse de tourner avec `NODE_ENV=production`**, et `SEED_PASSWORD` n'existe que dans le compose de développement et dans le job de bout en bout (T32, T33a).
@@ -96,7 +96,7 @@ Règles :
 
 ### 8. Journalisation
 
-`JournalEntry` : `id`, `createdAt`, `authorId` (nullable), `action`, `targetType`, `targetId`, `details` (JSON, sans donnée personnelle). Actions écrites par le MVP : `LOGIN_OK`, `LOGIN_FAILED`, `LOGOUT`, `PASSWORD_CHANGED`, `USER_CREATED`, `USER_UPDATED`, `USER_DEACTIVATED`, `USER_ACTIVATED`, `USER_PASSWORD_RESET`, `USER_DELETED`, `NETWORK_CREATED`, `NETWORK_UPDATED`, `NETWORK_DELETED`, et pour l'option A du parcours national `REGION_OPENED`, `REGION_CLOSED`, `REGION_ADMIN_ADDED`, `REGION_ADMIN_REMOVED`.
+`JournalEntry` : `id`, `createdAt`, `authorId` (nullable), `action`, `targetType`, `targetId`, `details` (JSON, sans donnée personnelle : **jamais d'identifiant de personne** dans `details`, la personne n'apparaît que dans `authorId` et `targetId`, pour que l'effacement RGPD les retrouve toutes). Actions écrites par le MVP : `LOGIN_OK`, `LOGIN_FAILED`, `LOGOUT`, `PASSWORD_CHANGED`, `USER_CREATED`, `USER_UPDATED`, `USER_DEACTIVATED`, `USER_ACTIVATED`, `USER_PASSWORD_RESET`, `USER_DELETED`, `NETWORK_CREATED`, `NETWORK_UPDATED`, `NETWORK_DELETED`, et pour l'option A du parcours national `REGION_OPENED`, `REGION_CLOSED`, `REGION_ADMIN_ADDED`, `REGION_ADMIN_REMOVED`.
 - Une connexion refusée écrit seulement l'identifiant du compte quand il existe (`targetId`). Jamais l'adresse saisie (une faute de frappe pourrait être un mot de passe). Les connexions refusées sur comptes existants sont limitées à 100 par compte et par jour pour que la table ne grossisse pas sans fin. Écart voulu avec T14 (« chaque connexion refusée va dans le journal ») : les tentatives sur adresse inconnue ne sont pas écrites.
 - Conservation : 12 mois, puis purge (au démarrage du back, puis une fois par jour avec un `setInterval`).
 - Ni mot de passe, ni jeton, ni **adresse IP** dans la base. Les IP restent dans les logs de nginx (durée réglée avec l'hébergeur).
@@ -104,7 +104,7 @@ Règles :
 
 ## Contrat d'API
 
-Format d'erreur : celui de NestJS, `{ "statusCode": 400, "error": "Bad Request", "message": ["name should not be empty"] }`. Pour un 400, `message` est **toujours un tableau** de textes anglais, y compris pour une règle écrite à la main (`["currentPassword is incorrect"]`) ; le front les traduit (T27, `front/src/config/axios.ts`). Les erreurs 401, 403, 409, 429 et 503 que l'écran doit distinguer portent en plus un champ **`code`** stable : `INVALID_ORIGIN`, `FORBIDDEN`, `FIELD_NOT_ALLOWED`, `PASSWORD_CHANGE_REQUIRED`, `TEMP_PASSWORD_EXPIRED`, `SERVER_BUSY`, `LAST_NATIONAL_ADMIN`, `SELF_ACTION`, `EMAIL_TAKEN`. L'écran traduit par `code` quand il existe, sinon par code d'état. Seul `PASSWORD_CHANGE_REQUIRED` change le parcours (l'écran va à la page de changement de mot de passe). Les textes `message` donnés plus bas sont ceux du contrat. Les listes sont paginées avec **`{ items, total, pageSize }`** (comme `GET /network/page/:page` depuis T25), `pageSize = 10`, pages numérotées à partir de 1. Les dates sont en ISO 8601 UTC. Les DTO de réponse sont construits **champ par champ** (liste blanche, jamais `{ secret, ...reste }`) : un test vérifie qu'aucune réponse de `/auth` ni de `/user` ne contient `scrypt$` ni `passwordHash`.
+Format d'erreur : celui de NestJS, `{ "statusCode": 400, "error": "Bad Request", "message": ["name should not be empty"] }`. Pour un 400, `message` est **toujours un tableau** de textes anglais, y compris pour une règle écrite à la main (`["currentPassword is incorrect"]`) ; le front les traduit (T27, `front/src/config/axios.ts`). Les erreurs 401, 403, 409, 429 et 503 que l'écran doit distinguer portent en plus un champ **`code`** stable : `INVALID_ORIGIN`, `FORBIDDEN`, `FIELD_NOT_ALLOWED`, `PASSWORD_CHANGE_REQUIRED`, `TEMP_PASSWORD_EXPIRED`, `SERVER_BUSY`, `LAST_NATIONAL_ADMIN`, `SELF_ACTION`, `EMAIL_TAKEN`, `NETWORK_NAME_TAKEN`. Une action sur **soi-même** (se désactiver, se supprimer, changer son rôle ou ses régions, remettre son mot de passe) répond toujours **409 `SELF_ACTION`**. L'écran traduit par `code` quand il existe, sinon par code d'état. Seul `PASSWORD_CHANGE_REQUIRED` change le parcours (l'écran va à la page de changement de mot de passe). Les textes `message` donnés plus bas sont ceux du contrat. Les listes sont paginées avec **`{ items, total, pageSize }`** (comme `GET /network/page/:page` depuis T25), `pageSize = 10`, pages numérotées à partir de 1. Les dates sont en ISO 8601 UTC. Les DTO de réponse sont construits **champ par champ** (liste blanche, jamais `{ secret, ...reste }`) : un test vérifie qu'aucune réponse de `/auth` ni de `/user` ne contient `scrypt$` ni `passwordHash`.
 
 ### Types
 
@@ -112,7 +112,7 @@ Format d'erreur : celui de NestJS, `{ "statusCode": 400, "error": "Bad Request",
 type GlobalRole = 'NONE' | 'REGIONAL_ADMIN' | 'NATIONAL_ADMIN'
 type MembershipRole = 'BUYER' | 'CANDIDATE' | 'PRODUCER' | 'REFERENT' | 'REGULATOR'
 
-interface RegionDto { id: number; code: string; name: string }   // code = code INSEE de la région
+interface RegionDto { id: number; code: string; name: string; open: boolean; openedAt: string | null }   // code = code INSEE de la région
 
 interface MembershipDto { networkId: number; networkName: string; roles: MembershipRole[]; validFrom: string }
 
@@ -131,8 +131,26 @@ interface UserDto {              // même forme que AuthMeDto, plus ci-dessous ;
   active: boolean
   createdAt: string
   lastLoginAt: string | null
+  temporaryPasswordExpiresAt: string | null   // non nul = mot de passe temporaire en attente
 }
 ```
+
+### Textes exacts des erreurs 400
+
+Le front traduit chaque `message` par une règle exacte (`front/src/config/axios.ts`, `RULES`). Les règles sans texte propre ci-dessous donnent le **texte par défaut de class-validator**, avec le nom du champ en tête : `@IsEmail` → `email must be an email` ; `@IsString` → `x must be a string` ; `@IsNotEmpty` → `x should not be empty` ; `@MinLength(n)` → `x must be longer than or equal to n characters` ; `@MaxLength(n)` → `x must be shorter than or equal to n characters` ; `@IsEnum` → `x must be one of the following values: …` ; `@IsArray` → `x must be an array` ; `@IsInt({ each: true })` → `each value in x must be an integer number` ; `@IsInt` → `x must be an integer number` ; champ inconnu → `property x should not exist`. Les règles écrites à la main ont ces textes, que W ajoute à `RULES` :
+
+| Champ | Règle | Texte exact |
+|---|---|---|
+| `newPassword` | égal à l'adresse e-mail du compte | `newPassword must be different from the email` |
+| `newPassword` | égal au mot de passe actuel | `newPassword must be different from the current password` |
+| `currentPassword` | faux | `currentPassword is incorrect` |
+| `regionIds` | vide ou absent quand `globalRole` est `REGIONAL_ADMIN` | `regionIds should not be empty for a regional admin` |
+| `regionIds` | donné quand `globalRole` n'est pas `REGIONAL_ADMIN` | `regionIds must be empty unless the role is regional admin` |
+| `referentNetworkIds` | vide ou absent quand un admin régional crée un compte | `referentNetworkIds should not be empty` |
+| `q` | moins de 2 caractères | `q must be longer than or equal to 2 characters` |
+| `limit` | hors de 1 à 50 | `limit must not be greater than 50` ou `limit must not be less than 1` |
+| `scope` | autre valeur que `manage` | `scope must be one of the following values: manage` |
+| `regionId` | pas un entier | `regionId must be an integer number` |
 
 ### Routes d'authentification (T14, T15)
 
@@ -164,6 +182,7 @@ interface NetworkResponseDto {            // T22 : remplace `location` par la co
   visible: boolean
   active: boolean
   canEdit: boolean                        // l'appelant peut modifier ce réseau (selon la matrice)
+  canDelete: boolean                      // l'appelant peut le supprimer (admin régional du périmètre, admin national)
   createdAt: string
   updatedAt: string
 }
@@ -171,17 +190,17 @@ interface NetworkResponseDto {            // T22 : remplace `location` par la co
 
 | Route | Entrée | Succès | Erreurs |
 |---|---|---|---|
-| `GET /network/page/:page` | requête : `regionId` (facultatif), `scope=manage` (facultatif, réservé aux admins et référents : seulement les réseaux que l'appelant gère, cachés compris) | 200 `{ items: NetworkResponseDto[], total, pageSize }` ; sans `scope`, visiteurs et connectés voient les réseaux `visible` et `active`, plus leurs réseaux cachés si le garde lit une session | 400 `scope` ou `regionId` invalide ; 401 si `scope=manage` sans session |
+| `GET /network/page/:page` | requête : `regionId` (facultatif), `scope=manage` (facultatif, réservé aux admins et référents : seulement les réseaux que l'appelant gère, cachés compris) | 200 `{ items: NetworkResponseDto[], total, pageSize }` ; sans `scope`, visiteurs et connectés voient les réseaux `visible` et `active`, plus leurs réseaux cachés si le garde lit une session | 400 `scope` ou `regionId` invalide ; 401 si `scope=manage` sans session ; un compte connecté sans aucun droit de gestion reçoit **200 avec une liste vide** (`total: 0`) |
 | `GET /network/:id` | | 200 `NetworkResponseDto` | 404 `Network not found` (inexistant, ou caché hors périmètre) |
 | `GET /network/map` (public, T28) | | 200 `{ id, name, commune, latitude, longitude }[]`, réseaux visibles et actifs avec position | |
 | `GET /network/options?q=&limit=20` (T20, T21) | | 200 `{ id, name, commune }[]` limités au périmètre de l'appelant, pour choisir les réseaux d'un référent | 401, 403 |
-| `GET /commune?q=&limit=20` (public, T22) | `q` : au moins 2 caractères | 200 `CommuneDto[]` | 400 |
-| `GET /region` (public) | | 200 `RegionDto[]` (avec `open: boolean`, voir ci-dessous) | |
+| `GET /commune?q=&limit=20` (public, T22, `limit` de 1 à 50) | `q` : au moins 2 caractères | 200 `CommuneDto[]` | 400 |
+| `GET /region` (public) | | 200 `RegionDto[]` | |
 | `POST /network` | multipart : `name`, `description?`, `shortDescription?`, `communeId`, `latitude?`, `longitude?`, `visible`, `active` (texte `"true"` ou `"false"`), `file` (image) | 201 `NetworkResponseDto` | 400 par champ ; 401 ; 403 (commune hors des régions de l'appelant) ; 409 nom déjà pris |
 | `PUT /network/:id` | mêmes champs, tous facultatifs sauf `name` | 200 `NetworkResponseDto` | 400 ; 401 ; 403 `Forbidden` (réseau visible et actif hors périmètre) ou `Field not allowed` (référent qui change `communeId`, `visible` ou `active`) ; 404 ; 409 |
 | `DELETE /network/:id` | | 204 | 401 ; 403 ; 404 |
 
-`RegionDto` gagne `open: boolean` et `openedAt: string | null` : T11 les ajoute dès maintenant, car l'option A du parcours national (valeur par défaut au 18 janvier) en a besoin ; sans effet tant qu'elle n'est pas choisie. Sans connexion, `GET /network/options` répond 401, `POST`, `PUT` et `DELETE` aussi.
+T11 ajoute dès maintenant les champs `open` et `openedAt` de `RegionDto`, car l'option A du parcours national (valeur par défaut au 18 janvier) en a besoin ; sans effet tant qu'elle n'est pas choisie. Sans connexion, `GET /network/options` répond 401, `POST`, `PUT` et `DELETE` aussi. Les routes publiques `GET /commune` et `GET /network/*` ont une limite par IP (60 requêtes par minute, `@nestjs/throttler`). Côté NestJS, `GET /network/map` et `GET /network/options` sont déclarées **avant** `GET /network/:id`, sinon `map` passe dans le `ParseIntPipe` et donne un 400. Le 409 « nom déjà pris » d'un réseau porte le `code` `NETWORK_NAME_TAKEN`.
 
 ### Routes des comptes (T17)
 
@@ -190,10 +209,10 @@ interface NetworkResponseDto {            // T22 : remplace `location` par la co
 | `GET /user/page/:page` | | 200 `{ items: UserDto[], total, pageSize }` dans le périmètre de l'appelant | 401, 403 (visiteur, référent) |
 | `GET /user/:id` | | 200 `UserDto` | 401, 403 (pas de droit de gestion des comptes), 404 `User not found` (inexistant **ou hors périmètre**) |
 | `POST /user` | `CreateUserDto` | 201 `{ user: UserDto, temporaryPassword: string }` (le mot de passe n'est renvoyé que cette fois) | 400 par champ, 401, 403, 409 `A user with this email already exists` (`EMAIL_TAKEN`, aussi quand le compte est dans une autre région : l'admin régional ne peut alors rien faire, c'est voulu ; il demande à l'admin national) |
-| `PUT /user/:id` | `UpdateUserDto` | 200 `UserDto` | 400 ; 401 ; 403 `Forbidden` (`globalRole` ou `regionIds` par un non-national, ou pour **soi-même**) ; 404 (hors périmètre) ; 409 `EMAIL_TAKEN` ou `LAST_NATIONAL_ADMIN` |
+| `PUT /user/:id` | `UpdateUserDto` | 200 `UserDto` | 400 ; 401 ; 403 `Forbidden` (`globalRole` ou `regionIds` par un non-national) ; 409 `You cannot change your own role or regions` (`SELF_ACTION`) ; 404 (hors périmètre) ; 409 `EMAIL_TAKEN` ou `LAST_NATIONAL_ADMIN` |
 | `POST /user/:id/deactivate` | aucun | 200 `UserDto` | 401, 403, 404, 409 `You cannot deactivate yourself` (`SELF_ACTION`) ou `The last national admin cannot be removed` (`LAST_NATIONAL_ADMIN`) |
-| `POST /user/:id/activate` | aucun | 200 `UserDto` | 401, 403, 404 |
-| `POST /user/:id/password-reset` | aucun | 200 `{ temporaryPassword: string, temporaryPasswordExpiresAt: string }` | 401, 403, 404 |
+| `POST /user/:id/activate` | aucun | 200 `UserDto` | 401 ; 403 ; 404 ; 403 `Forbidden` si un admin national a désactivé le compte et que l'appelant n'est pas national (`User.deactivatedById`) |
+| `POST /user/:id/password-reset` | aucun | 200 `{ temporaryPassword: string, temporaryPasswordExpiresAt: string }` | 401, 403, 404, 409 `You cannot reset your own password here` (`SELF_ACTION` : on utilise `POST /auth/password`) |
 | `DELETE /user/:id` | aucun | 204 | 401, 403 (admin national seulement), 404, 409 (soi-même, dernier admin national) |
 
 ```ts
@@ -208,7 +227,7 @@ interface CreateUserDto {
 type UpdateUserDto = Partial<CreateUserDto>
 ```
 
-`PUT /user/:id` remplace les valeurs données ; `regionIds` et `referentNetworkIds` remplacent la liste entière (le back ferme les anciennes adhésions et ouvre les nouvelles, voir 6). Un champ inconnu donne un 400 (`property x should not exist`, comme le reste de l'API).
+`PUT /user/:id` remplace les valeurs données ; `regionIds` et `referentNetworkIds` remplacent la liste entière (le back ferme les anciennes adhésions et ouvre les nouvelles, voir 6). Un champ inconnu donne un 400 (`property x should not exist`, comme le reste de l'API). Le formulaire de modification précharge `referentNetworkIds` depuis les `memberships` dont `roles` contient `REFERENT`. Changer l'adresse e-mail d'un compte supprime ses sessions.
 
 ### Ce que le front peut construire sur ce contrat
 
@@ -229,8 +248,8 @@ type UpdateUserDto = Partial<CreateUserDto>
 
 ## Conséquences
 
-- Nouveaux modèles Prisma (T11) : `User`, `Session`, `Region`, `RegionAdmin`, `Commune`, `NetworkMembership`, `JournalEntry`. Un champ `ouverte` sur `Region` est ajouté si l'option A du parcours national est retenue (voir `docs/plan/parcours-national-options.md`).
-- Nouvelles variables d'environnement (à ajouter dans `env.ts`, `.env.example` et les deux fichiers compose) : `APP_ORIGIN`, `COOKIE_SECURE` (facultative, avec valeur par défaut : `env.ts` n'a aujourd'hui aucune variable facultative, T14 ajoute `@IsOptional`) ; `UV_THREADPOOL_SIZE=8` dans les fichiers compose. Valeurs : `APP_ORIGIN` doit être exactement l'adresse que le navigateur ouvre (`localhost` et `127.0.0.1` sont deux origines). Le job de bout en bout (T32, T33a) utilise le compose de développement (`NODE_ENV=development`, HTTP) ; `e2e:local` sans Docker passe par un proxy `/api` de Vite (T32) pour que le navigateur reste sur une seule origine. T11 ajoute aussi `User.mustChangePassword`, `User.temporaryPasswordExpiresAt`, `User.lastLoginAt` et l'index unique sur l'adresse normalisée.
+- Nouveaux modèles Prisma (T11) : `User`, `Session`, `Region`, `RegionAdmin`, `Commune`, `NetworkMembership`, `JournalEntry`. Les champs `open` et `openedAt` sur `Region` sont ajoutés dans T11 (sans effet tant que l'option A du parcours national n'est pas retenue, voir `docs/plan/parcours-national-options.md`).
+- Nouvelles variables d'environnement (à ajouter dans `env.ts`, `.env.example` et les deux fichiers compose) : `APP_ORIGIN`, `COOKIE_SECURE` (facultative, avec valeur par défaut : `env.ts` n'a aujourd'hui aucune variable facultative, T14 ajoute `@IsOptional`) ; `UV_THREADPOOL_SIZE=8` dans les fichiers compose. Valeurs : `APP_ORIGIN` doit être exactement l'adresse que le navigateur ouvre (`localhost` et `127.0.0.1` sont deux origines). Le job de bout en bout (T32, T33a) utilise le compose de développement (`NODE_ENV=development`, HTTP) ; `e2e:local` sans Docker passe par un proxy `/api` de Vite (T32) pour que le navigateur reste sur une seule origine. T11 ajoute aussi `User.deactivatedById`, `User.mustChangePassword`, `User.temporaryPasswordExpiresAt`, `User.lastLoginAt` et l'index unique sur l'adresse normalisée.
 - nginx (`default.conf` **et** `dev.conf`, tâche #129) : `X-Forwarded-For $remote_addr`, et `Strict-Transport-Security` en recette (utile avec un cookie `__Host-`). Le `no-store` est posé par le back.
 - Nouvelle dépendance du back : `@nestjs/throttler`. Aucune autre.
 - Toute route d'écriture future est refusée tant qu'elle n'a pas de règle de droit explicite.

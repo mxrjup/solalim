@@ -185,7 +185,7 @@ Fait quand : modifier, désactiver, supprimer définitivement (national seulemen
 ### Étape 1 : MVP — réseaux consolidés, carte, aide (J2)
 
 **T22. `feat: link networks to a commune and add visibility and activity`** — agent:marius · J2, 8 jan · T11, T16 · M
-Fait quand : création et modification avec commune (région déduite), position (par défaut le centre de la commune), description courte, `visible`, `active` ; recherche de commune `GET /communes?q=` ; liste publique = réseaux visibles et actifs seulement ; filtre par région ; un admin voit aussi les réseaux cachés de son périmètre.
+Fait quand : création et modification avec commune (région déduite), position (par défaut le centre de la commune), description courte, `visible`, `active` ; recherche de commune `GET /commune?q=` ; liste publique = réseaux visibles et actifs seulement ; filtre par région ; un admin voit aussi les réseaux cachés de son périmètre.
 Vérifier : CC back ; tests par rôle.
 
 **T23. `feat: show and manage networks by role, region and commune`** — agent:wassim · J2, 13 jan · T22, T19 · M
