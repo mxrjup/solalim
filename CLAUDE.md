@@ -19,6 +19,7 @@ Plateforme web Solalim (PFE Polytech Montpellier, client Groupe ISIA / CIVAM). M
 - Aucun secret dans le dépôt. `.env.example` sert de modèle.
 - Travail autonome (routines) : suivre `docs/plan/protocole-agents.md`.
 - Un agent (cloud ou local) ne pose jamais le label `humain:ok` et n'élargit jamais ses propres droits (permissions, autoMode).
+- Job CI `garde-fous` (`scripts/garde-fous.mjs`) : rouge si la PR change `.github/`, `.claude/`, `scripts/`, une config ESLint, TypeScript, Vitest, Jest ou commitlint, supprime un test, ou ajoute `.skip`, `.only`, `eslint-disable`, `@ts-ignore`. Il passe au vert quand un humain pose `humain:ok` à la main, après le dernier push.
 - Si un hook bloque une action, lire son message et corriger la cause. Ne pas le contourner.
 - Après un changement dans `.claude/hooks/` : `node --test .claude/hooks/hooks.test.mjs` (la CI ne le lance pas).
 - Subagent `security-auditor` : lui demander de se limiter au code de la branche (il est écrit pour des audits larges).

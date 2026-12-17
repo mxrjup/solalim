@@ -3,7 +3,8 @@ name: CI
 on:
   pull_request:
     # edited: re-check the PR title (it becomes the squash commit) when it changes.
-    types: [opened, edited, synchronize, reopened]
+    # labeled/unlabeled: the garde-fous job re-reads the humain:ok label.
+    types: [opened, edited, synchronize, reopened, labeled, unlabeled]
   push:
     branches: [development, main]
 
@@ -104,9 +105,37 @@ jobs:
       - run: docker compose -f docker-compose.dev.yml config -q
       - run: docker compose -f docker-compose.yml build
 
+  # D.5 bis point 2 : rouge si la PR affaiblit une regle ou change un fichier protege sans humain:ok pose a la main.
+  garde-fous:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: read
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # commit de fusion de la PR et son premier parent (la base)
+          fetch-depth: 2
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: back/.nvmrc
+      - run: node --test scripts/garde-fous.test.mjs
+      - name: Verifier les garde-fous de la PR
+        if: github.event_name == 'pull_request'
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          HEAD_REF: ${{ github.event.pull_request.head.ref }}
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: node scripts/garde-fous.mjs
+
   ci-ok:
     if: always()
-    needs: [front, back, docker]
+    needs: [front, back, docker, garde-fous]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
