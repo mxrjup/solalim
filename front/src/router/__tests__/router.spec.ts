@@ -10,6 +10,11 @@ describe('visibleRoutes', () => {
     expect(visibleRoutes([mvp, parity], false)).toEqual([mvp])
   })
 
+  it('drops nested parity pages too', () => {
+    const parent: RouteRecordRaw = { path: '/admin', component: {}, children: [mvp, parity] }
+    expect(visibleRoutes([parent], false)).toEqual([{ ...parent, children: [mvp] }])
+  })
+
   it('keeps parity pages when the flag is on', () => {
     expect(visibleRoutes([mvp, parity], true)).toEqual([mvp, parity])
   })

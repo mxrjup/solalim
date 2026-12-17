@@ -35,7 +35,11 @@ const routes: RouteRecordRaw[] = [
 
 /** Without the flag, parity pages are not registered: their URL falls back to the home page. */
 export function visibleRoutes(all: RouteRecordRaw[], parity: boolean): RouteRecordRaw[] {
-  return all.filter((route) => parity || !route.meta?.parity)
+  return all
+    .filter((route) => parity || !route.meta?.parity)
+    .map((route) =>
+      route.children ? { ...route, children: visibleRoutes(route.children, parity) } : route,
+    )
 }
 
 export function createRouter() {
