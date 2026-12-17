@@ -1,8 +1,23 @@
 <script setup lang="ts">
   import { ref } from 'vue'
+  import { useRouter } from 'vue-router'
+  import { useAuthStore } from '@/modules/auth/store'
   import RouterButton from './RouterButton.vue'
 
   const isMenuOpen = ref(false)
+  const auth = useAuthStore()
+  const router = useRouter()
+  const logoutError = ref('')
+
+  async function logout() {
+    logoutError.value = ''
+    try {
+      await auth.logout()
+      await router.push('/connexion')
+    } catch (e) {
+      logoutError.value = (e as Error).message
+    }
+  }
 
   const closeMenu = () => {
     isMenuOpen.value = false
@@ -31,6 +46,9 @@
       <div @click="closeMenu" class="nav-wrapper">
         <RouterButton to="/" img="/home.png">Accueil</RouterButton>
         <RouterButton to="/network" img="/network.png">Réseaux</RouterButton>
+        <RouterButton v-if="!auth.user" to="/connexion" img="">Connexion</RouterButton>
+        <button v-else type="button" class="logout" @click="logout">Déconnexion</button>
+        <p v-if="logoutError" role="alert" class="logout-error">{{ logoutError }}</p>
       </div>
     </nav>
   </header>
@@ -67,6 +85,23 @@
     align-items: center;
     flex-direction: row;
     gap: 1rem;
+  }
+
+  .logout {
+    margin-left: 1.5rem;
+    padding: 0.5rem 1rem;
+    border: 1px solid var(--color-border);
+    border-radius: 4px;
+    background-color: var(--color-surface);
+    color: var(--color-text);
+    font: inherit;
+    cursor: pointer;
+  }
+  .logout:hover {
+    text-decoration: underline;
+  }
+  .logout-error {
+    color: var(--color-error);
   }
 
   .hamburger {
