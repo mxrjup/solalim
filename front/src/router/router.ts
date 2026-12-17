@@ -1,6 +1,8 @@
-import { createRouter as _createRouter, createWebHistory } from 'vue-router'
+import { createRouter as _createRouter, createWebHistory, type RouteRecordRaw } from 'vue-router'
+import { parityEnabled } from '../config/features'
 
-const routes = [
+// A parity page carries `meta: { parity: true }`: hidden until the parity release (P00).
+const routes: RouteRecordRaw[] = [
   {
     path: '/',
     component: () => import('../views/PageHome.vue'),
@@ -31,9 +33,14 @@ const routes = [
   },
 ]
 
+/** Without the flag, parity pages are not registered: their URL falls back to the home page. */
+export function visibleRoutes(all: RouteRecordRaw[], parity: boolean): RouteRecordRaw[] {
+  return all.filter((route) => parity || !route.meta?.parity)
+}
+
 export function createRouter() {
   return _createRouter({
     history: createWebHistory(),
-    routes,
+    routes: visibleRoutes(routes, parityEnabled),
   })
 }
