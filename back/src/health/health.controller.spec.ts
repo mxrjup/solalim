@@ -1,11 +1,11 @@
-import { INestApplication } from '@nestjs/common';
+import { INestApplication, Logger } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import { App } from 'supertest/types';
 import { setupApp } from '../app.setup';
 import { MinioService } from '../minio/minio.service';
 import { PrismaService } from '../prisma/prisma.service';
-import { HealthController } from './health.controller';
+import { CHECK_TIMEOUT_MS, HealthController } from './health.controller';
 
 describe('HealthController (HTTP)', () => {
   let app: INestApplication<App>;
@@ -26,6 +26,8 @@ describe('HealthController (HTTP)', () => {
   });
 
   afterAll(() => app.close());
+  beforeEach(() => jest.spyOn(Logger.prototype, 'warn').mockImplementation());
+  afterEach(() => jest.restoreAllMocks());
 
   const http = () => request(app.getHttpServer());
 
@@ -65,4 +67,30 @@ describe('HealthController (HTTP)', () => {
       .expect(503)
       .expect({ status: 'error', database: 'ok', storage: 'error' });
   });
+
+  it('answers 503 when both fail', async () => {
+    prisma.$queryRaw.mockRejectedValue(new Error('down'));
+    minio.isReady.mockRejectedValue(new Error('down'));
+    await http()
+      .get('/health')
+      .expect(503)
+      .expect({ status: 'error', database: 'error', storage: 'error' });
+  });
+
+  it(
+    'answers 503 when a check hangs longer than the timeout',
+    async () => {
+      prisma.$queryRaw.mockReturnValue(new Promise(() => {}));
+      minio.isReady.mockResolvedValue(true);
+      const started = Date.now();
+      await http()
+        .get('/health')
+        .expect(503)
+        .expect({ status: 'error', database: 'error', storage: 'ok' });
+      expect(Date.now() - started).toBeGreaterThanOrEqual(
+        CHECK_TIMEOUT_MS - 50,
+      );
+    },
+    CHECK_TIMEOUT_MS + 5000,
+  );
 });
