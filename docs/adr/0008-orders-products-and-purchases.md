@@ -1,0 +1,209 @@
+# ADR 0008 : commandes, produits et achats
+
+Date : 2026-12-17. Statut : **proposé** (rédigé par l'agent W pour la tâche P01, #153 ; à valider par l'agent M et Marius). Suite de l'[ADR 0005](0005-authentication-roles-and-memberships.md) (comptes, rôles, adhésions).
+
+## Contexte
+
+L'étape parité reprend les fonctions de l'app actuelle (`docs/heritage/inventaire-existant.md`, sections 3.2 à 3.6). Il faut fixer le modèle de données, les droits et le contrat d'API avant les tâches P02 à P31, pour que le back et le front avancent en parallèle (protocole D.3).
+
+Contraintes :
+- Compatible avec l'app actuelle : mêmes notions (sous-groupe, commande en 5 états, produit, achat, message, journal, classement), pour la reprise d'usage et une future migration des données.
+- Ne pas reproduire les anomalies de la section 5 de l'inventaire : n° 1 (gel automatique peut-être inactif), n° 3 (un producteur modifie la commande d'un autre), n° 5 (changements d'état par lien GET), n° 8 (réallocation jamais appelée : on garde la règle réelle).
+- Peu de dépendances (RGESN), pas de service de plus. Toutes les routes de cet ADR sont derrière le drapeau `FEATURE_PARITE` (P00) : 404 quand il est éteint.
+- Rien ici n'élargit le périmètre : la section 4 de l'inventaire (paiement, clôture à l'heure, rappels…) reste hors périmètre.
+
+## Décisions
+
+### 1. Sous-groupes (P02, A10)
+
+- `NetworkSubgroup` : `id`, `networkId`, `name` (unique dans le réseau), `createdAt`. Suppression en cascade avec le réseau.
+- `NetworkMembership.subgroupId` (nullable) : le sous-groupe de l'adhésion courante. Il change comme un rôle : la ligne courante est fermée et une autre est ouverte (historique, ADR 0005 §6).
+- Un régulateur (`isRegulator`) est rattaché à **un** sous-groupe (`subgroupId` obligatoire si `isRegulator`, contrôle du back, 400).
+- Créer, renommer, supprimer un sous-groupe : référent du réseau, admin régional du périmètre, admin national. Écran dédié (P03) : l'app actuelle n'en a pas (seulement l'admin Django).
+- Supprimer un sous-groupe qui a encore des adhésions courantes : 409 `SUBGROUP_NOT_EMPTY`.
+
+### 2. Commande (`Delivery`, P10, G5 à G8, P2, P4)
+
+Champs : `id`, `networkId`, `name` (100 caractères au plus), `state`, `producerId` (nullable), `description` (texte riche, §9), `freezeDate` et `distributionDate` (type `DATE`, sans heure), `createdAt`, `updatedAt`.
+
+États, avec la lettre de l'app actuelle :
+
+| Lettre | État (`DeliveryState`) | Acheteur | Gestionnaire |
+|---|---|---|---|
+| A | `PREPARATION` | ne voit pas la commande | modifie produits et achats |
+| B | `OPEN` | voit, commande, modifie ses achats | modifie produits et achats |
+| C | `ADMINS` | voit, ne modifie plus | modifie produits et achats |
+| D | `FROZEN` | voit | lit et exporte ; ne modifie ni produits ni achats |
+| E | `TERMINATED` | voit dans son historique | archives (§2, suppression d'une commande vide) |
+
+- Changement d'état : `POST /delivery/:id/state`, jamais un GET (anomalie 5). Le gestionnaire passe d'un état à **n'importe quel** autre, comme l'app actuelle. Le producteur suit seulement A → B → D → E (inventaire P4), un pas à la fois ; sinon 403 `FORBIDDEN`.
+- Le passage à `FROZEN` remplit `freezeDate` avec la date du jour si elle est vide (G8).
+- **Gel automatique** (P25, T1) : chaque nuit à 00 h 10, heure de Paris, les commandes `OPEN` dont `freezeDate` est **avant** aujourd'hui passent en `FROZEN`. Un `setInterval` dans le back (une seule instance, comme la purge du journal de l'ADR 0005 §8), rattrapé au démarrage. Une tâche à part, avec son test : l'anomalie 1 (deux tâches sous le même identifiant) ne peut pas revenir.
+- Création (G5, P2) : vide, nommée « Mois Année » par défaut (« Janvier 2027 ») ; ou par copie (`copyFromId`, P12) d'une commande du même réseau ou d'un autre réseau que l'appelant gère. La copie reprend nom, description et produits, **sans les quotas** et sans les achats. Le producteur qui crée une commande en devient le producteur lié, d'office.
+- `producerId` : un compte avec une adhésion courante `isProducer` dans ce réseau, sinon 400. Un producteur ne change jamais le producteur lié (P3).
+- Suppression (G10, P8) : seulement une commande **sans achat**, sinon 409 `DELIVERY_NOT_EMPTY`. `POST /network/:id/delivery/delete-empty` supprime toutes les commandes `TERMINATED` sans achat du réseau. Une commande avec achats ne se supprime pas (l'app actuelle demande l'admin Django : on garde cette limite, sans écran).
+- Archives : la liste des commandes filtrée sur `TERMINATED` (pas de table à part).
+
+### 3. Produit (`Product`, P11, G6, T4, T7)
+
+Champs : `id`, `deliveryId` (cascade), `name` (100), `price` (prix unitaire **en centimes**, entier ≥ 0), `unit` (20, normalisé), `packageQuantity` (quantité par carton, décimal, nullable), `quota` (décimal, nullable = sans limite), `quantum` (fraction commandable, décimal > 0, défaut 1), `unitWeight` (kg, décimal, nullable), `description` (texte riche, §9), `imageKey` (nullable, comme `Network.imageKey`), `position` (ordre d'affichage, entier).
+
+- Décimaux : `Decimal(10,3)` en base, chaînes `"0.500"` dans le JSON (pas de flottant pour les quantités). Prix en centimes : pas d'erreur d'arrondi dans les totaux.
+- Un produit appartient à une seule commande (comme l'app actuelle). L'import (G6) **copie** des produits d'anciennes commandes.
+- Modifier les produits : seulement en état A, B ou C (sinon 409 `DELIVERY_STATE`).
+- **Normalisation des unités** (T4) : une fonction pure du back, testée cas par cas avec les exemples de l'inventaire (« kilo » → « kg » ; « 0,5 kg » → unité « 500g » et poids 0,5 ; « 0,75 l » → « 75cl »). La table de correspondance est reprise de `models.py:Product._normalize_unit` (lu dans le code de l'app actuelle par la tâche P11).
+- **Image** (T7) : le front recadre en carré et réduit à 600 × 600 px en JPEG (canvas du navigateur) avant l'envoi : moins de données envoyées (RGESN). Le back garde ses contrôles actuels (type par signature, 5 Mo au plus) et ne retraite pas l'image (pas de dépendance native comme `sharp`).
+
+### 4. Achat (`Purchase`, P15, C6 à C8, G9)
+
+Champs : `id`, `productId` (cascade), `userId` (cascade, effacement RGPD), `quantity` (décimal > 0), `createdAt`, `updatedAt`. Contrainte unique `(productId, userId)` : un achat par produit et par membre.
+
+- L'acheteur doit avoir une adhésion courante `isBuyer` dans le réseau de la commande. Il commande seulement en état `OPEN`.
+- Quantité multiple du `quantum`, sinon 400 `quantity must be a multiple of the quantum`. Quantité 0 = suppression de l'achat (C6).
+- **Quota : premier arrivé, premier servi** (C7, règle réelle de l'app actuelle, anomalie 8). L'enregistrement verrouille la ligne du produit (`SELECT … FOR UPDATE` dans une transaction) : deux acheteurs en même temps ne dépassent pas le quota. La quantité demandée est réduite à ce qui reste (arrondi au quantum inférieur) ; s'il ne reste rien, l'achat est supprimé. La réponse dit, produit par produit, la quantité gardée (`adjusted: true`) : l'écran l'affiche.
+- Si un gestionnaire **baisse** un quota sous le total déjà commandé, les achats les plus récents (`updatedAt`) sont réduits puis supprimés jusqu'à tenir dans le quota, comme `set_limit` de l'app actuelle. Chaque réduction va dans le journal.
+- Achats des membres (G9) : gestionnaire et producteur lié, en état A, B ou C ; le régulateur ne voit et ne modifie que les membres de **son** sous-groupe.
+
+### 5. Messages (`Message`, P22, G15, P7, A5)
+
+Champs : `id`, `networkId` (nullable : `NULL` = message à tout le monde), `authorId` (nullable, `SET NULL` à l'effacement), `title` (100), `text` (280 caractères, texte simple, pas de HTML), `createdAt`, `updatedAt`.
+
+- Message d'un réseau : référent, producteur du réseau, admin régional du périmètre, admin national. Message à tout le monde : admin national seulement.
+- Modifier ou supprimer : l'auteur, ou un gestionnaire du réseau, ou l'admin national.
+- Les messages s'affichent avec les commandes ouvertes (C5) : messages généraux et messages de mes réseaux.
+
+### 6. Journal
+
+On garde `JournalEntry` de l'ADR 0005 §8 (aucune donnée personnelle dans `details`). Actions ajoutées : `SUBGROUP_CREATED`, `SUBGROUP_UPDATED`, `SUBGROUP_DELETED`, `DELIVERY_CREATED`, `DELIVERY_UPDATED`, `DELIVERY_STATE_CHANGED` (`details` : `from`, `to`, `auto` pour le gel de nuit), `DELIVERY_DELETED`, `PRODUCTS_UPDATED`, `PURCHASE_UPDATED` (`details` : `productId`, quantités ; jamais de nom), `PURCHASE_REDUCED_BY_QUOTA`, `MESSAGE_CREATED`, `MESSAGE_UPDATED`, `MESSAGE_DELETED`, `MEMBERSHIP_UPDATED`, `EXPORT_DOWNLOADED`. Écrans : P24 (les 1024 dernières actions groupées par jour, A7).
+
+### 7. Classement des acheteurs (P21, C10, A8)
+
+- Pas de table : le classement est calculé à la demande (somme de `quantité × prix` des achats des commandes `FROZEN` et `TERMINATED`). Le volume est faible ; une requête SQL suffit. Plus de tâche de nuit (T2) à surveiller : écart voulu avec le texte de P21 (« calcul de nuit »), à confirmer par l'agent M.
+- Un acheteur voit **son** rang et son total (C10). La liste complète : admin national seulement (A8). Personne d'autre ne voit les montants des autres.
+
+### 8. Droits (anomalie 3 corrigée)
+
+« Gestionnaire » d'un réseau = référent du réseau, admin régional du périmètre ou admin national (ADR 0005 §7). « Producteur lié » = `Delivery.producerId` = l'appelant, avec une adhésion courante `isProducer` dans le réseau.
+
+| Action | Acheteur | Régulateur | Producteur | Gestionnaire |
+|---|---|---|---|---|
+| Voir les commandes B, C, D, E de ses réseaux | oui | oui | oui | oui |
+| Voir les commandes A | non | non | les siennes | oui |
+| Créer une commande | non | non | oui, liée à lui | oui |
+| Modifier commande et produits (A, B, C) | non | non | **les siennes seulement** | oui |
+| Changer l'état | non | non | les siennes : A → B → D → E | tout changement |
+| Ses propres achats (état B) | oui | oui | oui | oui |
+| Achats des membres (A, B, C) | non | son sous-groupe | les siennes | oui |
+| Récapitulatifs et exports | ses achats | son sous-groupe | les siennes | oui |
+| Supprimer une commande vide | non | non | les siennes | oui |
+| Messages du réseau | lire | lire | écrire | écrire |
+| Sous-groupes | non | non | non | oui |
+
+- Un producteur qui touche la commande d'un autre producteur reçoit 403 `FORBIDDEN` (test obligatoire dans P10 et P11).
+- Toute écriture passe par POST, PUT ou DELETE (contrôle de l'origine de l'ADR 0005 §2).
+- Un réseau inactif (`active = false`) : aucune commande ne s'ouvre, aucun achat ne s'enregistre (409 `NETWORK_INACTIVE`).
+
+### 9. Texte riche (G4, V3, P6, description des commandes et des produits)
+
+- **Stockage** : HTML nettoyé, dans des colonnes `text`. Longueur au plus 20 000 caractères après nettoyage (400 sinon).
+- **Nettoyage côté back, à chaque écriture** : `sanitize-html` (2.19.0, pur JavaScript, basé sur `htmlparser2`). Liste blanche : `p`, `br`, `strong`, `em`, `u`, `s`, `h2`, `h3`, `ul`, `ol`, `li`, `blockquote`, `a`. Aucun attribut sauf `href` sur `a` ; schémas `http`, `https`, `mailto` seulement ; le back ajoute `rel="noopener noreferrer nofollow"`. Pas de `style`, pas de classe, pas d'image dans le texte (l'image a son champ). Un test donne des charges XSS connues (`<script>`, `onerror`, `javascript:`, SVG, `<iframe>`, entités) et vérifie la sortie.
+- **Affichage** : le front affiche ce HTML avec `v-html`, seulement pour ces champs, dans un composant unique (`RichText.vue`). Le HTML vient toujours du back, déjà nettoyé. La CSP de nginx reste stricte (pas de script en ligne).
+- **Éditeur** : Tiptap 3 (`@tiptap/vue-3` et `@tiptap/starter-kit`, 3.35.2, licence MIT), limité aux éléments de la liste blanche, avec l'extension `Link`. Tiptap n'a pas d'interface imposée : la barre d'outils est la nôtre, en vrais `<button>` avec `aria-pressed` et un nom accessible (RGAA 7 et 11). L'éditeur est chargé **à la demande**, seulement sur les pages d'édition (`import()` dynamique) : les pages de lecture ne le téléchargent pas (RGESN). Le poids ajouté est mesuré dans la PR qui l'ajoute.
+- Le front ne fait pas confiance à l'éditeur : c'est le back qui nettoie.
+
+### 10. Ce qui reste aux tâches suivantes
+
+- Format exact des exports Excel et PDF (G11, G12) et choix de leurs bibliothèques : tâche P18 (#170), avec la même règle (pur JavaScript, peu de dépendances).
+- E-mails (C15, G16) : P26 (#183), après le choix du SMTP.
+- Recherche de réseau (T5) : P30 (#190).
+
+## Contrat d'API
+
+Mêmes règles que l'ADR 0005 : erreurs NestJS avec `code` stable pour 403 et 409, listes paginées `{ items, total, pageSize }`, dates ISO 8601 UTC, DTO construits champ par champ. Dates sans heure (`freezeDate`, `distributionDate`) : chaîne `AAAA-MM-JJ`. Toutes les routes répondent 404 quand `FEATURE_PARITE` est éteint.
+
+### Types
+
+```ts
+type DeliveryState = 'PREPARATION' | 'OPEN' | 'ADMINS' | 'FROZEN' | 'TERMINATED'
+type Decimal = string            // "0.500" : jamais de nombre flottant pour une quantité
+
+interface SubgroupDto { id: number; networkId: number; name: string }
+
+interface DeliveryDto {
+  id: number
+  networkId: number
+  name: string
+  state: DeliveryState
+  producer: { id: number; firstName: string; lastName: string } | null
+  description: string            // HTML nettoyé
+  freezeDate: string | null      // AAAA-MM-JJ
+  distributionDate: string | null
+  purchaseCount: number          // 0 = « sans achat » (G1)
+}
+
+interface ProductDto {
+  id: number
+  name: string
+  priceCents: number
+  unit: string
+  packageQuantity: Decimal | null
+  quota: Decimal | null
+  quantum: Decimal
+  unitWeight: Decimal | null
+  description: string
+  imageUrl: string | null
+  position: number
+  remaining: Decimal | null      // quota - total commandé ; null sans quota (« épuisé » si "0.000")
+}
+
+interface MyPurchaseDto { productId: number; quantity: Decimal; adjusted: boolean }
+
+interface MessageDto { id: number; networkId: number | null; title: string; text: string; authorId: number | null; createdAt: string; updatedAt: string }
+```
+
+### Routes
+
+| Route | Tâche | Qui | Réponse |
+|---|---|---|---|
+| `GET /network/:id/subgroup` | P02 | membre, gestionnaire | `SubgroupDto[]` |
+| `POST /network/:id/subgroup`, `PUT /subgroup/:id`, `DELETE /subgroup/:id` | P02 | gestionnaire | `SubgroupDto` / 204 ; 409 `SUBGROUP_NOT_EMPTY` |
+| `GET /network/:id/delivery?state=OPEN,ADMINS&page=1` | P10 | selon §8 | page de `DeliveryDto` |
+| `GET /delivery/:id` | P10 | selon §8 | `DeliveryDto` et `products: ProductDto[]` |
+| `POST /network/:id/delivery` `{ name?, producerId?, freezeDate?, distributionDate?, description?, copyFromId? }` | P10, P12 | producteur, gestionnaire | 201 `DeliveryDto` |
+| `PUT /delivery/:id` `{ name?, producerId?, freezeDate?, distributionDate?, description? }` | P10 | selon §8 | `DeliveryDto` ; 409 `DELIVERY_STATE` |
+| `POST /delivery/:id/state` `{ state }` | P10 | selon §8 | `DeliveryDto` ; 403 `FORBIDDEN` |
+| `DELETE /delivery/:id` | P10 | selon §8 | 204 ; 409 `DELIVERY_NOT_EMPTY` |
+| `POST /network/:id/delivery/delete-empty` | P20 | gestionnaire | `{ deleted: number }` |
+| `POST /delivery/:id/product`, `PUT /product/:id`, `DELETE /product/:id` | P11 | selon §8 | `ProductDto` / 204 ; 409 `DELIVERY_STATE` |
+| `POST /delivery/:id/product/order` `{ productIds: number[] }` | P11 | selon §8 | `ProductDto[]` |
+| `POST /delivery/:id/product/import` `{ productIds: number[] }` | P12 | selon §8 | `ProductDto[]` (copies, sans quota) |
+| `POST /product/:id/image` (multipart, champ `image`) | P11 | selon §8 | `ProductDto` |
+| `GET /delivery/:id/purchase/me` | P15 | acheteur | `MyPurchaseDto[]` |
+| `PUT /delivery/:id/purchase/me` `{ items: { productId, quantity }[] }` | P15 | acheteur, état B | `MyPurchaseDto[]` ; 409 `DELIVERY_STATE` |
+| `GET /delivery/:id/purchase?subgroupId=` | P15 | selon §8 | grille `{ users, products, quantities }` |
+| `PUT /delivery/:id/purchase/:userId` `{ items }` | P15 | selon §8 | `MyPurchaseDto[]` |
+| `GET /purchase/history` | P21 | connecté | ses achats par réseau et par commande, avec totaux (C9) |
+| `GET /ranking/me`, `GET /ranking` | P21 | connecté / admin national | `{ rank, totalCents }` / page |
+| `GET /message`, `POST /message`, `PUT /message/:id`, `DELETE /message/:id` | P22 | selon §5 | `MessageDto` |
+| Récapitulatifs et exports (`/delivery/:id/summary`…) | P18 | selon §8 | fixés par P18 |
+
+Nouveaux `code` d'erreur : `DELIVERY_STATE`, `DELIVERY_NOT_EMPTY`, `SUBGROUP_NOT_EMPTY`, `NETWORK_INACTIVE`. Nouveaux textes 400 (à ajouter aux `RULES` du front) : `quantity must be a multiple of the quantum`, `producerId must be a producer of this network`, `subgroupId is required for a regulator`, `text is too long`.
+
+## Alternatives écartées
+
+- **Une table par état ou un statut libre** : l'app actuelle a 5 états fixes. Une énumération garde la même logique et se teste mieux.
+- **Prix en flottant** : erreurs d'arrondi dans les totaux et les exports. Centimes entiers et décimaux en base.
+- **Réallocation équitable des quotas** (`allocate`) : elle existe dans le code actuel mais n'est jamais appelée (anomalie 8). La règle réelle est « premier arrivé, premier servi ». Changer de règle serait une nouveauté (étape 3).
+- **Classement stocké (table `Bestof`) recalculé chaque nuit** : une tâche de plus et une donnée en double. Le calcul à la demande suffit au volume de Solalim.
+- **Markdown au lieu de HTML** : la syntaxe gêne un public peu à l'aise avec l'informatique, et l'app actuelle stocke du HTML (future reprise des données).
+- **Quill, CKEditor, TinyMCE** : interface imposée, plus difficile à rendre conforme au RGAA ; CKEditor et TinyMCE ont des licences ou des offres payantes pour une partie des fonctions. Tiptap laisse écrire notre propre barre d'outils.
+- **DOMPurify avec `jsdom` côté back** : `jsdom` est une dépendance lourde pour le back. `sanitize-html` suffit avec une liste blanche courte.
+- **Nettoyage seulement dans le front** : contournable par un appel direct à l'API. Le back nettoie toujours.
+- **Traitement de l'image par `sharp` dans le back** : binaire natif à construire dans l'image Docker. La réduction dans le navigateur suffit ; le back garde ses contrôles.
+
+## Conséquences
+
+- Nouveaux modèles Prisma : `NetworkSubgroup` (P02), `Delivery`, `Product` (P10, P11), `Purchase` (P15), `Message` (P22) ; `NetworkMembership.subgroupId` (P02). Une seule PR `schema` ouverte à la fois (D.2 règle 4).
+- Nouvelles dépendances : back `sanitize-html` ; front `@tiptap/vue-3`, `@tiptap/starter-kit`, `@tiptap/extension-link` (chargées à la demande). Aucune autre.
+- Le back gagne une deuxième tâche de nuit (gel, P25), dans le même style que la purge du journal.
+- Le contrat est figé à la fusion de cet ADR. Un changement ensuite = une nouvelle issue pour l'autre agent (protocole D.3).
