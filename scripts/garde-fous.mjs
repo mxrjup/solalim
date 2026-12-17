@@ -13,24 +13,39 @@ const PROTECTED = [
   /(^|\/)CODEOWNERS$/,
   /(^|\/)(eslint\.config\.[cm]?[jt]s|\.eslintrc(\.[a-z]+)?)$/,
   /(^|\/)tsconfig[^/]*\.json$/,
-  /(^|\/)vitest\.config\.[cm]?[jt]s$/,
+  /(^|\/)vi(test|te)\.config\.[cm]?[jt]s$/,
   /(^|\/)jest\.config\.[cm]?[jt]s$/,
   /(^|\/)(commitlint\.config\.[cm]?[jt]s|\.commitlintrc(\.[a-z]+)?)$/,
 ];
-const TEST_FILE = /(\.(spec|test)\.[cm]?[jt]sx?$)|(^|\/)e2e\//;
+const TEST_FILE = /(\.(spec|test|e2e-spec)\.[cm]?[jt]sx?$)|(^|\/)e2e\//;
 const CODE_FILE = /\.(vue|[cm]?[jt]sx?)$/;
 const WEAKENED = [
-  [/\.(skip|only)\s*\(/, '.skip / .only'],
+  [/\.(skip|only|fixme)\b/, '.skip / .only / .fixme'],
   [/\b(xit|xdescribe|xtest|fit|fdescribe)\s*\(/, 'test désactivé (xit, fit…)'],
   [/eslint-disable/, 'eslint-disable'],
+  [/\/\*\s*eslint\s/, 'règle ESLint changée en ligne'],
   [/@ts-(ignore|expect-error|nocheck)/, '@ts-ignore / @ts-expect-error / @ts-nocheck'],
+  [/\b(istanbul|c8|v8)\s+ignore\b/, 'code exclu de la couverture'],
 ];
+// Clés de package.json qui règlent les tests et le lint.
+const PACKAGE_KEYS = ['jest', 'scripts', 'eslintConfig'];
 
-/** entries : sortie de `git diff --name-status -M`, une ligne par fichier. */
-export function checkFiles(nameStatus) {
+/** Lit la sortie de `git diff --name-status -M -z` : [{ status, a, b? }]. */
+export function parseNameStatus(z) {
+  const parts = z.split('\0').filter(Boolean);
   const out = [];
-  for (const line of nameStatus.split('\n').filter(Boolean)) {
-    const [status, a, b] = line.split('\t');
+  for (let i = 0; i < parts.length; ) {
+    const status = parts[i++];
+    const a = parts[i++];
+    const b = /^[RC]/.test(status) ? parts[i++] : undefined;
+    out.push({ status, a, b });
+  }
+  return out;
+}
+
+export function checkFiles(entries) {
+  const out = [];
+  for (const { status, a, b } of entries) {
     const paths = b ? [a, b] : [a];
     for (const p of paths) if (PROTECTED.some((r) => r.test(p))) out.push(`fichier protégé modifié : ${p}`);
     if (status === 'D' && TEST_FILE.test(a)) out.push(`test supprimé : ${a}`);
@@ -39,25 +54,27 @@ export function checkFiles(nameStatus) {
   return [...new Set(out)];
 }
 
-/** diff : sortie de `git diff -U0`. Seules les lignes ajoutées des fichiers de code comptent. */
-export function checkAddedLines(diff) {
+/** diff : sortie de `git diff -U0` d'UN fichier. Les en-têtes s'arrêtent au premier `@@` : une ligne de code ne peut pas changer de fichier. */
+export function checkAddedLines(file, diff) {
+  if (!CODE_FILE.test(file)) return [];
   const out = [];
-  let file = null;
+  let body = false;
   for (const line of diff.split('\n')) {
-    if (line.startsWith('+++ ')) {
-      file = line.slice(4).replace(/^b\//, '');
-      continue;
-    }
-    if (!line.startsWith('+') || !file || !CODE_FILE.test(file)) continue;
+    if (line.startsWith('@@')) body = true;
+    if (!body || !line.startsWith('+')) continue;
     for (const [re, label] of WEAKENED) if (re.test(line)) out.push(`${label} ajouté dans ${file} : ${line.slice(1).trim()}`);
   }
   return out;
 }
 
-/** La config Jest vit dans package.json : on compare la clé `jest` avant et après. */
-export function checkJestConfig(path, before, after) {
-  const jest = (txt) => (txt ? JSON.parse(txt).jest : undefined);
-  return isDeepStrictEqual(jest(before), jest(after)) ? [] : [`config Jest modifiée : ${path}`];
+/** La config Jest et les scripts vivent dans package.json : on compare ces clés avant et après. */
+export function checkPackageJson(path, before, after) {
+  try {
+    const pick = (txt) => (txt ? PACKAGE_KEYS.map((k) => JSON.parse(txt)[k]) : []);
+    return isDeepStrictEqual(pick(before), pick(after)) ? [] : [`clé ${PACKAGE_KEYS.join(', ')} modifiée : ${path}`];
+  } catch {
+    return [`package.json illisible : ${path}`];
+  }
 }
 
 /**
@@ -72,7 +89,7 @@ export function humanOk(events, lastPushAt) {
   return { ok: true, why: `humain:ok posé à la main par ${last.actor?.login ?? '?'} le ${last.created_at}` };
 }
 
-const git = (...args) => execFileSync('git', args, { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+const git = (...args) => execFileSync('git', ['-c', 'core.quotepath=false', ...args], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
 const gitShow = (rev, path) => {
   try {
     return git('show', `${rev}:${path}`);
@@ -102,10 +119,12 @@ async function lastPush() {
 async function main() {
   // Le checkout d'une PR est le commit de fusion : HEAD^1 = base, HEAD = base + PR.
   const range = ['HEAD^1', 'HEAD'];
-  const nameStatus = git('diff', '--name-status', '-M', ...range);
-  const violations = [...checkFiles(nameStatus), ...checkAddedLines(git('diff', '-U0', '--no-color', ...range))];
-  for (const p of nameStatus.split('\n').flatMap((l) => l.split('\t').slice(1)).filter((p) => /(^|\/)package\.json$/.test(p))) {
-    violations.push(...checkJestConfig(p, gitShow(range[0], p), gitShow(range[1], p)));
+  const entries = parseNameStatus(git('diff', '--name-status', '-M', '-z', ...range));
+  const violations = checkFiles(entries);
+  for (const { status, a, b } of entries) {
+    const file = b ?? a;
+    if (status !== 'D') violations.push(...checkAddedLines(file, git('diff', '-U0', '--no-color', '-M', ...range, '--', ...(b ? [a, b] : [a]))));
+    if (/(^|\/)package\.json$/.test(file)) violations.push(...checkPackageJson(file, gitShow(range[0], a), gitShow(range[1], file)));
   }
   if (violations.length === 0) return console.log('Garde-fous : aucune règle affaiblie, aucun fichier protégé modifié.');
   console.log(`Garde-fous : ${violations.length} point(s) demandent la relecture d'un humain :`);

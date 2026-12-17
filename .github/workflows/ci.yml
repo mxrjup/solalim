@@ -131,7 +131,11 @@ jobs:
           HEAD_REF: ${{ github.event.pull_request.head.ref }}
           HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-        run: node scripts/garde-fous.mjs
+        # Lance la version de la base : une PR ne peut pas affaiblir le script qui la controle.
+        # Premiere PR (script absent de la base) : version de la PR.
+        run: |
+          git show HEAD^1:scripts/garde-fous.mjs > "$RUNNER_TEMP/garde-fous.mjs" 2>/dev/null || cp scripts/garde-fous.mjs "$RUNNER_TEMP/garde-fous.mjs"
+          node "$RUNNER_TEMP/garde-fous.mjs"
 
   ci-ok:
     if: always()
