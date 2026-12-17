@@ -41,8 +41,11 @@ if (existsSync(stamp)) {
 if (cloud) {
   mkdirSync(cacheDir, { recursive: true })
   writeFileSync(stamp, new Date().toISOString())
+  // Le subagent code-reviewer n'a pas Bash (#221) : il lit le diff dans ce fichier.
+  const diffFile = `${stamp}.diff`
+  writeFileSync(diffFile, git(['diff', `${base}...HEAD`], root) ?? '')
   block(
-    `PR bloquée une fois : revue de code demandée (session cloud, pas de claude -p). Lancer le subagent code-reviewer sur les changements de la branche (git diff ${base}...HEAD, ${diffStat.trim()}). Règles du projet : CLAUDE.md et .claude/rules/. Il ne doit modifier aucun fichier.\nCorriger les points bloquants (bugs, failles, règle de CLAUDE.md non respectée), faire un commit, puis relancer la même commande de création de PR. La revue ne sera pas redemandée pour cette branche. Si un point est faux ou voulu, relancer sans changer le code.`,
+    `PR bloquée une fois : revue de code demandée (session cloud, pas de claude -p). Lancer le subagent code-reviewer sur les changements de la branche (${diffStat.trim()}) : lui donner le fichier ${diffFile} (sortie de git diff ${base}...HEAD), car il n'a pas Bash. Règles du projet : CLAUDE.md et .claude/rules/. Il ne doit modifier aucun fichier.\nCorriger les points bloquants (bugs, failles, règle de CLAUDE.md non respectée), faire un commit, puis relancer la même commande de création de PR. La revue ne sera pas redemandée pour cette branche. Si un point est faux ou voulu, relancer sans changer le code.`,
   )
 }
 
@@ -61,8 +64,11 @@ const r = await run(
   [
     '-p',
     prompt,
+    // #221 : lecture seule. Les refus valent aussi pour les sous-agents. --setting-sources user : les règles `allow` du
+    // projet (.claude/settings.json) ne s'appliquent pas, donc Bash se limite aux commandes git de lecture ci-dessous.
+    '--setting-sources', 'user',
     '--allowedTools', 'Read,Grep,Glob,Skill,Agent,Task,Bash(git diff:*),Bash(git log:*),Bash(git show:*),Bash(git status:*)',
-    '--disallowedTools', 'Edit,Write,NotebookEdit',
+    '--disallowedTools', 'Edit,Write,NotebookEdit,MultiEdit',
     '--no-session-persistence',
     '--max-budget-usd', '3',
   ],
