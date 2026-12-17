@@ -178,7 +178,14 @@ ALTER TABLE "JournalEntry" ADD CONSTRAINT "JournalEntry_authorId_fkey" FOREIGN K
 CREATE UNIQUE INDEX "NetworkMembership_current_key" ON "NetworkMembership"("userId", "networkId") WHERE "validUntil" IS NULL;
 
 -- L'adresse est stockée normalisée (trim, NFKC, minuscules) : l'index unique compare donc des adresses normalisées (ADR 0005, section 4).
-ALTER TABLE "User" ADD CONSTRAINT "User_email_normalized_check" CHECK ("email" = lower(btrim(normalize("email", NFKC))));
+-- Aucun blanc (espace, tabulation, retour à la ligne) : le service normalise avant d'écrire (trim, NFKC, minuscules, dans cet ordre).
+ALTER TABLE "User" ADD CONSTRAINT "User_email_normalized_check" CHECK ("email" = lower(normalize("email", NFKC)) AND "email" !~ '[[:space:]]');
+
+-- L'identifiant d'une session est une empreinte SHA-256 en hexadécimal, jamais le jeton lui-même (ADR 0005, section 1).
+ALTER TABLE "Session" ADD CONSTRAINT "Session_id_sha256_check" CHECK ("id" ~ '^[0-9a-f]{64}$');
+
+-- Une adhésion fermée ne finit pas avant d'avoir commencé.
+ALTER TABLE "NetworkMembership" ADD CONSTRAINT "NetworkMembership_period_check" CHECK ("validUntil" IS NULL OR "validUntil" >= "validFrom");
 
 -- Les 18 régions (codes INSEE). Ces lignes ne changent pas : aucune route ne les crée ni ne les supprime.
 INSERT INTO "Region" ("code", "name") VALUES

@@ -41,7 +41,7 @@ model Network {
 
 model User {
   id                         Int                 @id @default(autoincrement())
-  /// Adresse normalisée (trim, NFKC, minuscules) : une contrainte CHECK de la migration l'impose.
+  /// Adresse normalisée (trim, NFKC, minuscules) : une contrainte CHECK de la migration refuse majuscules et blancs.
   email                      String              @unique @db.VarChar(254)
   firstName                  String              @db.VarChar(100)
   lastName                   String              @db.VarChar(100)
@@ -53,6 +53,7 @@ model User {
   temporaryPasswordExpiresAt DateTime?
   lastLoginAt                DateTime?
   /// Qui a désactivé le compte : un compte désactivé par un admin national n'est réactivé que par un admin national.
+  /// Passe à NULL si cet admin est supprimé (RGPD) : un compte inactif avec NULL ne se réactive que par un admin national.
   deactivatedById            Int?
   deactivatedBy              User?               @relation("UserDeactivatedBy", fields: [deactivatedById], references: [id], onDelete: SetNull)
   deactivatedUsers           User[]              @relation("UserDeactivatedBy")
@@ -65,7 +66,7 @@ model User {
 }
 
 model Session {
-  /// Empreinte SHA-256 (hexadécimal) du jeton du cookie. Le jeton n'est jamais écrit en base.
+  /// Empreinte SHA-256 (hexadécimal, CHECK dans la migration) du jeton du cookie. Le jeton n'est jamais écrit en base.
   id         String   @id @db.Char(64)
   userId     Int
   user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
