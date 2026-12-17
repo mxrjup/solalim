@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url'
 import { test } from 'node:test'
 import { cloudSetup, lockPath } from './cloud-setup.mjs'
 import { checkCommand } from './guard-rules.mjs'
-import { baseRef, changedFiles, isPrCreation, parseReview } from './lib.mjs'
+import { baseRef, changedFiles, isPrCreation, nodeEnv, parseReview } from './lib.mjs'
 
 test('guard-bash bloque', () => {
   const blocked = [
@@ -319,4 +319,14 @@ test('scripts/cloud-env-setup.sh : npm ci, stamp, graphify, hooks utilisateur, i
   assert.equal(setup({ INSTALL_PLUGINS: '1' }).status, 0)
   assert.equal(JSON.parse(readFileSync(path.join(userDir, 'settings.json'), 'utf8')).hooks.PreToolUse.length, 1)
   assert.equal(calls().filter((l) => l.startsWith('claude plugin install')).length, 2)
+})
+
+test('nodeEnv : met le Node du .nvmrc en tête du PATH quand le Node courant est trop vieux (#227)', () => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'nvmrc-'))
+  writeFileSync(path.join(dir, '.nvmrc'), '24\n')
+  const has24 = (p) => p === '/opt/node24/bin/node'
+  assert.deepEqual(nodeEnv(dir, { current: '22.23.5', exists: has24, pathVar: '/usr/bin' }), { PATH: `/opt/node24/bin${path.delimiter}/usr/bin` })
+  assert.deepEqual(nodeEnv(dir, { current: '24.1.0', exists: has24, pathVar: '/usr/bin' }), {})
+  assert.deepEqual(nodeEnv(dir, { current: '22.23.5', exists: () => false, pathVar: '/usr/bin' }), {})
+  assert.deepEqual(nodeEnv(path.join(dir, 'absent'), { current: '22.23.5', exists: has24 }), {})
 })
