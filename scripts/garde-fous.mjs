@@ -128,7 +128,8 @@ async function main() {
   }
   if (violations.length === 0) return console.log('Garde-fous : aucune règle affaiblie, aucun fichier protégé modifié.');
   console.log(`Garde-fous : ${violations.length} point(s) demandent la relecture d'un humain :`);
-  for (const v of violations) console.log(`- ${v}`);
+  // Retours à la ligne retirés : un nom de fichier ne peut pas injecter de commande dans le journal du runner.
+  for (const v of violations) console.log(`- ${v.replace(/[\r\n]+/g, ' ')}`);
 
   const events = [];
   for (let page = 1; ; page++) {

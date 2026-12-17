@@ -122,7 +122,6 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: back/.nvmrc
-      - run: node --test scripts/garde-fous.test.mjs
       - name: Verifier les garde-fous de la PR
         if: github.event_name == 'pull_request'
         env:
@@ -133,9 +132,16 @@ jobs:
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         # Lance la version de la base : une PR ne peut pas affaiblir le script qui la controle.
         # Premiere PR (script absent de la base) : version de la PR.
+        # Ce pas tourne AVANT tout code de la PR (ses tests ne peuvent pas modifier son environnement).
         run: |
-          git show HEAD^1:scripts/garde-fous.mjs > "$RUNNER_TEMP/garde-fous.mjs" 2>/dev/null || cp scripts/garde-fous.mjs "$RUNNER_TEMP/garde-fous.mjs"
+          if git cat-file -e HEAD^1:scripts/garde-fous.mjs 2>/dev/null; then
+            git show HEAD^1:scripts/garde-fous.mjs > "$RUNNER_TEMP/garde-fous.mjs"
+          else
+            cp scripts/garde-fous.mjs "$RUNNER_TEMP/garde-fous.mjs"
+          fi
           node "$RUNNER_TEMP/garde-fous.mjs"
+      # Tests du script, apres la verification.
+      - run: node --test scripts/garde-fous.test.mjs
 
   ci-ok:
     if: always()
