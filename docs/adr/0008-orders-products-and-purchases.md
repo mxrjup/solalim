@@ -194,7 +194,7 @@ interface MessageDto { id: number; networkId: number | null; title: string; text
 | `GET /message`, `POST /message`, `PUT /message/:id`, `DELETE /message/:id` | P22 | selon §5 | `MessageDto` |
 | Récapitulatifs et exports (`/delivery/:id/summary`…) | P18 | selon §8 | fixés par P18 |
 
-Nouveaux `code` d'erreur : `DELIVERY_STATE`, `DELIVERY_NOT_EMPTY`, `PRODUCT_HAS_PURCHASES`, `SUBGROUP_NOT_EMPTY`, `NETWORK_INACTIVE`, `NETWORK_NOT_EMPTY`. Nouveaux textes 400 (à ajouter aux `RULES` du front) : `quantity must be a multiple of the quantum`, `producerId must be a producer of this network`, `subgroupId is required for a regulator` ; pour la longueur d'un texte riche, le texte par défaut de `@MaxLength`, avec le nom du champ (`description must be shorter than or equal to 20000 characters`), contrôlé après nettoyage.
+Nouveaux `code` d'erreur : `DELIVERY_STATE`, `DELIVERY_NOT_EMPTY`, `PRODUCT_HAS_PURCHASES`, `SUBGROUP_NOT_EMPTY`, `SUBGROUP_NAME_TAKEN` (409, nom déjà pris dans le réseau), `NETWORK_INACTIVE`, `NETWORK_NOT_EMPTY`. Nouveaux textes 400 (à ajouter aux `RULES` du front) : `quantity must be a multiple of the quantum`, `producerId must be a producer of this network`, `subgroupId is required for a regulator` ; pour la longueur d'un texte riche, le texte par défaut de `@MaxLength`, avec le nom du champ (`description must be shorter than or equal to 20000 characters`), contrôlé après nettoyage.
 
 `MembershipDto` (ADR 0005) gagne `subgroupId: number | null` à P02 : changement de contrat, donc une issue pour l'agent W à ce moment (D.3).
 
