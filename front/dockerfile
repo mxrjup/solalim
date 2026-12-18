@@ -4,6 +4,7 @@ COPY package.json package-lock.json ./
 RUN npm ci --ignore-scripts
 COPY . .
 ARG VITE_API_BASE_URL
+ARG VITE_FEATURE_PARITE=false
 RUN npm run build
 
 # Static files only: nginx serves the app and proxies /api and /image.

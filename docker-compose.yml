@@ -7,6 +7,7 @@ services:
       context: ./front
       args:
         VITE_API_BASE_URL: ${VITE_API_BASE_URL:?set VITE_API_BASE_URL in .env}
+        VITE_FEATURE_PARITE: ${VITE_FEATURE_PARITE:-false}
     restart: unless-stopped
     ports:
       - "${HTTP_PORT:?set HTTP_PORT in .env}:8080"
@@ -38,6 +39,7 @@ services:
       MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?set MINIO_ROOT_PASSWORD in .env}
       MINIO_BUCKET: ${MINIO_BUCKET:?set MINIO_BUCKET in .env}
       MINIO_PUBLIC_URL: ${MINIO_PUBLIC_URL:?set MINIO_PUBLIC_URL in .env}
+      FEATURE_PARITE: ${FEATURE_PARITE:-false}
     depends_on:
       solalim-db:
         condition: service_healthy

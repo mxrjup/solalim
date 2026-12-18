@@ -57,6 +57,7 @@ services:
       MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?set MINIO_ROOT_PASSWORD in .env}
       MINIO_BUCKET: ${MINIO_BUCKET:?set MINIO_BUCKET in .env}
       MINIO_PUBLIC_URL: ${MINIO_PUBLIC_URL:?set MINIO_PUBLIC_URL in .env}
+      FEATURE_PARITE: ${FEATURE_PARITE:-false}
     # migrate deploy applies the committed migrations; it never writes a new one.
     command: sh -c "npm ci && npx prisma migrate deploy && npx prisma generate && npx nest start --watch"
     volumes:
@@ -77,6 +78,7 @@ services:
     working_dir: /usr/src/app
     environment:
       VITE_API_BASE_URL: ${VITE_API_BASE_URL:?set VITE_API_BASE_URL in .env}
+      VITE_FEATURE_PARITE: ${VITE_FEATURE_PARITE:-false}
     command: sh -c "npm ci && npx vite --host 0.0.0.0"
     volumes:
       - ./front:/usr/src/app
