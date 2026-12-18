@@ -24,7 +24,7 @@ async function main(): Promise<void> {
     const regions = await prisma.region.findMany();
     if (regions.length === 0) {
       throw new Error(
-        'No region: run the migrations first (prisma migrate deploy).',
+        "Aucune région : lancer d'abord les migrations (prisma migrate deploy).",
       );
     }
     const regionIds = new Map(regions.map((r) => [r.code, r.id]));
@@ -35,7 +35,7 @@ async function main(): Promise<void> {
     await upsertCommunes(prisma, rows);
     const withPosition = rows.filter((r) => r.latitude !== null).length;
     console.log(
-      `${rows.length} communes loaded, ${withPosition} with a position.`,
+      `${rows.length} communes chargées, ${rows.length - withPosition} sans position.`,
     );
   } finally {
     await prisma.$disconnect();

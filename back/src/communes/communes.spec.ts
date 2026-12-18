@@ -71,6 +71,7 @@ describe('fetchCentres', () => {
           centre: { type: 'Point', coordinates: [3.87, 43.61] },
         },
         { code: '34001' },
+        { code: '34002', centre: { coordinates: ['x', 1] } },
       ]),
     );
     expect([...centres]).toEqual([['34172', [3.87, 43.61]]]);

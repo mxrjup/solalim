@@ -67,11 +67,14 @@ export async function fetchCentres(
       centre?: { coordinates?: [number, number] };
     }[];
     for (const { code, centre } of list) {
-      if (centre?.coordinates) centres.set(code, centre.coordinates);
+      const [lon, lat] = centre?.coordinates ?? [];
+      if (Number.isFinite(lon) && Number.isFinite(lat)) {
+        centres.set(code, [lon, lat]);
+      }
     }
   } catch (e) {
     log(
-      `Coordinates skipped (${(e as Error).message}): communes get no position.`,
+      `Positions ignorées (${(e as Error).message}) : les communes n'ont pas de position.`,
     );
   }
   return centres;
@@ -95,6 +98,7 @@ export async function upsertCommunes(
   db: RawExecutor,
   rows: CommuneRow[],
 ): Promise<void> {
+  // No transaction: after an error the table is half loaded, and running it again finishes it.
   for (let i = 0; i < rows.length; i += BATCH_SIZE) {
     const b = rows.slice(i, i + BATCH_SIZE);
     await db.$executeRaw`
