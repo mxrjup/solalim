@@ -9,7 +9,9 @@ import { PermissionService } from '../auth/permission.service';
 import { WriteRightsGuard } from '../auth/write-rights.guard';
 import { Prisma } from '../../generated/prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
+import { noStore } from '../auth/no-store.middleware';
 import { UserController } from './user.controller';
+import { UserModule } from './user.module';
 import { UserService } from './user.service';
 
 /** Real controller, services and write guard; the account comes from a header. */
@@ -59,6 +61,7 @@ describe('User routes (HTTP, real guards)', () => {
       findFirst: jest.fn(),
       findUniqueOrThrow: jest.fn(),
       update: jest.fn(),
+      updateMany: jest.fn(),
       delete: jest.fn(),
       count: jest.fn(),
       create: jest.fn(),
@@ -117,6 +120,7 @@ describe('User routes (HTTP, real guards)', () => {
     prisma.user.findFirst.mockResolvedValue(row);
     prisma.user.count.mockResolvedValue(1);
     prisma.user.create.mockResolvedValue(row);
+    prisma.user.updateMany.mockResolvedValue({ count: 1 });
     prisma.user.findUniqueOrThrow.mockResolvedValue(row);
     prisma.networkMembership.findMany.mockResolvedValue([]);
     prisma.region.count.mockResolvedValue(1);
@@ -133,6 +137,14 @@ describe('User routes (HTTP, real guards)', () => {
     firstName: 'Réf',
     lastName: 'Érent',
   };
+
+  it('sends no-store on every /user route: the answers hold passwords', () => {
+    const forRoutes = jest.fn();
+    const consumer = { apply: jest.fn().mockReturnValue({ forRoutes }) };
+    new UserModule().configure(consumer);
+    expect(consumer.apply).toHaveBeenCalledWith(noStore);
+    expect(forRoutes).toHaveBeenCalledWith('user');
+  });
 
   it('refuses an account that does not manage accounts, on every route', async () => {
     await get('/user/page/1', 'NONE').expect(403);
@@ -193,7 +205,11 @@ describe('User routes (HTTP, real guards)', () => {
         authorId: 7,
         targetType: 'User',
         targetId: 12,
-        details: { globalRole: 'REGIONAL_ADMIN' },
+        details: {
+          globalRole: 'REGIONAL_ADMIN',
+          regions: 1,
+          referentNetworks: 0,
+        },
       },
     });
     expect(JSON.stringify(prisma.journalEntry.create.mock.calls)).not.toContain(
@@ -339,8 +355,45 @@ describe('User routes (HTTP, real guards)', () => {
           authorId: 7,
           targetType: 'User',
           targetId: 12,
+          details: { changed: ['firstName'] },
         },
       });
+    });
+
+    it('writes no journal line for an update that changes nothing', async () => {
+      await put('REGIONAL_ADMIN', {}).expect(200);
+      expect(prisma.journalEntry.create).not.toHaveBeenCalled();
+    });
+
+    it('answers 409 SELF_ACTION when a national admin changes their own regions', async () => {
+      prisma.user.findFirst.mockResolvedValue({
+        ...target,
+        id: 7,
+        globalRole: 'REGIONAL_ADMIN',
+        regions: [{ regionId: 3 }],
+      });
+      const res = await put('NATIONAL_ADMIN', { regionIds: [4] }, 7).expect(
+        409,
+      );
+      expect((res.body as Body).code).toBe('SELF_ACTION');
+    });
+
+    it('answers 400 for unknown regions or networks, 404 if the account vanishes, never 500', async () => {
+      prisma.region.count.mockResolvedValue(0);
+      await put('NATIONAL_ADMIN', {
+        globalRole: 'REGIONAL_ADMIN',
+        regionIds: [99],
+      }).expect(400);
+      prisma.network.count.mockResolvedValue(0);
+      await put('NATIONAL_ADMIN', { referentNetworkIds: [99] }).expect(400);
+      prisma.network.count.mockResolvedValue(1);
+      prisma.user.update.mockRejectedValueOnce(
+        new Prisma.PrismaClientKnownRequestError('gone', {
+          code: 'P2025',
+          clientVersion: 'test',
+        }),
+      );
+      await put('REGIONAL_ADMIN', { firstName: 'Zoé' }).expect(404);
     });
 
     it('keeps the role and the regions to a national admin: 403, and 200 for an unchanged value', async () => {
@@ -498,7 +551,7 @@ describe('User routes (HTTP, real guards)', () => {
       expect(prisma.session.deleteMany).toHaveBeenCalledWith({
         where: { userId: 12 },
       });
-      prisma.user.update.mockRejectedValue(
+      prisma.user.update.mockRejectedValueOnce(
         new Prisma.PrismaClientKnownRequestError('dup', {
           code: 'P2002',
           clientVersion: 'x',
@@ -549,14 +602,38 @@ describe('User routes (HTTP, real guards)', () => {
 
     it('deactivates: sessions end, the author is remembered, the journal is written', async () => {
       await post('REGIONAL_ADMIN', 'deactivate').expect(200);
-      expect(prisma.user.update).toHaveBeenCalledWith({
-        where: { id: 12 },
+      expect(prisma.user.updateMany).toHaveBeenCalledWith({
+        where: { id: 12, active: true },
         data: { active: false, deactivatedById: 7 },
       });
       expect(prisma.session.deleteMany).toHaveBeenCalledWith({
         where: { userId: 12 },
       });
       expect(journaled()).toEqual(['USER_DEACTIVATED']);
+    });
+
+    it('answers 409 CONCURRENT_CHANGE when the account was stopped or reactivated meanwhile', async () => {
+      prisma.user.updateMany.mockResolvedValue({ count: 0 });
+      const res = await post('REGIONAL_ADMIN', 'deactivate').expect(409);
+      expect((res.body as Body).code).toBe('CONCURRENT_CHANGE');
+      expect(prisma.session.deleteMany).not.toHaveBeenCalled();
+      expect(prisma.journalEntry.create).not.toHaveBeenCalled();
+    });
+
+    it('lets only a national admin reset the password of a stopped account', async () => {
+      prisma.user.findFirst.mockResolvedValue(target({ active: false }));
+      await post('REGIONAL_ADMIN', 'password-reset').expect(403);
+      await post('NATIONAL_ADMIN', 'password-reset').expect(200);
+    });
+
+    it('answers 404 when the account is deleted meanwhile', async () => {
+      prisma.user.delete.mockRejectedValueOnce(
+        new Prisma.PrismaClientKnownRequestError('gone', {
+          code: 'P2025',
+          clientVersion: 'test',
+        }),
+      );
+      await del('NATIONAL_ADMIN').expect(404);
     });
 
     it('leaves an account that is already stopped as it is', async () => {
