@@ -122,6 +122,23 @@ describe('Network write rights (HTTP, real guards)', () => {
     await del('REGIONAL_ADMIN').expect(204);
   });
 
+  it('refuses to move a network to a commune outside the regions of the account', async () => {
+    prisma.commune.findUnique.mockResolvedValue({
+      id: 99,
+      latitude: null,
+      longitude: null,
+    });
+    const move = (role: string) => put(role).field('communeCode', '75056');
+    prisma.networkMembership.count.mockResolvedValue(1); // referent of the network
+    await move('NONE').expect(403);
+    prisma.commune.count
+      .mockResolvedValueOnce(1) // current commune: in their regions
+      .mockResolvedValueOnce(0); // new commune: outside
+    await move('REGIONAL_ADMIN').expect(403);
+    expect(prisma.network.update).not.toHaveBeenCalled();
+    await move('NATIONAL_ADMIN').expect(200);
+  });
+
   it('lets a regional admin create a network in a commune of their regions only', async () => {
     const withCommune = () =>
       post('REGIONAL_ADMIN').field('communeCode', '34172');

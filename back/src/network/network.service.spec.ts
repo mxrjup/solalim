@@ -310,8 +310,8 @@ describe('NetworkService', () => {
         where: { id: 1 },
         data: {
           name: 'Nouveau',
-          description: null,
-          location: null,
+          description: undefined,
+          location: undefined,
           shortDescription: undefined,
           communeId: undefined,
           visible: undefined,
@@ -345,7 +345,7 @@ describe('NetworkService', () => {
 
       expect(permissions.assertNetwork.mock.calls).toEqual([
         [user, 'edit', { ...row, communeId: 5 }],
-        [user, 'edit', { id: 1, communeId: 11 }],
+        [user, 'create', { communeId: 11 }],
       ]);
     });
 
@@ -357,6 +357,12 @@ describe('NetworkService', () => {
       await service.update(user, 1, { name: 'Réseau', communeCode: '34172' });
 
       expect(permissions.assertNetwork).toHaveBeenCalledTimes(1);
+      // Same commune: the position and the commune stay as they are.
+      const data = (
+        network.update.mock.calls[0] as [{ data: Record<string, unknown> }]
+      )[0].data;
+      expect(data).not.toHaveProperty('latitude');
+      expect(data.communeId).toBeUndefined();
     });
 
     it('removes the old image only after the row points to the new one', async () => {

@@ -48,7 +48,9 @@ export class NetworkRequestDto {
   location?: string;
 
   /** INSEE code of the commune (for example 34172 or 2A004). The region comes from it. */
-  @Transform(trim)
+  @Transform(({ value }: { value: unknown }) =>
+    typeof value === 'string' ? value.trim() || undefined : value,
+  )
   @IsOptional()
   @Matches(/^(\d{5}|2[AB]\d{3})$/)
   communeCode?: string;

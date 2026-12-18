@@ -113,11 +113,12 @@ export class NetworkService {
   ): Promise<NetworkResponseDto> {
     const current = await this.findOrFail(id, user);
     await this.permissions.assertNetwork(user, 'edit', current);
-    const commune = await this.findCommune(dto.communeCode);
-    // A regional admin may not move a network out of their regions.
-    if (commune && commune.id !== current.communeId)
-      await this.permissions.assertNetwork(user, 'edit', {
-        id,
+    const found = await this.findCommune(dto.communeCode);
+    // A new commune is checked like a creation: an admin of its region or a national admin.
+    // A referent cannot move their network, and nobody moves one out of their regions.
+    const commune = found && found.id !== current.communeId ? found : null;
+    if (commune)
+      await this.permissions.assertNetwork(user, 'create', {
         communeId: commune.id,
       });
     // Written only with a new file, so a concurrent image change is never undone.
@@ -189,7 +190,13 @@ export class NetworkService {
   }
 }
 
-/** A field left out stays as it is on update (undefined), an empty text clears it. */
+const text = (value?: string) =>
+  value === undefined ? undefined : value || null;
+
+/**
+ * A field left out stays as it is on update (undefined), an empty text clears it. `commune` is
+ * given only when it is new: then the position defaults to its centre.
+ */
 function fields(dto: NetworkRequestDto, commune: CommuneRef | null) {
   const position =
     dto.latitude !== undefined
@@ -199,12 +206,9 @@ function fields(dto: NetworkRequestDto, commune: CommuneRef | null) {
         : {};
   return {
     name: dto.name,
-    description: dto.description || null,
-    location: dto.location || null,
-    shortDescription:
-      dto.shortDescription === undefined
-        ? undefined
-        : dto.shortDescription || null,
+    description: text(dto.description),
+    location: text(dto.location),
+    shortDescription: text(dto.shortDescription),
     communeId: commune?.id,
     ...position,
     visible: dto.visible,
