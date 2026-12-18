@@ -39,7 +39,7 @@ Leurs PR ont eu une revue `accessibility-tester`. Le parcours national (T41, T42
 | --- | --- | --- |
 | 11.10 (contrôle de saisie) | `BaseForm` affiche l'erreur du back dans une alerte générale. Elle n'est pas liée au champ (exemple : « adresse e-mail déjà utilisée »). | Composant partagé : à traiter dans T51c (#146). |
 | 9.1 (titres) | `BaseForm` : le titre du formulaire est un `<p>`. | T51c (#146). |
-| 10.7 / 12.8 (focus) | `PageSelector` : à la dernière page, « Suivant » devient inactif et le focus se perd. | T51c (#146). |
+| 7.3 (focus géré par le script) | `PageSelector` : à la dernière page, « Suivant » devient inactif et le focus se perd. | T51c (#146). |
 
 Aucune de ces trois non-conformités ne bloque l'usage : le message reste lu (rôle `alert`) et la page reste utilisable au clavier.
 
@@ -48,12 +48,12 @@ Aucune de ces trois non-conformités ne bloque l'usage : le message reste lu (r�
 - Images sans alternative (1.1), attributs ARIA interdits ou faux (7.1 en partie).
 - Ordre des titres (9.1), zones et repères (12.6), langue de la page (8.3).
 - Contraste des textes simples (3.2), hors textes sur image ou dégradé.
-- Tests unitaires : rôles `status` et `alert`, focus après une action (12.8 en partie).
+- Tests unitaires : messages de statut avec les rôles `status` et `alert` (7.5), focus après une action (7.3 en partie).
 
 ## Critères qui demandent un humain (pour T51b, #145)
 - 1.3 : l'alternative d'une image dit-elle la bonne chose ?
 - 3.2 : contraste réel des textes sur image, des états survolés et du focus.
-- 7.1 : lecture avec un lecteur d'écran (NVDA ou VoiceOver) : messages, listes de résultats, carte.
+- 7.1 et 7.5 : lecture avec un lecteur d'écran (NVDA ou VoiceOver) : messages, listes de résultats, carte.
 - 7.3 : tout est-il utilisable au clavier seul (menu mobile, recherche de commune, choix de réseau) ?
 - 10.4 et 10.11 : zoom à 200 % et largeur de 320 px sans perte de contenu.
 - 10.7 : focus visible sur chaque élément.
