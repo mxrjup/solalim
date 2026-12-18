@@ -152,7 +152,7 @@ Fait quand : `npm run import-communes` (back) charge les communes depuis le paqu
 Vérifier : CC back ; test avec un petit extrait de données.
 
 **T13. `feat: add a realistic seed and an admin creation command`** — agent:marius · J2, 30 déc · T12 · M
-Fait quand : `npm run seed` crée le jeu d'essai de R19 (réseaux placés dans de vraies communes) sans doublon ; `npm run create-admin -- --email …` crée le premier admin national et affiche le mot de passe temporaire une fois ; `SEED_PASSWORD` dans `env.ts`, `.env.example` et les deux fichiers compose.
+Fait quand : `npm run seed` crée le jeu d'essai de R19 (réseaux placés dans de vraies communes) sans doublon ; `npm run create-admin -- --email …` crée le premier admin national et affiche le mot de passe temporaire une fois ; `SEED_PASSWORD` dans `env.ts`, `.env.example` et le compose de développement (pas celui de production : ADR 0005, section 3).
 
 **T14. `feat: add login, logout and current user endpoints with sessions`** — agent:marius · J2, 31 déc · T11 · M
 Fait quand : `POST /auth/login`, `POST /auth/logout`, `GET /auth/me` (rôles globaux et adhésions), `POST /auth/password` ; 401 avec un message unique ; compte désactivé = 401 ; mot de passe temporaire = seule route permise `POST /auth/password` ; contrôle `Origin` ; chaque connexion, réussie ou refusée, va dans `JournalEntry`.

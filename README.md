@@ -53,6 +53,8 @@ La CI (`.github/workflows/ci.yml`) lance ces commandes à chaque PR, tests unita
 - Ne modifiez jamais une migration déjà fusionnée. Créez-en une nouvelle.
 - La CI applique les migrations sur une base vide et échoue si le schéma et les migrations ne correspondent pas.
 - Communes de France : après les migrations et `npm run build`, `cd back && npm run import-communes` charge les communes (paquet `@etalab/decoupage-administratif`). Les positions viennent de `geo.api.gouv.fr` si le serveur a Internet, sinon elles restent vides. On peut le relancer sans créer de doublon. Une commune qui disparaît du paquet (fusion) n'est pas retirée de la table : un réseau peut la citer. Sur le serveur : `docker compose exec solalim-back npm run import-communes`.
+- Premier admin national : `cd back && npm run create-admin -- --email nom@exemple.fr` (après `npm run build`). La commande affiche un mot de passe temporaire, une seule fois, valable 7 jours. Sur le serveur : `docker compose exec solalim-back npm run create-admin -- --email nom@exemple.fr`.
+- Jeu d'essai (développement seulement, refusé si `NODE_ENV=production`) : mettre `SEED_PASSWORD` dans `.env` (12 caractères au moins), puis `cd back && npm run seed` (après les migrations, `npm run build` et `npm run import-communes`). Il crée 3 régions ouvertes, 1 admin national, 3 admins régionaux, 20 référents et 25 réseaux fictifs dans de vraies communes. On peut le relancer sans doublon (il remet le mot de passe des comptes d'essai à `SEED_PASSWORD`). Les noms sont dans `back/src/seed/seed-data.ts`. Avec Docker : `docker compose -f docker-compose.dev.yml exec solalim-back npm run seed`.
 
 ## Sauvegarde et restauration
 
