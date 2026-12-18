@@ -35,6 +35,7 @@
       class="hamburger"
       @click="isMenuOpen = !isMenuOpen"
       aria-label="Menu"
+      aria-controls="main-menu"
       :aria-expanded="isMenuOpen"
     >
       <span class="bar"></span>
@@ -42,7 +43,7 @@
       <span class="bar"></span>
     </button>
 
-    <nav class="nav-links" :class="{ active: isMenuOpen }">
+    <nav id="main-menu" class="nav-links" :class="{ active: isMenuOpen }">
       <div @click="closeMenu" class="nav-wrapper">
         <RouterButton to="/" img="/home.png">Accueil</RouterButton>
         <RouterButton to="/network" img="/network.png">Réseaux</RouterButton>
@@ -63,7 +64,7 @@
     justify-content: space-between;
     align-items: center;
     padding: 1rem 2rem;
-    background-color: white;
+    background-color: var(--color-surface);
     position: relative;
   }
   .logo {
@@ -120,7 +121,7 @@
   .bar {
     width: 25px;
     height: 3px;
-    background-color: var(--color-4, #333);
+    background-color: var(--color-text);
     border-radius: 2px;
     transition: 0.3s;
   }
@@ -145,23 +146,29 @@
       top: 100%;
       left: 0;
       width: 100%;
-      background-color: white;
+      background-color: var(--color-surface);
       flex-direction: column;
       align-items: center;
       padding: 0;
 
       max-height: 0;
       overflow: hidden;
+      /* Closed menu: its links leave the tab order (RGAA 10.7, 12.8). */
+      visibility: hidden;
+      /* visibility changes after the closing animation, at once on opening. */
       transition:
         max-height 0.3s ease-out,
-        box-shadow 0.3s ease;
+        box-shadow 0.3s ease,
+        visibility 0s linear 0.3s;
       box-shadow: none;
     }
 
     .nav-links.active {
+      visibility: visible;
+      transition-delay: 0s;
       max-height: 400px;
       box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
-      border-top: 1px solid #eee;
+      border-top: 1px solid var(--color-surface-alt);
     }
 
     .nav-wrapper {

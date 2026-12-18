@@ -8,9 +8,9 @@
 <template>
   <RouterLink :to="to" class="router-button">
     <img v-if="img" :src="img" alt="" height="24" />
-    <div class="text-content">
+    <span class="text-content">
       <slot></slot>
-    </div>
+    </span>
   </RouterLink>
 </template>
 
@@ -21,19 +21,30 @@
   }
 
   .router-button {
-    background-color: var(--color-5);
-    color: black;
+    background-color: var(--color-primary-bg);
+    color: var(--color-text);
     border: none;
+    border-bottom: 3px solid transparent;
     padding: 0.5rem 1rem;
-    border-radius: 4px;
+    border-radius: var(--radius-sm);
     cursor: pointer;
     transition: background-color 0.3s ease;
   }
 
-  .router-button:hover,
-  .router-button.router-link-active {
-    background-color: var(--main-color);
+  /* Hover: underline. Current page: bold text and a dark bar. Never a color alone (RGAA 3.1). */
+  .router-button:hover {
+    background-color: var(--color-surface);
     text-decoration: underline;
+  }
+
+  .router-button.router-link-exact-active {
+    font-weight: var(--font-weight-bold);
+    border-bottom-color: var(--color-text);
+  }
+
+  .router-button:focus-visible {
+    outline: 3px solid var(--color-focus);
+    outline-offset: 2px;
   }
 
   a {
@@ -41,7 +52,6 @@
     align-items: center;
     flex-direction: row;
     margin-left: 1.5rem;
-    color: var(--color-4);
     text-decoration: none;
   }
 </style>

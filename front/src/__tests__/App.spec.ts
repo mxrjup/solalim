@@ -59,4 +59,21 @@ describe('App', () => {
     expect(wrapper.find('h1').text()).toBe('Aide')
     expect(wrapper.find('a[href="#decouvrir"]').text()).toBe("Découvrir l'application")
   })
+
+  it('marks the current page in the menu and shows the partner logos', async () => {
+    const router = createRouter()
+    await router.push('/network')
+    await router.isReady()
+    const wrapper = mount(App, { global: { plugins: [router, createPinia()] } })
+    await flushPromises()
+
+    const current = wrapper.findAll('nav a[aria-current="page"]')
+    expect(current.map((a) => a.text())).toEqual(['Réseaux'])
+    expect(wrapper.findAll('footer img').map((i) => i.attributes('alt'))).toEqual([
+      'Réseau CIVAM',
+      'Région Occitanie',
+      'Toulouse Métropole',
+      'Fondation Banque Populaire Occitane',
+    ])
+  })
 })
