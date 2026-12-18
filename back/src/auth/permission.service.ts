@@ -1,4 +1,5 @@
 import { ForbiddenException, Injectable } from '@nestjs/common';
+import type { Prisma } from '../../generated/prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import type { AuthUser } from './auth.types';
 
@@ -18,19 +19,18 @@ export class PermissionService {
   constructor(private readonly prisma: PrismaService) {}
 
   /**
-   * 403 unless the account may do `action` on the network. `network` is left out on creation.
-   * National admin: everything. Regional admin: networks whose commune is in their regions.
-   * Referent: edit only, on their own networks.
+   * 403 unless the account may do `action` on the network. On creation `network` has no id:
+   * only its commune. National admin: everything. Regional admin: networks whose commune is in
+   * their regions. Referent: edit only, on their own networks.
    */
   async assertNetwork(
     user: AuthUser,
     action: NetworkAction,
-    network?: { id: number; communeId: number | null },
+    network: { id?: number; communeId: number | null },
   ): Promise<void> {
     if (user.globalRole === 'NATIONAL_ADMIN') return;
-    // shortcut: a regional admin cannot create yet, the request has no commune. T22 (#113) checks the commune of the request.
     if (
-      network?.communeId != null &&
+      network.communeId != null &&
       user.globalRole === 'REGIONAL_ADMIN' &&
       (await this.prisma.commune.count({
         where: {
@@ -42,7 +42,7 @@ export class PermissionService {
       return;
     if (
       action === 'edit' &&
-      network &&
+      network.id !== undefined &&
       (await this.prisma.networkMembership.count({
         where: {
           userId: user.id,
@@ -54,5 +54,26 @@ export class PermissionService {
     )
       return;
     throw forbidden();
+  }
+
+  /**
+   * The networks the account may see. Everyone: visible and active networks. Also, hidden or
+   * inactive ones: all for a national admin, those of their regions for a regional admin, their
+   * own for a referent.
+   */
+  networkScope(user?: AuthUser): Prisma.NetworkWhereInput {
+    if (user?.globalRole === 'NATIONAL_ADMIN') return {};
+    const scope: Prisma.NetworkWhereInput[] = [{ visible: true, active: true }];
+    if (user?.globalRole === 'REGIONAL_ADMIN')
+      scope.push({
+        commune: { region: { admins: { some: { userId: user.id } } } },
+      });
+    if (user)
+      scope.push({
+        memberships: {
+          some: { userId: user.id, isReferent: true, validUntil: null },
+        },
+      });
+    return { OR: scope };
   }
 }

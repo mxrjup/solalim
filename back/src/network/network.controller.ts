@@ -10,6 +10,7 @@ import {
   PipeTransform,
   Post,
   Put,
+  Query,
   UploadedFile,
   UseInterceptors,
 } from '@nestjs/common';
@@ -18,7 +19,10 @@ import type { AuthUser } from '../auth/auth.types';
 import { CurrentUser } from '../auth/current-user.decorator';
 import { ChecksRights, Public } from '../auth/public.decorator';
 import { ImageTypeValidator } from '../minio/image-type';
-import { NetworkRequestDto } from './dto/NetworkRequestDto';
+import {
+  NetworkListQueryDto,
+  NetworkRequestDto,
+} from './dto/NetworkRequestDto';
 import type {
   NetworkPageDto,
   NetworkResponseDto,
@@ -66,14 +70,19 @@ export class NetworkController {
     // The row offset (page - 1) * PAGE_SIZE must stay an integer too.
     @Param('page', new PositiveIntPipe(Math.floor(MAX_INT / PAGE_SIZE)))
     page: number,
+    @Query() query: NetworkListQueryDto,
+    @CurrentUser() user: AuthUser | undefined,
   ): Promise<NetworkPageDto> {
-    return this.networkService.list(page);
+    return this.networkService.list(page, user, query.region);
   }
 
   @Public()
   @Get(':id')
-  get(@Param('id', PositiveIntPipe) id: number): Promise<NetworkResponseDto> {
-    return this.networkService.get(id);
+  get(
+    @Param('id', PositiveIntPipe) id: number,
+    @CurrentUser() user: AuthUser | undefined,
+  ): Promise<NetworkResponseDto> {
+    return this.networkService.get(id, user);
   }
 
   @Post()

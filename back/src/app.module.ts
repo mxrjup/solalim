@@ -2,6 +2,7 @@ import { join } from 'node:path';
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { AuthModule } from './auth/auth.module';
+import { CommunesModule } from './communes/communes.module';
 import { validateEnv } from './config/env';
 import { HealthModule } from './health/health.module';
 import { NetworkModule } from './network/network.module';
@@ -18,6 +19,7 @@ import { PrismaModule } from './prisma/prisma.module';
     PrismaModule,
     AuthModule,
     NetworkModule,
+    CommunesModule,
     HealthModule,
   ],
 })

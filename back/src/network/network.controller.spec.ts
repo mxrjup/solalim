@@ -38,7 +38,14 @@ describe('NetworkController (HTTP)', () => {
         .get('/network/page/2')
         .expect(200)
         .expect({ items: [], total: 0, pageSize: 10 });
-      expect(service.list).toHaveBeenCalledWith(2);
+      expect(service.list).toHaveBeenCalledWith(2, undefined, undefined);
+    });
+
+    it('filters by region code and refuses another query', async () => {
+      await http().get('/network/page/1?region=76').expect(200);
+      expect(service.list).toHaveBeenCalledWith(1, undefined, '76');
+      await http().get('/network/page/1?region=abc').expect(400);
+      await http().get('/network/page/1?other=1').expect(400);
     });
 
     it('rejects page 0 and a non numeric page', async () => {
@@ -50,7 +57,7 @@ describe('NetworkController (HTTP)', () => {
 
     it('gets one network by numeric id', async () => {
       await http().get('/network/7').expect(200);
-      expect(service.get).toHaveBeenCalledWith(7);
+      expect(service.get).toHaveBeenCalledWith(7, undefined);
       await http().get('/network/abc').expect(400);
       await http().get('/network/0').expect(400);
       await http().get('/network/1.5').expect(400);
@@ -132,6 +139,55 @@ describe('NetworkController (HTTP)', () => {
         { name: 'Réseau' },
         undefined,
       );
+    });
+
+    it('turns the multipart text of the new fields into typed values', async () => {
+      await http()
+        .put('/network/3')
+        .field('name', 'Réseau')
+        .field('communeCode', '2A004')
+        .field('latitude', '41.9')
+        .field('longitude', '8.7')
+        .field('visible', 'false')
+        .field('active', 'true')
+        .expect(200);
+      expect(service.update).toHaveBeenCalledWith(
+        undefined,
+        3,
+        {
+          name: 'Réseau',
+          communeCode: '2A004',
+          latitude: 41.9,
+          longitude: 8.7,
+          visible: false,
+          active: true,
+        },
+        undefined,
+      );
+    });
+
+    it.each([
+      ['communeCode', '3417'],
+      ['communeCode', '2C004'],
+      ['latitude', '91'],
+      ['visible', 'yes'],
+      ['shortDescription', 'x'.repeat(301)],
+    ])('refuses %s = %s', async (field, value) => {
+      await http()
+        .put('/network/3')
+        .field('name', 'Réseau')
+        .field(field, value)
+        .expect(400);
+      expect(service.update).not.toHaveBeenCalled();
+    });
+
+    it('refuses a latitude without a longitude', async () => {
+      await http()
+        .put('/network/3')
+        .field('name', 'Réseau')
+        .field('latitude', '43.6')
+        .expect(400);
+      expect(service.update).not.toHaveBeenCalled();
     });
 
     it('validates the body and the image like POST', async () => {
