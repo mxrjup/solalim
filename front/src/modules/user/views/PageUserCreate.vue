@@ -1,5 +1,5 @@
 <script setup lang="ts">
-  import { computed, onMounted, reactive, ref } from 'vue'
+  import { computed, nextTick, onMounted, reactive, ref } from 'vue'
   import BaseForm from '@/modules/form/BaseForm.vue'
   import ElementForm from '@/modules/form/ElementForm.vue'
   import CustomButton from '@/modules/basic/CustomButton.vue'
@@ -39,12 +39,18 @@
   })
 
   async function save() {
+    const regional = national.value && form.globalRole === 'REGIONAL_ADMIN'
+    if (regional && !regionIds.value.length)
+      throw new Error('Régions : choisissez au moins une région.')
+    if (!national.value && !networks.value.length)
+      throw new Error('Réseaux : choisissez au moins un réseau.')
     try {
       created.value = await userApi.create({
-        ...form,
+        firstName: form.firstName.trim(),
+        lastName: form.lastName.trim(),
         email: form.email.trim(),
         globalRole: national.value ? form.globalRole : undefined,
-        regionIds: form.globalRole === 'REGIONAL_ADMIN' ? regionIds.value : undefined,
+        regionIds: regional ? regionIds.value : undefined,
         referentNetworkIds: networks.value.map((n) => n.id),
       })
     } catch (e) {
@@ -56,7 +62,8 @@
     }
     copied.value = ''
     // The form disappears: the focus goes to the result instead of being lost (RGAA 12.8).
-    setTimeout(() => resultTitle.value?.focus())
+    await nextTick()
+    resultTitle.value?.focus()
   }
 
   async function copy() {
@@ -106,9 +113,9 @@
           </option>
         </select>
       </div>
+      <p v-if="regionsError" role="alert" class="error">{{ regionsError }}</p>
       <fieldset v-if="national && form.globalRole === 'REGIONAL_ADMIN'">
         <legend>Régions de l'admin régional, au moins une</legend>
-        <p v-if="regionsError" role="alert" class="error">{{ regionsError }}</p>
         <label v-for="region in regions" :key="region.id" class="region">
           <input v-model="regionIds" type="checkbox" :value="region.id" />
           {{ region.name }}

@@ -160,4 +160,21 @@ describe('PageUserCreate', () => {
       'Régions : choisissez au moins une région pour un admin régional.',
     )
   })
+
+  it('asks for a region or a network before sending', async () => {
+    const regional = await mountPage({ ...user('REGIONAL_ADMIN'), regions: [occitanie] })
+    await fillNames(regional)
+    await regional.find('form').trigger('submit')
+    await flushPromises()
+    expect(regional.find('[role=alert]').text()).toBe('Réseaux : choisissez au moins un réseau.')
+    regional.unmount()
+
+    const national = await mountPage(user('NATIONAL_ADMIN'))
+    await fillNames(national)
+    await national.find('select').setValue('REGIONAL_ADMIN')
+    await national.find('form').trigger('submit')
+    await flushPromises()
+    expect(national.find('[role=alert]').text()).toBe('Régions : choisissez au moins une région.')
+    expect(userApi.create).not.toHaveBeenCalled()
+  })
 })

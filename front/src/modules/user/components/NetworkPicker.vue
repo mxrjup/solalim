@@ -1,5 +1,5 @@
 <script setup lang="ts">
-  import { ref, useId } from 'vue'
+  import { onBeforeUnmount, ref, useId } from 'vue'
   import { userApi } from '../services/user.api'
   import type { NetworkOptionDto } from '../types'
 
@@ -15,6 +15,7 @@
   const found = ref<NetworkOptionDto[]>([])
   const status = ref('')
   let timer: ReturnType<typeof setTimeout> | undefined
+  onBeforeUnmount(() => clearTimeout(timer))
 
   const describe = (n: NetworkOptionDto) =>
     n.commune ? `${n.name} (${n.commune.name}, ${n.commune.region.name})` : n.name
@@ -71,6 +72,7 @@
       v-model="query"
       type="search"
       autocomplete="off"
+      :aria-required="required"
       placeholder="Début du nom du réseau"
       @input="onInput"
       @keydown.enter.prevent="searchNow"
@@ -85,7 +87,7 @@
     <ul v-else aria-label="Réseaux choisis">
       <li v-for="network in chosen" :key="network.id" class="chosen">
         {{ describe(network) }}
-        <button type="button" @click="remove(network)">Retirer {{ network.name }}</button>
+        <button type="button" @click="remove(network)">Retirer {{ describe(network) }}</button>
       </li>
     </ul>
   </div>
