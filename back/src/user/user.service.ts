@@ -183,6 +183,8 @@ export class UserService {
 
     const managed = this.permissions.managedNetworks(caller);
     return this.prisma.$transaction(async (tx) => {
+      if (roleChanged && globalRole !== 'NATIONAL_ADMIN')
+        await this.assertNotLastNational(tx, target);
       await tx.user
         .update({
           where: { id },
@@ -190,7 +192,8 @@ export class UserService {
             email: dto.email,
             firstName: dto.firstName,
             lastName: dto.lastName,
-            globalRole,
+            // Written only when it changes: an older value never undoes a promotion made meanwhile.
+            globalRole: roleChanged ? globalRole : undefined,
           },
         })
         // The only unique column written here is the address.
@@ -230,6 +233,19 @@ export class UserService {
     const target = await this.managed(caller, id);
     if (target.id === caller.id)
       throw selfAction('You cannot deactivate yourself');
+    // A national admin takes over an account stopped by someone else: only a national admin undoes it then.
+    if (
+      !target.active &&
+      caller.globalRole === 'NATIONAL_ADMIN' &&
+      target.deactivatedBy?.globalRole !== 'NATIONAL_ADMIN'
+    )
+      await this.prisma.$transaction(async (tx) => {
+        await tx.user.update({
+          where: { id },
+          data: { deactivatedById: caller.id },
+        });
+        await this.log(tx, 'USER_DEACTIVATED', caller, id);
+      });
     if (target.active)
       await this.prisma.$transaction(async (tx) => {
         await this.assertNotLastNational(tx, target);
@@ -330,6 +346,8 @@ export class UserService {
     target: { id: number; globalRole: string; active: boolean },
   ): Promise<void> {
     if (target.globalRole !== 'NATIONAL_ADMIN' || !target.active) return;
+    // One at a time: two national admins stopping each other would both see the other still active.
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(${NATIONAL_LOCK})`;
     const others = await tx.user.count({
       where: {
         globalRole: 'NATIONAL_ADMIN',
@@ -469,6 +487,9 @@ const emailTaken = (error: unknown) =>
         'EMAIL_TAKEN',
       )
     : undefined;
+
+/** Key of the transaction lock that serialises changes to the national admins. */
+const NATIONAL_LOCK = 1700001;
 
 const selfAction = (message: string) =>
   coded(409, message, 'Conflict', 'SELF_ACTION');

@@ -74,6 +74,7 @@ describe('User routes (HTTP, real guards)', () => {
     },
     session: { deleteMany: jest.fn() },
     $transaction: jest.fn(),
+    $executeRaw: jest.fn(),
   };
 
   beforeAll(async () => {
@@ -327,7 +328,7 @@ describe('User routes (HTTP, real guards)', () => {
           email: undefined,
           firstName: 'Zoé',
           lastName: undefined,
-          globalRole: 'NONE',
+          globalRole: undefined,
         },
       });
       expect(prisma.regionAdmin.deleteMany).not.toHaveBeenCalled();
@@ -360,6 +361,26 @@ describe('User routes (HTTP, real guards)', () => {
       );
       expect((res.body as Body).code).toBe('SELF_ACTION');
       await put('NATIONAL_ADMIN', { firstName: 'Moi' }, 7).expect(200);
+    });
+
+    it('does not demote the last national admin, and writes the role only when it changes', async () => {
+      prisma.user.findFirst.mockResolvedValue({
+        ...target,
+        globalRole: 'NATIONAL_ADMIN',
+        regions: [],
+      });
+      prisma.user.count.mockResolvedValue(0);
+      const res = await put('NATIONAL_ADMIN', { globalRole: 'NONE' }).expect(
+        409,
+      );
+      expect((res.body as Body).code).toBe('LAST_NATIONAL_ADMIN');
+      prisma.user.count.mockResolvedValue(1);
+      await put('NATIONAL_ADMIN', { globalRole: 'NONE' }).expect(200);
+      await put('NATIONAL_ADMIN', { firstName: 'Zoé' }).expect(200);
+      const writes = (prisma.user.update.mock.calls as unknown[][]).map(
+        ([call]) => (call as { data: { globalRole?: string } }).data.globalRole,
+      );
+      expect(writes).toEqual(['NONE', undefined]);
     });
 
     it('replaces the regions of a regional admin and clears them when the role goes', async () => {
@@ -529,6 +550,8 @@ describe('User routes (HTTP, real guards)', () => {
       prisma.user.findFirst.mockResolvedValue(target({ active: false }));
       await post('REGIONAL_ADMIN', 'deactivate').expect(200);
       expect(prisma.user.update).not.toHaveBeenCalled();
+      expect(prisma.session.deleteMany).not.toHaveBeenCalled();
+      expect(prisma.journalEntry.create).not.toHaveBeenCalled();
     });
 
     it('answers 409 SELF_ACTION for yourself and LAST_NATIONAL_ADMIN for the last one', async () => {
@@ -550,12 +573,32 @@ describe('User routes (HTTP, real guards)', () => {
       );
       prisma.user.count.mockResolvedValue(0);
       const last = await post('NATIONAL_ADMIN', 'deactivate').expect(409);
+      // The national admins are locked, then the others are counted: active ones, not the target.
+      expect(prisma.$executeRaw).toHaveBeenCalled();
+      expect(prisma.user.count).toHaveBeenCalledWith({
+        where: { globalRole: 'NATIONAL_ADMIN', active: true, id: { not: 12 } },
+      });
       expect((last.body as Body).code).toBe('LAST_NATIONAL_ADMIN');
       await del('NATIONAL_ADMIN').expect(409);
       expect(prisma.user.update).not.toHaveBeenCalled();
       expect(prisma.user.delete).not.toHaveBeenCalled();
       prisma.user.count.mockResolvedValue(1);
       await post('NATIONAL_ADMIN', 'deactivate').expect(200);
+    });
+
+    it('lets a national admin take over an account stopped by a regional admin', async () => {
+      prisma.user.findFirst.mockResolvedValue(
+        target({
+          active: false,
+          deactivatedBy: { globalRole: 'REGIONAL_ADMIN' },
+        }),
+      );
+      await post('NATIONAL_ADMIN', 'deactivate').expect(200);
+      expect(prisma.user.update).toHaveBeenCalledWith({
+        where: { id: 12 },
+        data: { deactivatedById: 7 },
+      });
+      expect(journaled()).toEqual(['USER_DEACTIVATED']);
     });
 
     it('lets a regional admin undo only what a regional admin did', async () => {
