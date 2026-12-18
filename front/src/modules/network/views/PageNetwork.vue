@@ -7,9 +7,10 @@
   import { useNetworkStore } from '../store'
   import { useAuthStore } from '@/modules/auth/store'
   import { can } from '@/modules/auth/permissions'
+  import { REGIONS } from '../regions'
 
   const store = useNetworkStore()
-  const { currentPage, hasNextPage } = storeToRefs(store)
+  const { currentPage, hasNextPage, region } = storeToRefs(store)
   const auth = useAuthStore()
 
   onMounted(() => store.fetchNetworks(currentPage.value))
@@ -21,6 +22,13 @@
     <CustomButton v-if="can(auth.user, 'createNetwork')" variant="white" to="/network/create"
       >Créer un réseau</CustomButton
     >
+    <div class="filter">
+      <label for="region-filter">Région</label>
+      <select id="region-filter" v-model="region" @change="store.fetchNetworks(1)">
+        <option value="">Toutes les régions</option>
+        <option v-for="r in REGIONS" :key="r.code" :value="r.code">{{ r.name }}</option>
+      </select>
+    </div>
     <NetworkList />
     <PageSelector
       class="pagination"
@@ -38,6 +46,22 @@
     flex-direction: column;
     align-items: center;
     gap: 2vh;
+  }
+
+  .filter {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  .filter label {
+    font-weight: bold;
+  }
+
+  .filter select {
+    padding: 0.4rem;
+    font-size: 1rem;
+    border-radius: 8px;
   }
 
   .pagination {

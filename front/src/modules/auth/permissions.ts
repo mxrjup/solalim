@@ -10,13 +10,24 @@ declare module 'vue-router' {
   }
 }
 
-export function can(user: AuthMeDto | null, permission: Permission, networkId?: number): boolean {
+/**
+ * `regionCode`: INSEE code of the network's region; null for a network without commune; left
+ * out when unknown (the router knows only the id): then a regional admin passes and the back
+ * answers 403 out of their regions.
+ */
+export function can(
+  user: AuthMeDto | null,
+  permission: Permission,
+  networkId?: number,
+  regionCode?: string | null,
+): boolean {
   if (!user) return false
   if (permission === 'session') return true
-  // shortcut: a regional admin passes for every network; the back answers 403 out of their regions. Upgrade when the network DTO carries its region (T22).
-  if (user.globalRole === 'NATIONAL_ADMIN' || user.globalRole === 'REGIONAL_ADMIN') return true
-  return (
+  if (user.globalRole === 'NATIONAL_ADMIN') return true
+  const referent =
     permission === 'editNetwork' &&
     user.memberships.some((m) => m.networkId === networkId && m.roles.includes('REFERENT'))
-  )
+  if (user.globalRole !== 'REGIONAL_ADMIN') return referent
+  if (permission === 'createNetwork' || regionCode === undefined) return true
+  return referent || user.regions.some((r) => r.code === regionCode)
 }

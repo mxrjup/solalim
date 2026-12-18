@@ -35,14 +35,24 @@
       <h3>Voir la liste des réseaux</h3>
       <ol>
         <li>Cliquez sur « Réseaux » en haut de l'écran.</li>
-        <li>Les réseaux s'affichent, 10 par page.</li>
+        <li>
+          Les réseaux s'affichent, 10 par page. Chaque réseau montre sa commune, son département et
+          sa région.
+        </li>
+        <li>
+          Pour voir les réseaux d'une seule région, choisissez-la dans la liste « Région ». Pour
+          revenir à tous les réseaux, choisissez « Toutes les régions ».
+        </li>
         <li>Utilisez « Précédent » et « Suivant » pour changer de page.</li>
       </ol>
 
       <h3>Voir un réseau</h3>
       <ol>
         <li>Dans la liste, cliquez sur « Voir les détails ».</li>
-        <li>Vous voyez le nom, le lieu, la description et la date de création du réseau.</li>
+        <li>
+          Vous voyez le nom, la commune, la description courte, la description et la date de
+          création du réseau.
+        </li>
         <li>Pour revenir, cliquez sur « Retour à la liste ».</li>
       </ol>
     </section>
@@ -100,8 +110,18 @@
       <h3>Créer un réseau</h3>
       <ol>
         <li>Dans la liste des réseaux, cliquez sur « Créer un réseau ».</li>
+        <li>Remplissez le nom et choisissez une image.</li>
         <li>
-          Remplissez le nom et choisissez une image. Le lieu et la description sont facultatifs.
+          Choisissez la commune : tapez au moins 2 lettres de son nom, ou le début de son code
+          INSEE. Un message dit combien de communes sont trouvées. Cliquez sur la bonne commune dans
+          la liste. La commune est obligatoire. Un admin régional voit seulement les communes de ses
+          régions.
+        </li>
+        <li>La description courte (300 caractères au plus) et la description sont facultatives.</li>
+        <li>
+          Cochez ou décochez « Visible » et « Actif ». Un réseau non visible n'est pas dans la liste
+          publique ni sur la carte. Seuls les admins et ses référents le voient, avec la mention «
+          Masqué ». Un réseau non actif porte la mention « Inactif ».
         </li>
         <li>L'image doit être un fichier JPEG, PNG ou WebP de 5 Mo au plus.</li>
         <li>Cliquez sur « Enregistrer ».</li>
@@ -114,6 +134,7 @@
           Changez les champs, puis cliquez sur « Enregistrer ». L'image est gardée si vous n'en
           choisissez pas une autre.
         </li>
+        <li>Un référent ne peut pas changer la commune de son réseau : il demande à un admin.</li>
       </ol>
 
       <h3>Supprimer un réseau</h3>
@@ -140,11 +161,13 @@
           les comptes.
         </li>
         <li>
-          <strong>Admin régional</strong> : crée, modifie et supprime les réseaux de ses régions.
+          <strong>Admin régional</strong> : crée, modifie et supprime les réseaux de ses régions. Il
+          ne peut pas modifier un réseau d'une autre région : la page « Accès refusé » s'affiche.
         </li>
         <li>
           <strong>Référent de réseau</strong> : modifie les réseaux dont il s'occupe (nom,
-          descriptions, image). Il ne crée pas et ne supprime pas de réseau.
+          descriptions, image, visible, actif). Il ne crée pas et ne supprime pas de réseau, et ne
+          change pas sa commune.
         </li>
         <li><strong>Visiteur</strong> : voit la liste et la présentation des réseaux.</li>
       </ul>
