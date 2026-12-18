@@ -50,6 +50,24 @@ describe('CommunesController (HTTP)', () => {
     );
   });
 
+  it('keeps the communes of the given regions only', async () => {
+    await http().get('/communes?q=sa&region=76,75').expect(200);
+
+    expect(prisma.commune.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          region: { code: { in: ['76', '75'] } },
+        }) as object,
+      }),
+    );
+  });
+
+  it('refuses a malformed region list', async () => {
+    await http().get('/communes?q=sa&region=76,').expect(400);
+    await http().get('/communes?q=sa&region=abc').expect(400);
+    expect(prisma.commune.findMany).not.toHaveBeenCalled();
+  });
+
   it('refuses a missing, too short or too long query', async () => {
     await http().get('/communes').expect(400);
     await http().get('/communes?q=m').expect(400);
