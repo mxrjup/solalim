@@ -1,0 +1,104 @@
+import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  HttpException,
+  Post,
+  Req,
+  Res,
+} from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import type { Response } from 'express';
+import { Env } from '../config/env';
+import { AuthService } from './auth.service';
+import type { AuthMeDto, AuthRequest, AuthUser } from './auth.types';
+import { clearCookie, cookieName, readCookie, sessionCookie } from './cookie';
+import { CurrentUser } from './current-user.decorator';
+import { ChangePasswordDto } from './dto/change-password.dto';
+import { LoginDto } from './dto/login.dto';
+import { AllowPasswordChange, Public } from './public.decorator';
+
+@Controller('auth')
+export class AuthController {
+  private readonly secure: boolean;
+  private readonly cookie: string;
+
+  constructor(
+    private readonly auth: AuthService,
+    config: ConfigService<Env, true>,
+  ) {
+    this.secure = config.get('COOKIE_SECURE', { infer: true });
+    this.cookie = cookieName(this.secure);
+  }
+
+  @Public()
+  @Post('login')
+  @HttpCode(200)
+  async login(
+    @Body() dto: LoginDto,
+    @Req() req: AuthRequest,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<AuthMeDto> {
+    const { token, me } = await this.retryLater(res, () =>
+      this.auth.login(
+        dto.email,
+        dto.password,
+        readCookie(req.headers.cookie, this.cookie),
+      ),
+    );
+    res.setHeader('Set-Cookie', sessionCookie(this.cookie, token, this.secure));
+    return me;
+  }
+
+  /** Works without a session too: the cookie is cleared anyway. */
+  @Public()
+  @Post('logout')
+  @HttpCode(204)
+  async logout(
+    @Req() req: AuthRequest,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<void> {
+    await this.auth.logout(readCookie(req.headers.cookie, this.cookie));
+    res.setHeader('Set-Cookie', clearCookie(this.cookie, this.secure));
+  }
+
+  @Get('me')
+  @AllowPasswordChange()
+  me(@CurrentUser() user: AuthUser): Promise<AuthMeDto> {
+    return this.auth.me(user);
+  }
+
+  @Post('password')
+  @AllowPasswordChange()
+  @HttpCode(204)
+  async password(
+    @CurrentUser() user: AuthUser,
+    @Req() req: AuthRequest,
+    @Body() dto: ChangePasswordDto,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<void> {
+    await this.retryLater(res, () =>
+      this.auth.changePassword(
+        user,
+        req.sessionId!,
+        dto.currentPassword,
+        dto.newPassword,
+      ),
+    );
+  }
+
+  /** A busy server (503) says when to come back. */
+  private async retryLater<T>(
+    res: Response,
+    run: () => Promise<T>,
+  ): Promise<T> {
+    try {
+      return await run();
+    } catch (e) {
+      if (e instanceof HttpException && e.getStatus() === 503)
+        res.setHeader('Retry-After', '2');
+      throw e;
+    }
+  }
+}

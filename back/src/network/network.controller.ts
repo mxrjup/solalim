@@ -14,6 +14,7 @@ import {
   UseInterceptors,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
+import { Public } from '../auth/public.decorator';
 import { ImageTypeValidator } from '../minio/image-type';
 import { NetworkRequestDto } from './dto/NetworkRequestDto';
 import type {
@@ -57,6 +58,7 @@ const image = (required: boolean) =>
 export class NetworkController {
   constructor(private readonly networkService: NetworkService) {}
 
+  @Public()
   @Get('page/:page')
   list(
     // The row offset (page - 1) * PAGE_SIZE must stay an integer too.
@@ -66,6 +68,7 @@ export class NetworkController {
     return this.networkService.list(page);
   }
 
+  @Public()
   @Get(':id')
   get(@Param('id', PositiveIntPipe) id: number): Promise<NetworkResponseDto> {
     return this.networkService.get(id);

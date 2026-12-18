@@ -45,6 +45,9 @@ services:
     environment:
       NODE_ENV: development
       BACK_PORT: 3001
+      APP_ORIGIN: ${APP_ORIGIN:?set APP_ORIGIN in .env}
+      # scrypt runs in libuv's thread pool (ADR 0005, section 3).
+      UV_THREADPOOL_SIZE: 8
       POSTGRES_HOST: solalim-db
       POSTGRES_PORT: 5432
       POSTGRES_USER: ${POSTGRES_USER:?set POSTGRES_USER in .env}

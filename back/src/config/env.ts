@@ -6,6 +6,7 @@ import {
   IsNotEmpty,
   IsOptional,
   IsString,
+  Matches,
   Max,
   Min,
   validateSync,
@@ -85,6 +86,25 @@ export class Env {
   @IsNotEmpty()
   MINIO_PUBLIC_URL: string;
 
+  /** Origin the browser uses to reach the app, e.g. https://recette.solalim.example (no final slash). Writes from another origin get 403. */
+  @Matches(/^https?:\/\/[a-z0-9.-]+(:\d{1,5})?$/, {
+    message:
+      'APP_ORIGIN must look like scheme://host[:port] in lower case, without a final /',
+  })
+  APP_ORIGIN: string;
+
+  /** Secure session cookie. True unless NODE_ENV=development. Production refuses false. */
+  @IsOptional()
+  @Transform(({ obj }: { obj: Record<string, unknown> }) =>
+    obj.COOKIE_SECURE === 'true'
+      ? true
+      : obj.COOKIE_SECURE === 'false'
+        ? false
+        : obj.COOKIE_SECURE,
+  )
+  @IsBoolean()
+  COOKIE_SECURE: boolean;
+
   /** Parity routes answer 404 until the parity release. Off when missing. */
   @IsOptional()
   @Transform(({ obj }: { obj: Record<string, unknown> }) =>
@@ -102,5 +122,8 @@ export function validateEnv(config: Record<string, unknown>): Env {
   const env = plainToInstance(Env, config, { enableImplicitConversion: true });
   const errors = validateSync(env, { skipMissingProperties: false });
   if (errors.length > 0) throw new Error(errors.toString());
+  env.COOKIE_SECURE ??= env.NODE_ENV !== Environment.Development;
+  if (env.NODE_ENV === Environment.Production && !env.COOKIE_SECURE)
+    throw new Error('COOKIE_SECURE=false is refused when NODE_ENV=production');
   return env;
 }

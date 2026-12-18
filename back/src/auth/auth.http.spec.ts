@@ -1,0 +1,653 @@
+import { createHash } from 'node:crypto';
+import {
+  Controller,
+  Get,
+  Global,
+  INestApplication,
+  Module,
+  Req,
+} from '@nestjs/common';
+import { ConfigModule } from '@nestjs/config';
+import { Test } from '@nestjs/testing';
+import request from 'supertest';
+import { App } from 'supertest/types';
+import { setupApp } from '../app.setup';
+import { PrismaService } from '../prisma/prisma.service';
+import { AuthModule } from './auth.module';
+import type { AuthRequest } from './auth.types';
+import { hashPassword } from './password';
+import { Public } from './public.decorator';
+
+const ORIGIN = 'http://localhost';
+const PASSWORD = 'correct horse battery';
+const sha256 = (text: string) =>
+  createHash('sha256').update(text).digest('hex');
+const hoursAgo = (h: number) => new Date(Date.now() - h * 3_600_000);
+const hoursAhead = (h: number) => new Date(Date.now() + h * 3_600_000);
+
+interface UserRow {
+  id: number;
+  email: string;
+  firstName: string;
+  lastName: string;
+  passwordHash: string;
+  globalRole: string;
+  active: boolean;
+  mustChangePassword: boolean;
+  temporaryPasswordExpiresAt: Date | null;
+  lastLoginAt: Date | null;
+}
+interface SessionRow {
+  id: string;
+  userId: number;
+  createdAt: Date;
+  lastSeenAt: Date;
+  expiresAt: Date;
+}
+interface JournalRow {
+  action: string;
+  authorId?: number;
+  targetType?: string;
+  targetId?: number;
+  createdAt?: Date;
+}
+type Where = Record<string, unknown>;
+type Json = Record<string, unknown>;
+
+/** Does the row fit a Prisma `where` (a value, or `lte`, `gte` or `not`)? */
+function match(row: object, where: Where): boolean {
+  return Object.entries(where).every(([key, want]) => {
+    const value = (row as Json)[key];
+    if (typeof want !== 'object' || want === null || want instanceof Date) {
+      return value === want;
+    }
+    const c = want as { lte?: Date; gte?: Date; not?: unknown };
+    if (c.lte) return (value as Date) <= c.lte;
+    if (c.gte) return (value as Date) >= c.gte;
+    return value !== c.not;
+  });
+}
+
+/** In-memory tables with only the Prisma calls the auth code makes. */
+function fakePrisma() {
+  const db = {
+    users: [] as UserRow[],
+    sessions: [] as SessionRow[],
+    journal: [] as JournalRow[],
+    admins: [] as object[],
+    memberships: [] as object[],
+  };
+  const prisma = {
+    db,
+    user: {
+      findUnique: ({ where }: { where: Where }) =>
+        Promise.resolve(db.users.find((u) => match(u, where)) ?? null),
+      findUniqueOrThrow: ({ where }: { where: Where }) =>
+        Promise.resolve(db.users.find((u) => match(u, where))!),
+      update: ({ where, data }: { where: Where; data: Partial<UserRow> }) =>
+        Promise.resolve(
+          Object.assign(
+            db.users.find((u) => match(u, where))!,
+            data,
+          ),
+        ),
+    },
+    session: {
+      findUnique: ({ where }: { where: Where }) => {
+        const s = db.sessions.find((x) => match(x, where));
+        return Promise.resolve(
+          s ? { ...s, user: db.users.find((u) => u.id === s.userId) } : null,
+        );
+      },
+      create: ({ data }: { data: Partial<SessionRow> }) => {
+        const row = {
+          createdAt: new Date(),
+          lastSeenAt: new Date(),
+          ...data,
+        } as SessionRow;
+        db.sessions.push(row);
+        return Promise.resolve(row);
+      },
+      updateMany: ({
+        where,
+        data,
+      }: {
+        where: Where;
+        data: Partial<SessionRow>;
+      }) => {
+        const rows = db.sessions.filter((x) => match(x, where));
+        rows.forEach((row) => Object.assign(row, data));
+        return Promise.resolve({ count: rows.length });
+      },
+      deleteMany: ({ where }: { where: Where }) => {
+        const gone = db.sessions.filter((s) => match(s, where));
+        db.sessions = db.sessions.filter((s) => !gone.includes(s));
+        return Promise.resolve({ count: gone.length });
+      },
+    },
+    journalEntry: {
+      create: ({ data }: { data: JournalRow }) => {
+        db.journal.push({ createdAt: new Date(), ...data });
+        return Promise.resolve();
+      },
+      count: ({ where }: { where: Where }) =>
+        Promise.resolve(db.journal.filter((j) => match(j, where)).length),
+    },
+    regionAdmin: { findMany: () => Promise.resolve(db.admins) },
+    networkMembership: { findMany: () => Promise.resolve(db.memberships) },
+    $transaction: (calls: Promise<unknown>[]) => Promise.all(calls),
+  };
+  return prisma;
+}
+
+@Controller('demo')
+class DemoController {
+  @Get('closed')
+  closed() {
+    return 'closed';
+  }
+
+  @Public()
+  @Get('open')
+  open(@Req() req: AuthRequest) {
+    return { user: req.user?.email ?? null };
+  }
+}
+
+describe('Authentication (HTTP)', () => {
+  let app: INestApplication<App>;
+  let prisma: ReturnType<typeof fakePrisma>;
+  let hash: string;
+
+  const user = (over: Partial<UserRow> = {}): UserRow => ({
+    id: 1,
+    email: 'ada@example.fr',
+    firstName: 'Ada',
+    lastName: 'Lovelace',
+    passwordHash: hash,
+    globalRole: 'NONE',
+    active: true,
+    mustChangePassword: false,
+    temporaryPasswordExpiresAt: null,
+    lastLoginAt: null,
+    ...over,
+  });
+  /** A session of user 1: returns the cookie value to send. */
+  const session = (over: Partial<SessionRow> = {}) => {
+    const token = `token-${prisma.db.sessions.length}`;
+    prisma.db.sessions.push({
+      id: sha256(token),
+      userId: 1,
+      createdAt: new Date(),
+      lastSeenAt: new Date(),
+      expiresAt: hoursAhead(8),
+      ...over,
+    });
+    return `solalim_sid=${token}`;
+  };
+  const http = () => request(app.getHttpServer());
+  const post = (path: string, cookie?: string) => {
+    const r = http().post(path).set('Origin', ORIGIN);
+    return cookie ? r.set('Cookie', cookie) : r;
+  };
+
+  beforeAll(async () => {
+    hash = await hashPassword(PASSWORD);
+  });
+
+  beforeEach(async () => {
+    prisma = fakePrisma();
+    @Global()
+    @Module({
+      providers: [{ provide: PrismaService, useValue: prisma }],
+      exports: [PrismaService],
+    })
+    class FakePrismaModule {}
+    const module = await Test.createTestingModule({
+      imports: [
+        ConfigModule.forRoot({
+          isGlobal: true,
+          ignoreEnvFile: true,
+          load: [() => ({ APP_ORIGIN: ORIGIN, COOKIE_SECURE: false })],
+        }),
+        FakePrismaModule,
+        AuthModule,
+      ],
+      controllers: [DemoController],
+    }).compile();
+    app = module.createNestApplication();
+    setupApp(app);
+    await app.init();
+  });
+
+  afterEach(() => app.close());
+
+  describe('POST /auth/login', () => {
+    it('opens a session: cookie, no-store, no hash, only the hash of the token stored', async () => {
+      prisma.db.users.push(user());
+      prisma.db.memberships.push({
+        networkId: 4,
+        network: { name: 'Réseau' },
+        isBuyer: true,
+        isCandidate: false,
+        isProducer: false,
+        isReferent: true,
+        isRegulator: false,
+        validFrom: new Date('2026-01-01'),
+      });
+
+      const res = await post('/auth/login')
+        .send({ email: ' ADA@Example.fr ', password: PASSWORD })
+        .expect(200);
+
+      expect(res.body).toEqual({
+        id: 1,
+        email: 'ada@example.fr',
+        firstName: 'Ada',
+        lastName: 'Lovelace',
+        globalRole: 'NONE',
+        mustChangePassword: false,
+        regions: [],
+        memberships: [
+          {
+            networkId: 4,
+            networkName: 'Réseau',
+            roles: ['BUYER', 'REFERENT'],
+            validFrom: '2026-01-01T00:00:00.000Z',
+          },
+        ],
+      });
+      expect(JSON.stringify(res.body)).not.toMatch(/scrypt\$|passwordHash/);
+      expect(res.headers['cache-control']).toBe('no-store');
+      const cookie = String(res.headers['set-cookie']);
+      expect(cookie).toMatch(
+        /^solalim_sid=[\w-]{43}; HttpOnly; SameSite=Lax; Path=\/; Max-Age=604800$/,
+      );
+      const token = /solalim_sid=([^;]+)/.exec(cookie)![1];
+      expect(prisma.db.sessions.map((s) => s.id)).toEqual([sha256(token)]);
+      expect(prisma.db.users[0].lastLoginAt).toBeInstanceOf(Date);
+      expect(prisma.db.journal).toMatchObject([
+        { action: 'LOGIN_OK', authorId: 1 },
+      ]);
+    });
+
+    it('answers the same 401 for a wrong password, an unknown address and a disabled account', async () => {
+      prisma.db.users.push(
+        user(),
+        user({ id: 2, email: 'off@example.fr', active: false }),
+      );
+      const bodies = [];
+      for (const body of [
+        { email: 'ada@example.fr', password: 'wrong password!' },
+        { email: 'nobody@example.fr', password: PASSWORD },
+        { email: 'off@example.fr', password: PASSWORD },
+      ]) {
+        const res = await post('/auth/login').send(body).expect(401);
+        expect(res.headers['set-cookie']).toBeUndefined();
+        bodies.push(res.body);
+      }
+      expect(new Set(bodies.map((b) => JSON.stringify(b))).size).toBe(1);
+      expect(bodies[0]).toMatchObject({
+        statusCode: 401,
+        message: 'Invalid credentials',
+      });
+      // Only accounts that exist are written, by their id.
+      expect(prisma.db.journal).toMatchObject([
+        { action: 'LOGIN_FAILED', targetType: 'User', targetId: 1 },
+        { action: 'LOGIN_FAILED', targetType: 'User', targetId: 2 },
+      ]);
+      expect(prisma.db.sessions).toEqual([]);
+    });
+
+    it('writes at most 100 refused logins a day for one account', async () => {
+      prisma.db.users.push(user());
+      for (let i = 0; i < 100; i++) {
+        prisma.db.journal.push({
+          action: 'LOGIN_FAILED',
+          targetId: 1,
+          createdAt: hoursAgo(1),
+        });
+      }
+      await post('/auth/login')
+        .send({ email: 'ada@example.fr', password: 'wrong password!' })
+        .expect(401);
+      expect(prisma.db.journal).toHaveLength(100);
+    });
+
+    it('says the temporary password expired only when the password is right', async () => {
+      prisma.db.users.push(
+        user({
+          mustChangePassword: true,
+          temporaryPasswordExpiresAt: hoursAgo(1),
+        }),
+      );
+      const right = await post('/auth/login')
+        .send({ email: 'ada@example.fr', password: PASSWORD })
+        .expect(401);
+      expect(right.body).toMatchObject({
+        message: 'Temporary password expired',
+        code: 'TEMP_PASSWORD_EXPIRED',
+      });
+      const wrong = await post('/auth/login')
+        .send({ email: 'ada@example.fr', password: 'wrong password!' })
+        .expect(401);
+      expect((wrong.body as Json).message).toBe('Invalid credentials');
+      expect(prisma.db.sessions).toEqual([]);
+    });
+
+    it('logs in with a valid temporary password and says the change is required', async () => {
+      prisma.db.users.push(
+        user({
+          mustChangePassword: true,
+          temporaryPasswordExpiresAt: hoursAhead(24),
+        }),
+      );
+      const res = await post('/auth/login')
+        .send({ email: 'ada@example.fr', password: PASSWORD })
+        .expect(200);
+      expect((res.body as Json).mustChangePassword).toBe(true);
+    });
+
+    it('removes the expired sessions of everybody', async () => {
+      prisma.db.users.push(user());
+      session({ expiresAt: hoursAgo(1) });
+      await post('/auth/login')
+        .send({ email: 'ada@example.fr', password: PASSWORD })
+        .expect(200);
+      expect(prisma.db.sessions).toHaveLength(1);
+    });
+
+    it('rejects a bad body field by field and an unknown field', async () => {
+      const res = await post('/auth/login')
+        .send({ email: 'nope', password: '' })
+        .expect(400);
+      expect((res.body as Json).message).toEqual(
+        expect.arrayContaining([
+          'email must be an email',
+          'password should not be empty',
+        ]),
+      );
+      await post('/auth/login')
+        .send({ email: 'a@b.fr', password: 'x', admin: true })
+        .expect(400);
+    });
+  });
+
+  describe('busy server', () => {
+    it('answers 503 with Retry-After when two hashes already run, on login and on password', async () => {
+      prisma.db.users.push(user());
+      const cookie = session();
+      const busy = [hashPassword('a'), hashPassword('b')];
+      const login = await post('/auth/login')
+        .send({ email: 'ada@example.fr', password: PASSWORD })
+        .expect(503);
+      const password = await post('/auth/password', cookie)
+        .send({
+          currentPassword: PASSWORD,
+          newPassword: 'a brand new password',
+        })
+        .expect(503);
+      for (const res of [login, password]) {
+        expect(res.body).toMatchObject({
+          message: 'Server busy',
+          code: 'SERVER_BUSY',
+        });
+        expect(res.headers['retry-after']).toBe('2');
+      }
+      expect(prisma.db.users[0].passwordHash).toBe(hash);
+      await Promise.all(busy);
+    });
+  });
+
+  describe('headers and previous session', () => {
+    it('sends no-store on refused requests too', async () => {
+      expect(
+        (await http().get('/auth/me').expect(401)).headers['cache-control'],
+      ).toBe('no-store');
+      expect(
+        (await http().post('/auth/login').expect(403)).headers['cache-control'],
+      ).toBe('no-store');
+    });
+
+    it('ends the session of the cookie sent with the login', async () => {
+      prisma.db.users.push(user());
+      const old = session();
+      await post('/auth/login', old)
+        .send({ email: 'ada@example.fr', password: PASSWORD })
+        .expect(200);
+      expect(prisma.db.sessions).toHaveLength(1);
+      await http().get('/auth/me').set('Cookie', old).expect(401);
+    });
+  });
+
+  describe('origin check', () => {
+    it('refuses a write without Origin or from another site, before anything else', async () => {
+      for (const set of [undefined, 'https://evil.example', 'null']) {
+        const r = http()
+          .post('/auth/login')
+          .send({ email: 'x', password: 'y' });
+        const res = await (set ? r.set('Origin', set) : r).expect(403);
+        expect(res.body).toMatchObject({
+          message: 'Invalid origin',
+          code: 'INVALID_ORIGIN',
+        });
+      }
+      await http().post('/auth/logout').expect(403);
+    });
+
+    it('does not ask for Origin on a read', async () => {
+      await http().get('/demo/open').expect(200);
+    });
+  });
+
+  describe('session guard', () => {
+    it('closes every route that is not public', async () => {
+      await http().get('/demo/closed').expect(401);
+      await http().get('/auth/me').expect(401);
+      await http()
+        .get('/demo/closed')
+        .set('Cookie', 'solalim_sid=forged')
+        .expect(401);
+    });
+
+    it('lets a session through and reads it on a public route', async () => {
+      prisma.db.users.push(user());
+      const cookie = session();
+      await http().get('/demo/closed').set('Cookie', cookie).expect(200);
+      expect(
+        (await http().get('/demo/open').set('Cookie', cookie)).body,
+      ).toEqual({ user: 'ada@example.fr' });
+      expect(
+        (
+          await http()
+            .get('/demo/open')
+            .set('Cookie', 'solalim_sid=forged')
+            .expect(200)
+        ).body,
+      ).toEqual({
+        user: null,
+      });
+    });
+
+    it('refuses an idle, an old, a disabled and a temporary-password-expired session', async () => {
+      prisma.db.users.push(
+        user(),
+        user({ id: 2, email: 'off@example.fr', active: false }),
+        user({
+          id: 3,
+          email: 'tmp@example.fr',
+          mustChangePassword: true,
+          temporaryPasswordExpiresAt: hoursAgo(1),
+        }),
+      );
+      const cookies = [
+        session({ expiresAt: hoursAgo(1) }),
+        session({ createdAt: new Date(Date.now() - 8 * 86_400_000) }),
+        session({ userId: 2 }),
+        session({ userId: 3 }),
+      ];
+      for (const cookie of cookies)
+        await http().get('/auth/me').set('Cookie', cookie).expect(401);
+    });
+
+    it('slides the idle time at most once a minute and never past 7 days', async () => {
+      prisma.db.users.push(user());
+      const fresh = session({ lastSeenAt: new Date(Date.now() - 10_000) });
+      const before = { ...prisma.db.sessions[0] };
+      await http().get('/auth/me').set('Cookie', fresh).expect(200);
+      expect(prisma.db.sessions[0]).toEqual(before);
+
+      const stale = session({
+        lastSeenAt: hoursAgo(1),
+        expiresAt: hoursAhead(2),
+      });
+      await http().get('/auth/me').set('Cookie', stale).expect(200);
+      expect(prisma.db.sessions[1].expiresAt.getTime()).toBeGreaterThan(
+        Date.now() + 7.9 * 3_600_000,
+      );
+
+      const old = session({
+        createdAt: new Date(Date.now() - 6.9 * 86_400_000),
+        lastSeenAt: hoursAgo(1),
+        expiresAt: hoursAhead(2),
+      });
+      await http().get('/auth/me').set('Cookie', old).expect(200);
+      expect(prisma.db.sessions[2].expiresAt.getTime()).toBeLessThan(
+        Date.now() + 3 * 3_600_000,
+      );
+    });
+
+    it('with a temporary password only /auth/me, /auth/password and logout work', async () => {
+      prisma.db.users.push(
+        user({
+          mustChangePassword: true,
+          temporaryPasswordExpiresAt: hoursAhead(24),
+        }),
+      );
+      const cookie = session();
+      const res = await http()
+        .get('/demo/closed')
+        .set('Cookie', cookie)
+        .expect(403);
+      expect(res.body).toMatchObject({
+        message: 'Password change required',
+        code: 'PASSWORD_CHANGE_REQUIRED',
+      });
+      const me = await http().get('/auth/me').set('Cookie', cookie).expect(200);
+      expect((me.body as Json).mustChangePassword).toBe(true);
+      expect(
+        (await http().get('/demo/open').set('Cookie', cookie)).body,
+      ).toEqual({ user: null });
+      await post('/auth/logout', cookie).expect(204);
+    });
+  });
+
+  describe('POST /auth/password', () => {
+    const change = (cookie: string, body: object) =>
+      post('/auth/password', cookie).send(body);
+
+    it('changes the password, ends the temporary state and closes the other sessions only', async () => {
+      prisma.db.users.push(
+        user({
+          mustChangePassword: true,
+          temporaryPasswordExpiresAt: hoursAhead(24),
+        }),
+      );
+      const mine = session();
+      session();
+      session({ userId: 2 });
+
+      await change(mine, {
+        currentPassword: PASSWORD,
+        newPassword: 'a brand new password',
+      }).expect(204);
+
+      expect(prisma.db.users[0]).toMatchObject({
+        mustChangePassword: false,
+        temporaryPasswordExpiresAt: null,
+      });
+      expect(prisma.db.users[0].passwordHash).toMatch(/^scrypt\$65536\$8\$2\$/);
+      expect(prisma.db.sessions.map((s) => s.userId).sort()).toEqual([1, 2]);
+      await http().get('/auth/me').set('Cookie', mine).expect(200);
+      expect(prisma.db.journal).toMatchObject([
+        { action: 'PASSWORD_CHANGED', authorId: 1 },
+      ]);
+      // The new password works.
+      await post('/auth/login')
+        .send({ email: 'ada@example.fr', password: 'a brand new password' })
+        .expect(200);
+    });
+
+    it('refuses with the exact texts of the contract', async () => {
+      prisma.db.users.push(user());
+      const cookie = session();
+      const message = async (body: object) =>
+        ((await change(cookie, body).expect(400)).body as Json).message;
+      expect(
+        await message({
+          currentPassword: 'not the one!!',
+          newPassword: 'a brand new password',
+        }),
+      ).toEqual(['currentPassword is incorrect']);
+      expect(
+        await message({
+          currentPassword: PASSWORD,
+          newPassword: ' ADA@example.fr',
+        }),
+      ).toEqual(['newPassword must be different from the email']);
+      expect(
+        await message({ currentPassword: PASSWORD, newPassword: PASSWORD }),
+      ).toEqual(['newPassword must be different from the current password']);
+      expect(
+        await message({ currentPassword: PASSWORD, newPassword: 'short' }),
+      ).toEqual(['newPassword must be longer than or equal to 12 characters']);
+      expect(prisma.db.users[0].passwordHash).toBe(hash);
+    });
+
+    it('needs a session and the right origin', async () => {
+      await post('/auth/password')
+        .send({ currentPassword: 'x', newPassword: 'y'.repeat(12) })
+        .expect(401);
+      await http().post('/auth/password').send({}).expect(403);
+    });
+  });
+
+  describe('POST /auth/logout', () => {
+    it('deletes the session, clears the cookie and writes the journal', async () => {
+      prisma.db.users.push(user());
+      const res = await post('/auth/logout', session()).expect(204);
+      expect(String(res.headers['set-cookie'])).toMatch(
+        /^solalim_sid=; HttpOnly; SameSite=Lax; Path=\/; Max-Age=0$/,
+      );
+      expect(prisma.db.sessions).toEqual([]);
+      expect(prisma.db.journal).toMatchObject([
+        { action: 'LOGOUT', authorId: 1 },
+      ]);
+    });
+
+    it('works without a session', async () => {
+      const res = await post('/auth/logout').expect(204);
+      expect(String(res.headers['set-cookie'])).toContain('Max-Age=0');
+    });
+  });
+
+  it('gives a regional admin their regions', async () => {
+    prisma.db.users.push(user({ globalRole: 'REGIONAL_ADMIN' }));
+    prisma.db.admins.push({
+      region: {
+        id: 5,
+        code: '76',
+        name: 'Occitanie',
+        open: false,
+        openedAt: null,
+      },
+    });
+    const res = await http()
+      .get('/auth/me')
+      .set('Cookie', session())
+      .expect(200);
+    expect((res.body as Json).regions).toEqual([
+      { id: 5, code: '76', name: 'Occitanie', open: false, openedAt: null },
+    ]);
+  });
+});

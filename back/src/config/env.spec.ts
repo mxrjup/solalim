@@ -16,6 +16,7 @@ const valid = {
   MINIO_ROOT_PASSWORD: 'minio-password',
   MINIO_BUCKET: 'network',
   MINIO_PUBLIC_URL: '/image',
+  APP_ORIGIN: 'http://localhost',
 };
 
 describe('validateEnv', () => {
@@ -36,6 +37,28 @@ describe('validateEnv', () => {
     expect(() => validateEnv({ ...valid, FEATURE_PARITE: 'yes' })).toThrow(
       /FEATURE_PARITE/,
     );
+  });
+
+  it('checks APP_ORIGIN and the secure cookie flag', () => {
+    expect(() => validateEnv({ ...valid, APP_ORIGIN: 'http://a.fr/' })).toThrow(
+      /APP_ORIGIN/,
+    );
+    expect(() => validateEnv({ ...valid, APP_ORIGIN: 'https://A.fr' })).toThrow(
+      /APP_ORIGIN/,
+    );
+    expect(() => validateEnv({ ...valid, APP_ORIGIN: 'localhost' })).toThrow(
+      /APP_ORIGIN/,
+    );
+    expect(
+      validateEnv({ ...valid, APP_ORIGIN: 'https://a.fr:8443' }),
+    ).toBeTruthy();
+    expect(validateEnv(valid).COOKIE_SECURE).toBe(true);
+    expect(
+      validateEnv({ ...valid, NODE_ENV: 'development' }).COOKIE_SECURE,
+    ).toBe(false);
+    expect(() =>
+      validateEnv({ ...valid, NODE_ENV: 'production', COOKIE_SECURE: 'false' }),
+    ).toThrow(/COOKIE_SECURE/);
   });
 
   it('fails when a variable is missing', () => {
