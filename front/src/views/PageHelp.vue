@@ -52,7 +52,7 @@
 
       <h3>Se connecter</h3>
       <ol>
-        <li>Cliquez sur « Connexion » en haut de l'écran.</li>
+        <li>Cliquez sur « Connexion » en haut de l'écran (dans le menu sur téléphone).</li>
         <li>Écrivez votre adresse e-mail et votre mot de passe.</li>
         <li>Cliquez sur « Se connecter ».</li>
       </ol>
@@ -65,19 +65,25 @@
       <ol>
         <li>L'administrateur vous donne un mot de passe temporaire.</li>
         <li>Après la connexion, la page « Changer mon mot de passe » s'ouvre.</li>
-        <li>Écrivez le mot de passe temporaire, puis deux fois votre nouveau mot de passe.</li>
+        <li>
+          Écrivez le mot de passe temporaire dans « Mot de passe actuel », puis deux fois votre
+          nouveau mot de passe.
+        </li>
         <li>Le nouveau mot de passe a 12 caractères au moins.</li>
         <li>Cliquez sur « Enregistrer ».</li>
       </ol>
       <p>Les autres pages restent fermées tant que le mot de passe temporaire n'est pas changé.</p>
 
       <h3>Se déconnecter</h3>
-      <p>Cliquez sur « Déconnexion » en haut de l'écran. Faites-le sur un ordinateur partagé.</p>
+      <p>
+        Cliquez sur « Déconnexion » en haut de l'écran (dans le menu sur téléphone). Sur un
+        ordinateur partagé, déconnectez-vous toujours.
+      </p>
     </section>
 
     <section id="gerer" aria-labelledby="gerer-titre">
       <h2 id="gerer-titre">Pour gérer les réseaux</h2>
-      <p>Pour créer, modifier ou supprimer un réseau, connectez-vous d'abord.</p>
+      <p>Pour enregistrer ou supprimer un réseau, vous devez être connecté.</p>
 
       <h3>Créer un réseau</h3>
       <ol>
