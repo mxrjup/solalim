@@ -124,13 +124,26 @@ export class UserService {
             authorId: caller.id,
             targetType: 'User',
             targetId: created.id,
-            details: { globalRole },
+            // Counts, never the values: the journal keeps no personal data.
+            details: {
+              globalRole,
+              regions: regionIds.length,
+              referentNetworks: networkIds.length,
+            },
           },
         });
         return created;
       });
     } catch (error) {
-      throw emailTaken(error) ?? error;
+      // P2003: a network was deleted between the check and the write.
+      throw (
+        emailTaken(error) ??
+        (prismaCode(error) === 'P2003'
+          ? new BadRequestException([
+              'referentNetworkIds must only contain existing networks',
+            ])
+          : error)
+      );
     }
     return { user: toUserDto(user), temporaryPassword: password };
   }
@@ -184,64 +197,81 @@ export class UserService {
     }
 
     const managed = this.permissions.managedNetworks(caller);
-    return this.prisma.$transaction(async (tx) => {
-      if (roleChanged && globalRole !== 'NATIONAL_ADMIN')
-        await this.assertNotLastNational(tx, target);
-      await tx.user
-        .update({
-          where: { id },
-          data: {
-            email: dto.email,
-            firstName: dto.firstName,
-            lastName: dto.lastName,
-            // Written only when it changes: an older value never undoes a promotion made meanwhile.
-            globalRole: roleChanged ? globalRole : undefined,
-          },
-        })
-        // The only unique column written here is the address.
-        .catch((error: unknown) => {
-          throw emailTaken(error) ?? error;
-        });
-      if (roleChanged || regionsChanged) {
-        await tx.regionAdmin.deleteMany({ where: { userId: id } });
-        await tx.regionAdmin.createMany({
-          data: regionIds.map((regionId) => ({ userId: id, regionId })),
-        });
-      }
-      if (networkIds)
-        // Two requests at once on the same network: the partial unique index of the memberships refuses the second.
-        await this.setReferents(tx, id, managed, networkIds).catch(
-          (error: unknown) => {
-            throw error instanceof Prisma.PrismaClientKnownRequestError &&
-              error.code === 'P2002'
-              ? coded(
-                  409,
-                  'The memberships changed meanwhile, try again',
-                  'Conflict',
-                  'CONCURRENT_CHANGE',
-                )
-              : error;
-          },
+    return this.prisma
+      .$transaction(async (tx) => {
+        if (roleChanged && globalRole !== 'NATIONAL_ADMIN')
+          await this.assertNotLastNational(tx, target);
+        await tx.user
+          .update({
+            where: { id },
+            data: {
+              email: dto.email,
+              firstName: dto.firstName,
+              lastName: dto.lastName,
+              // Written only when it changes: an older value never undoes a promotion made meanwhile.
+              globalRole: roleChanged ? globalRole : undefined,
+            },
+          })
+          // The only unique column written here is the address.
+          .catch((error: unknown) => {
+            throw emailTaken(error) ?? error;
+          });
+        if (roleChanged || regionsChanged) {
+          await tx.regionAdmin.deleteMany({ where: { userId: id } });
+          await tx.regionAdmin.createMany({
+            data: regionIds.map((regionId) => ({ userId: id, regionId })),
+          });
+        }
+        if (networkIds)
+          // Two requests at once on the same network: the partial unique index of the memberships refuses the second.
+          await this.setReferents(tx, id, managed, networkIds).catch(
+            (error: unknown) => {
+              throw error instanceof Prisma.PrismaClientKnownRequestError &&
+                error.code === 'P2002'
+                ? coded(
+                    409,
+                    'The memberships changed meanwhile, try again',
+                    'Conflict',
+                    'CONCURRENT_CHANGE',
+                  )
+                : error;
+            },
+          );
+        // A new address ends the sessions: the old one may not be the owner's any more.
+        if (dto.email !== undefined && dto.email !== target.email)
+          await tx.session.deleteMany({ where: { userId: id } });
+        // Only the names of the fields that changed, never their values. Nothing changed: no line.
+        const changed = [
+          dto.email !== undefined && dto.email !== target.email && 'email',
+          dto.firstName !== undefined &&
+            dto.firstName !== target.firstName &&
+            'firstName',
+          dto.lastName !== undefined &&
+            dto.lastName !== target.lastName &&
+            'lastName',
+          roleChanged && 'globalRole',
+          regionsChanged && 'regions',
+          networkIds && 'referentNetworks',
+        ].filter((k): k is string => typeof k === 'string');
+        if (changed.length)
+          await tx.journalEntry.create({
+            data: {
+              action: 'USER_UPDATED',
+              authorId: caller.id,
+              targetType: 'User',
+              targetId: id,
+              details: { changed },
+            },
+          });
+        return toUserDto(
+          await tx.user.findUniqueOrThrow({
+            where: { id },
+            include: include(managed),
+          }),
         );
-      // A new address ends the sessions: the old one may not be the owner's any more.
-      if (dto.email !== undefined && dto.email !== target.email)
-        await tx.session.deleteMany({ where: { userId: id } });
-      await tx.journalEntry.create({
-        data: {
-          action: 'USER_UPDATED',
-          authorId: caller.id,
-          targetType: 'User',
-          targetId: id,
-          details: roleChanged ? { globalRole } : undefined,
-        },
-      });
-      return toUserDto(
-        await tx.user.findUniqueOrThrow({
-          where: { id },
-          include: include(managed),
-        }),
-      );
-    });
+        // Up to 400 membership writes: more than the default 5 s.
+      }, TRANSACTION_OPTIONS)
+      .catch(notFoundIfGone);
   }
 
   /** Stops the account: no login, no session. Reversible; remembers who did it (a national admin's act is undone by a national admin only). */
@@ -256,19 +286,23 @@ export class UserService {
       target.deactivatedBy?.globalRole !== 'NATIONAL_ADMIN'
     )
       await this.prisma.$transaction(async (tx) => {
-        await tx.user.update({
-          where: { id },
+        const { count } = await tx.user.updateMany({
+          where: { id, active: false },
           data: { deactivatedById: caller.id },
         });
+        assertWritten(count);
         await this.log(tx, 'USER_DEACTIVATED', caller, id);
       });
     if (target.active)
       await this.prisma.$transaction(async (tx) => {
         await this.assertNotLastNational(tx, target);
-        await tx.user.update({
-          where: { id },
+        // Only if still active: two calls at once must not overwrite a reactivation made meanwhile.
+        // The role read above decided whether the last national admin needs a check: it must still hold.
+        const { count } = await tx.user.updateMany({
+          where: { id, active: true, globalRole: target.globalRole },
           data: { active: false, deactivatedById: caller.id },
         });
+        assertWritten(count);
         await tx.session.deleteMany({ where: { userId: id } });
         await this.log(tx, 'USER_DEACTIVATED', caller, id);
       });
@@ -286,10 +320,12 @@ export class UserService {
       this.permissions.assertNational(caller);
     if (!target.active)
       await this.prisma.$transaction(async (tx) => {
-        await tx.user.update({
-          where: { id },
+        // Only if nobody took the stop over meanwhile: the right to undo it was decided on what was read.
+        const { count } = await tx.user.updateMany({
+          where: { id, active: false, deactivatedById: target.deactivatedById },
           data: { active: true, deactivatedById: null },
         });
+        assertWritten(count);
         await this.log(tx, 'USER_ACTIVATED', caller, id);
       });
     return this.get(caller, id);
@@ -306,18 +342,22 @@ export class UserService {
     const target = await this.managed(caller, id);
     if (target.id === caller.id)
       throw selfAction('You cannot reset your own password here');
+    // A regional admin must not learn the password of an account a national admin stopped.
+    if (!target.active) this.permissions.assertNational(caller);
     const password = temporaryPassword();
     const passwordHash = await hashPassword(password);
     const expires = temporaryPasswordExpiry();
     await this.prisma.$transaction(async (tx) => {
-      await tx.user.update({
-        where: { id },
+      // Same state as read: a stop or a promotion made meanwhile must not hand a password to the caller.
+      const { count } = await tx.user.updateMany({
+        where: { id, active: target.active, globalRole: target.globalRole },
         data: {
           passwordHash,
           mustChangePassword: true,
           temporaryPasswordExpiresAt: expires,
         },
       });
+      assertWritten(count);
       await tx.session.deleteMany({ where: { userId: id } });
       await this.log(tx, 'USER_PASSWORD_RESET', caller, id);
     });
@@ -335,15 +375,17 @@ export class UserService {
     this.permissions.assertNational(caller);
     const target = await this.managed(caller, id);
     if (target.id === caller.id) throw selfAction('You cannot delete yourself');
-    await this.prisma.$transaction(async (tx) => {
-      await this.assertNotLastNational(tx, target);
-      await tx.journalEntry.updateMany({
-        where: { targetType: 'User', targetId: id },
-        data: { details: Prisma.DbNull },
-      });
-      await tx.user.delete({ where: { id } });
-      await this.log(tx, 'USER_DELETED', caller, id);
-    });
+    await this.prisma
+      .$transaction(async (tx) => {
+        await this.assertNotLastNational(tx, target);
+        await tx.journalEntry.updateMany({
+          where: { targetType: 'User', targetId: id },
+          data: { details: Prisma.DbNull },
+        });
+        await tx.user.delete({ where: { id } });
+        await this.log(tx, 'USER_DELETED', caller, id);
+      })
+      .catch(notFoundIfGone);
   }
 
   /** The account in the perimeter of the caller, or 404. */
@@ -488,6 +530,31 @@ export class UserService {
         await change(row.networkId, row, false);
   }
 }
+
+const prismaCode = (error: unknown) =>
+  error instanceof Prisma.PrismaClientKnownRequestError
+    ? error.code
+    : undefined;
+
+/** P2025: the account disappeared between the read and the write: 404, not 500. */
+const notFoundIfGone = (error: unknown): never => {
+  throw prismaCode(error) === 'P2025'
+    ? new NotFoundException('User not found')
+    : error;
+};
+
+/** The write is guarded by the state that was read: 0 rows means someone changed the account meanwhile. */
+const assertWritten = (count: number): void => {
+  if (count !== 1)
+    throw coded(
+      409,
+      'The account changed meanwhile, try again',
+      'Conflict',
+      'CONCURRENT_CHANGE',
+    );
+};
+
+const TRANSACTION_OPTIONS = { timeout: 30_000 };
 
 const sameSet = (a: number[], b: number[]) =>
   new Set(a).size === new Set(b).size && a.every((x) => b.includes(x));
