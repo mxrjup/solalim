@@ -35,6 +35,35 @@ describe('useNetworkStore', () => {
       expect(store.error).toBeNull()
     })
 
+    it('asks only the networks of the chosen region', async () => {
+      mockedApi.getPage.mockResolvedValue({ items: [], total: 0, pageSize: 10 })
+      const store = useNetworkStore()
+      store.region = '76'
+
+      await store.fetchNetworks(1)
+
+      expect(mockedApi.getPage).toHaveBeenCalledWith(1, '76')
+    })
+
+    it('keeps the answer of the last call when an older one comes late', async () => {
+      let slow!: (v: {
+        items: ReturnType<typeof network>[]
+        total: number
+        pageSize: number
+      }) => void
+      mockedApi.getPage
+        .mockReturnValueOnce(new Promise((r) => (slow = r)))
+        .mockResolvedValueOnce({ items: [network(2)], total: 1, pageSize: 10 })
+      const store = useNetworkStore()
+
+      const old = store.fetchNetworks(1)
+      await store.fetchNetworks(1)
+      slow({ items: [network(1)], total: 1, pageSize: 10 })
+      await old
+
+      expect(store.networks).toEqual([network(2)])
+    })
+
     it('has a next page only before the last one', async () => {
       const store = useNetworkStore()
       mockedApi.getPage.mockResolvedValue({ items: [network(1)], total: 20, pageSize: 10 })
@@ -53,7 +82,7 @@ describe('useNetworkStore', () => {
 
       await store.fetchNetworks(2)
 
-      expect(mockedApi.getPage).toHaveBeenLastCalledWith(1)
+      expect(mockedApi.getPage).toHaveBeenLastCalledWith(1, undefined)
       expect(store.currentPage).toBe(1)
       expect(store.networks).toEqual([network(10)])
       expect(store.hasNextPage).toBe(false)

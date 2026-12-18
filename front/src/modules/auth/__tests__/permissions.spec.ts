@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest'
 import { can } from '../permissions'
 import { user } from './fixtures'
 
+const occitanie = { id: 5, code: '76', name: 'Occitanie', open: true, openedAt: null }
+
 describe('can (ADR 0005, section 7)', () => {
   const referentOf3 = user('NONE', [{ networkId: 3, roles: ['BUYER', 'REFERENT'] }])
 
@@ -22,12 +24,33 @@ describe('can (ADR 0005, section 7)', () => {
     expect(can(user('NONE', [{ networkId: 3, roles: ['BUYER'] }]), 'editNetwork', 3)).toBe(false)
   })
 
-  it('lets regional and national admins create, edit and delete', () => {
-    for (const role of ['REGIONAL_ADMIN', 'NATIONAL_ADMIN'] as const) {
-      expect(can(user(role), 'createNetwork')).toBe(true)
-      expect(can(user(role), 'editNetwork', 9)).toBe(true)
-      expect(can(user(role), 'deleteNetwork')).toBe(true)
+  it('lets a national admin create, edit and delete every network', () => {
+    const national = user('NATIONAL_ADMIN')
+    expect(can(national, 'createNetwork')).toBe(true)
+    expect(can(national, 'editNetwork', 9, '11')).toBe(true)
+    expect(can(national, 'deleteNetwork', 9, null)).toBe(true)
+  })
+
+  it('limits a regional admin to the networks of their regions', () => {
+    const regional = { ...user('REGIONAL_ADMIN'), regions: [occitanie] }
+    expect(can(regional, 'createNetwork')).toBe(true)
+    expect(can(regional, 'editNetwork', 9, '76')).toBe(true)
+    expect(can(regional, 'deleteNetwork', 9, '76')).toBe(true)
+    expect(can(regional, 'editNetwork', 9, '11')).toBe(false)
+    expect(can(regional, 'deleteNetwork', 9, '11')).toBe(false)
+    // No commune: outside every region.
+    expect(can(regional, 'deleteNetwork', 9, null)).toBe(false)
+    // Region unknown (router): the page opens, the back checks.
+    expect(can(regional, 'editNetwork', 9)).toBe(true)
+  })
+
+  it('lets a regional admin edit a network out of their regions where they are referent', () => {
+    const regional = {
+      ...user('REGIONAL_ADMIN', [{ networkId: 3, roles: ['REFERENT'] }]),
+      regions: [occitanie],
     }
+    expect(can(regional, 'editNetwork', 3, '11')).toBe(true)
+    expect(can(regional, 'deleteNetwork', 3, '11')).toBe(false)
   })
 
   it('opens the account pages to national and regional admins only', () => {

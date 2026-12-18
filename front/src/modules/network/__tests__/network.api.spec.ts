@@ -16,7 +16,19 @@ describe('networkApi', () => {
     const page = { items: [network(1)], total: 11, pageSize: 10 }
     http.get.mockResolvedValue({ data: page })
     await expect(networkApi.getPage(2)).resolves.toEqual(page)
-    expect(http.get).toHaveBeenCalledWith('/network/page/2')
+    expect(http.get).toHaveBeenCalledWith('/network/page/2', { params: { region: undefined } })
+  })
+
+  it('filters a page by region', async () => {
+    http.get.mockResolvedValue({ data: { items: [], total: 0, pageSize: 10 } })
+    await networkApi.getPage(1, '76')
+    expect(http.get).toHaveBeenCalledWith('/network/page/1', { params: { region: '76' } })
+  })
+
+  it('searches communes', async () => {
+    http.get.mockResolvedValue({ data: [] })
+    await networkApi.searchCommunes('mont')
+    expect(http.get).toHaveBeenCalledWith('/communes', { params: { q: 'mont' } })
   })
 
   it('reads one network', async () => {

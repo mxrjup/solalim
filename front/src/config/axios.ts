@@ -19,6 +19,8 @@ const FIELDS: Record<string, string> = {
   name: 'Nom',
   description: 'Description',
   location: 'Lieu',
+  shortDescription: 'Description courte',
+  communeCode: 'Commune',
   file: 'Image',
   email: 'Adresse e-mail',
   password: 'Mot de passe',
