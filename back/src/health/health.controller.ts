@@ -4,6 +4,7 @@ import {
   Logger,
   ServiceUnavailableException,
 } from '@nestjs/common';
+import { Public } from '../auth/public.decorator';
 import { MinioService } from '../minio/minio.service';
 import { PrismaService } from '../prisma/prisma.service';
 
@@ -22,6 +23,7 @@ export class HealthController {
     private readonly minio: MinioService,
   ) {}
 
+  @Public()
   @Get()
   async check(): Promise<{ status: 'ok'; database: Check; storage: Check }> {
     const [database, storage] = await Promise.all([
