@@ -168,6 +168,27 @@
           de chaque compte, 10 par page.
         </li>
       </ol>
+
+      <h3>Créer un compte</h3>
+      <ol>
+        <li>Dans la liste des comptes, cliquez sur « Créer un compte ».</li>
+        <li>Remplissez le prénom, le nom et l'adresse e-mail.</li>
+        <li>
+          Admin national : choisissez le rôle global. Pour un admin régional, cochez au moins une
+          région.
+        </li>
+        <li>
+          Pour un référent : tapez le début du nom d'un réseau, puis cliquez sur « Ajouter ». Un
+          admin régional doit choisir au moins un réseau de ses régions.
+        </li>
+        <li>Cliquez sur « Créer le compte ».</li>
+        <li>
+          Un mot de passe temporaire s'affiche une seule fois. Cliquez sur « Copier le mot de passe
+          » et donnez-le à la personne. Il est valable 7 jours. À sa première connexion, la personne
+          choisit son propre mot de passe.
+        </li>
+      </ol>
+      <p>Si l'adresse e-mail est déjà utilisée, un message le dit : le compte existe déjà.</p>
     </section>
 
     <section id="roles" aria-labelledby="roles-titre">
