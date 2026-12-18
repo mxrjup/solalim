@@ -24,11 +24,6 @@ const FIELDS: Record<string, string> = {
   password: 'Mot de passe',
   currentPassword: 'Mot de passe actuel',
   newPassword: 'Nouveau mot de passe',
-  firstName: 'Prénom',
-  lastName: 'Nom',
-  globalRole: 'Rôle global',
-  regionIds: 'Régions',
-  referentNetworkIds: 'Réseaux du référent',
 }
 
 // One rule per class-validator or Nest message of the API. "f" is the field label.
@@ -61,16 +56,6 @@ const RULES: [RegExp, (f: string, n: string) => string][] = [
     () => "L'image doit être un fichier JPEG, PNG ou WebP.",
   ],
   [/^File is required$/, () => 'Image : champ obligatoire.'],
-  [
-    /^(regionIds) should not be empty for a regional admin$/,
-    (f) => `${f} : choisissez au moins une région pour un admin régional.`,
-  ],
-  [
-    /^(regionIds) must be empty unless the role is regional admin$/,
-    (f) => `${f} : seul un admin régional a des régions.`,
-  ],
-  [/^(regionIds) must only contain existing regions$/, (f) => `${f} : région inconnue.`],
-  [/^(referentNetworkIds) must only contain existing networks$/, (f) => `${f} : réseau inconnu.`],
 ]
 
 type FieldMessage = { field: string; rank: number; text: string }
