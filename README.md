@@ -52,6 +52,7 @@ La CI (`.github/workflows/ci.yml`) lance ces commandes à chaque PR, tests unita
 - Si vous changez le schéma : `cd back && npx prisma migrate dev --name <sujet>`. Committez le dossier de migration créé, dans la même PR.
 - Ne modifiez jamais une migration déjà fusionnée. Créez-en une nouvelle.
 - La CI applique les migrations sur une base vide et échoue si le schéma et les migrations ne correspondent pas.
+- Communes de France : après les migrations et `npm run build`, `cd back && npm run import-communes` charge les communes (paquet `@etalab/decoupage-administratif`). Les positions viennent de `geo.api.gouv.fr` si le serveur a Internet, sinon elles restent vides. On peut le relancer sans créer de doublon. Sur le serveur : `docker compose exec solalim-back npm run import-communes`.
 
 ## Sauvegarde et restauration
 
