@@ -59,12 +59,13 @@ describe('User routes (HTTP, real guards)', () => {
       findFirst: jest.fn(),
       findUniqueOrThrow: jest.fn(),
       update: jest.fn(),
+      delete: jest.fn(),
       count: jest.fn(),
       create: jest.fn(),
     },
     region: { count: jest.fn() },
     network: { count: jest.fn() },
-    journalEntry: { create: jest.fn() },
+    journalEntry: { create: jest.fn(), updateMany: jest.fn() },
     regionAdmin: { deleteMany: jest.fn(), createMany: jest.fn() },
     networkMembership: {
       findMany: jest.fn(),
@@ -473,6 +474,145 @@ describe('User routes (HTTP, real guards)', () => {
         email: 'taken@example.org',
       }).expect(409);
       expect((res.body as Body).code).toBe('EMAIL_TAKEN');
+    });
+  });
+
+  describe('deactivate, activate, password reset, delete', () => {
+    const post = (role: string, path: string, id = 12) =>
+      http().post(`/user/${id}/${path}`).set('x-role', role);
+    const del = (role: string, id = 12) =>
+      http().delete(`/user/${id}`).set('x-role', role);
+    const target = (extra: object = {}) => ({
+      ...row,
+      deactivatedBy: null,
+      ...extra,
+    });
+    const journaled = () =>
+      (prisma.journalEntry.create.mock.calls as unknown[][]).map(
+        ([call]) => (call as { data: { action: string } }).data.action,
+      );
+    beforeEach(() => {
+      prisma.user.findFirst.mockResolvedValue(target());
+      prisma.user.update.mockResolvedValue(row);
+      prisma.user.count.mockResolvedValue(1);
+    });
+
+    it('refuses an account without right and answers 404 outside the perimeter', async () => {
+      for (const send of [
+        (r: string) => post(r, 'deactivate'),
+        (r: string) => post(r, 'activate'),
+        (r: string) => post(r, 'password-reset'),
+        (r: string) => del(r),
+      ])
+        await send('NONE').expect(403);
+      prisma.user.findFirst.mockResolvedValue(null);
+      await post('REGIONAL_ADMIN', 'deactivate').expect(404);
+      await post('REGIONAL_ADMIN', 'password-reset').expect(404);
+      await del('NATIONAL_ADMIN').expect(404);
+      expect(prisma.user.update).not.toHaveBeenCalled();
+      expect(prisma.user.delete).not.toHaveBeenCalled();
+    });
+
+    it('deactivates: sessions end, the author is remembered, the journal is written', async () => {
+      await post('REGIONAL_ADMIN', 'deactivate').expect(200);
+      expect(prisma.user.update).toHaveBeenCalledWith({
+        where: { id: 12 },
+        data: { active: false, deactivatedById: 7 },
+      });
+      expect(prisma.session.deleteMany).toHaveBeenCalledWith({
+        where: { userId: 12 },
+      });
+      expect(journaled()).toEqual(['USER_DEACTIVATED']);
+    });
+
+    it('leaves an account that is already stopped as it is', async () => {
+      prisma.user.findFirst.mockResolvedValue(target({ active: false }));
+      await post('REGIONAL_ADMIN', 'deactivate').expect(200);
+      expect(prisma.user.update).not.toHaveBeenCalled();
+    });
+
+    it('answers 409 SELF_ACTION for yourself and LAST_NATIONAL_ADMIN for the last one', async () => {
+      prisma.user.findFirst.mockResolvedValue(target({ id: 7 }));
+      const own = await post('NATIONAL_ADMIN', 'deactivate', 7).expect(409);
+      expect((own.body as Body).code).toBe('SELF_ACTION');
+      expect(
+        (
+          (await post('NATIONAL_ADMIN', 'password-reset', 7).expect(409))
+            .body as Body
+        ).code,
+      ).toBe('SELF_ACTION');
+      expect(
+        ((await del('NATIONAL_ADMIN', 7).expect(409)).body as Body).code,
+      ).toBe('SELF_ACTION');
+      // Another national admin, who is the only one left (the caller was stopped meanwhile).
+      prisma.user.findFirst.mockResolvedValue(
+        target({ globalRole: 'NATIONAL_ADMIN' }),
+      );
+      prisma.user.count.mockResolvedValue(0);
+      const last = await post('NATIONAL_ADMIN', 'deactivate').expect(409);
+      expect((last.body as Body).code).toBe('LAST_NATIONAL_ADMIN');
+      await del('NATIONAL_ADMIN').expect(409);
+      expect(prisma.user.update).not.toHaveBeenCalled();
+      expect(prisma.user.delete).not.toHaveBeenCalled();
+      prisma.user.count.mockResolvedValue(1);
+      await post('NATIONAL_ADMIN', 'deactivate').expect(200);
+    });
+
+    it('lets a regional admin undo only what a regional admin did', async () => {
+      const stopped = (deactivatedBy: object | null) =>
+        prisma.user.findFirst.mockResolvedValue(
+          target({ active: false, deactivatedBy }),
+        );
+      stopped({ globalRole: 'NATIONAL_ADMIN' });
+      await post('REGIONAL_ADMIN', 'activate').expect(403);
+      stopped(null); // the admin who did it was deleted
+      await post('REGIONAL_ADMIN', 'activate').expect(403);
+      expect(prisma.user.update).not.toHaveBeenCalled();
+      await post('NATIONAL_ADMIN', 'activate').expect(200);
+      stopped({ globalRole: 'REGIONAL_ADMIN' });
+      await post('REGIONAL_ADMIN', 'activate').expect(200);
+      expect(prisma.user.update).toHaveBeenLastCalledWith({
+        where: { id: 12 },
+        data: { active: true, deactivatedById: null },
+      });
+      expect(journaled()).toEqual(['USER_ACTIVATED', 'USER_ACTIVATED']);
+    });
+
+    it('resets the password: new temporary password sent once, sessions end', async () => {
+      const res = await post('REGIONAL_ADMIN', 'password-reset').expect(200);
+      const body = res.body as {
+        temporaryPassword: string;
+        temporaryPasswordExpiresAt: string;
+      };
+      expect(body.temporaryPassword).toMatch(/^[a-zA-Z0-9]{16}$/);
+      expect(Date.parse(body.temporaryPasswordExpiresAt)).toBeGreaterThan(
+        Date.now(),
+      );
+      const { data } = arg<{
+        data: Created['data'] & { temporaryPasswordExpiresAt: Date };
+      }>(prisma.user.update);
+      expect(data.mustChangePassword).toBe(true);
+      expect(data.passwordHash).toMatch(/^scrypt\$/);
+      expect(data.passwordHash).not.toContain(body.temporaryPassword);
+      expect(prisma.session.deleteMany).toHaveBeenCalledWith({
+        where: { userId: 12 },
+      });
+      expect(
+        JSON.stringify(prisma.journalEntry.create.mock.calls),
+      ).not.toContain(body.temporaryPassword);
+      expect(journaled()).toEqual(['USER_PASSWORD_RESET']);
+    });
+
+    it('deletes for good, national admin only, and erases the details of the journal about the account', async () => {
+      await del('REGIONAL_ADMIN').expect(403);
+      expect(prisma.user.delete).not.toHaveBeenCalled();
+      await del('NATIONAL_ADMIN').expect(204);
+      expect(prisma.journalEntry.updateMany).toHaveBeenCalledWith({
+        where: { targetType: 'User', targetId: 12 },
+        data: { details: Prisma.DbNull },
+      });
+      expect(prisma.user.delete).toHaveBeenCalledWith({ where: { id: 12 } });
+      expect(journaled()).toEqual(['USER_DELETED']);
     });
   });
 });

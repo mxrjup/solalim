@@ -1,4 +1,13 @@
-import { Body, Controller, Get, Param, Post, Put } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  Param,
+  Post,
+  Put,
+} from '@nestjs/common';
 import type { AuthUser } from '../auth/auth.types';
 import { CurrentUser } from '../auth/current-user.decorator';
 import { ChecksRights } from '../auth/public.decorator';
@@ -48,5 +57,45 @@ export class UserController {
     @Body() dto: UpdateUserDto,
   ): Promise<UserDto> {
     return this.users.update(caller, id, dto);
+  }
+
+  @ChecksRights()
+  @Post(':id/deactivate')
+  @HttpCode(200)
+  deactivate(
+    @CurrentUser() caller: AuthUser,
+    @Param('id', PositiveIntPipe) id: number,
+  ): Promise<UserDto> {
+    return this.users.deactivate(caller, id);
+  }
+
+  @ChecksRights()
+  @Post(':id/activate')
+  @HttpCode(200)
+  activate(
+    @CurrentUser() caller: AuthUser,
+    @Param('id', PositiveIntPipe) id: number,
+  ): Promise<UserDto> {
+    return this.users.activate(caller, id);
+  }
+
+  @ChecksRights()
+  @Post(':id/password-reset')
+  @HttpCode(200)
+  resetPassword(
+    @CurrentUser() caller: AuthUser,
+    @Param('id', PositiveIntPipe) id: number,
+  ) {
+    return this.users.resetPassword(caller, id);
+  }
+
+  @ChecksRights()
+  @Delete(':id')
+  @HttpCode(204)
+  async remove(
+    @CurrentUser() caller: AuthUser,
+    @Param('id', PositiveIntPipe) id: number,
+  ): Promise<void> {
+    await this.users.remove(caller, id);
   }
 }

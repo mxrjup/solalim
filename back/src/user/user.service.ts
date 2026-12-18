@@ -225,6 +225,138 @@ export class UserService {
     });
   }
 
+  /** Stops the account: no login, no session. Reversible; remembers who did it (a national admin's act is undone by a national admin only). */
+  async deactivate(caller: AuthUser, id: number): Promise<UserDto> {
+    const target = await this.managed(caller, id);
+    if (target.id === caller.id)
+      throw selfAction('You cannot deactivate yourself');
+    if (target.active)
+      await this.prisma.$transaction(async (tx) => {
+        await this.assertNotLastNational(tx, target);
+        await tx.user.update({
+          where: { id },
+          data: { active: false, deactivatedById: caller.id },
+        });
+        await tx.session.deleteMany({ where: { userId: id } });
+        await this.log(tx, 'USER_DEACTIVATED', caller, id);
+      });
+    return this.get(caller, id);
+  }
+
+  async activate(caller: AuthUser, id: number): Promise<UserDto> {
+    const target = await this.managed(caller, id);
+    // An account stopped by a national admin, or by an admin who is gone, waits for a national admin.
+    if (
+      !target.active &&
+      (!target.deactivatedBy ||
+        target.deactivatedBy.globalRole === 'NATIONAL_ADMIN')
+    )
+      this.permissions.assertNational(caller);
+    if (!target.active)
+      await this.prisma.$transaction(async (tx) => {
+        await tx.user.update({
+          where: { id },
+          data: { active: true, deactivatedById: null },
+        });
+        await this.log(tx, 'USER_ACTIVATED', caller, id);
+      });
+    return this.get(caller, id);
+  }
+
+  /** A new temporary password, sent this once. Every session of the account ends. */
+  async resetPassword(
+    caller: AuthUser,
+    id: number,
+  ): Promise<{
+    temporaryPassword: string;
+    temporaryPasswordExpiresAt: string;
+  }> {
+    const target = await this.managed(caller, id);
+    if (target.id === caller.id)
+      throw selfAction('You cannot reset your own password here');
+    const password = temporaryPassword();
+    const passwordHash = await hashPassword(password);
+    const expires = temporaryPasswordExpiry();
+    await this.prisma.$transaction(async (tx) => {
+      await tx.user.update({
+        where: { id },
+        data: {
+          passwordHash,
+          mustChangePassword: true,
+          temporaryPasswordExpiresAt: expires,
+        },
+      });
+      await tx.session.deleteMany({ where: { userId: id } });
+      await this.log(tx, 'USER_PASSWORD_RESET', caller, id);
+    });
+    return {
+      temporaryPassword: password,
+      temporaryPasswordExpiresAt: expires.toISOString(),
+    };
+  }
+
+  /**
+   * Right to erasure (RGPD), national admin only. One transaction: the journal keeps only ids, so
+   * the details of the entries about this account go, and `authorId` becomes null by itself (SetNull).
+   */
+  async remove(caller: AuthUser, id: number): Promise<void> {
+    this.permissions.assertNational(caller);
+    const target = await this.managed(caller, id);
+    if (target.id === caller.id) throw selfAction('You cannot delete yourself');
+    await this.prisma.$transaction(async (tx) => {
+      await this.assertNotLastNational(tx, target);
+      await tx.journalEntry.updateMany({
+        where: { targetType: 'User', targetId: id },
+        data: { details: Prisma.DbNull },
+      });
+      await tx.user.delete({ where: { id } });
+      await this.log(tx, 'USER_DELETED', caller, id);
+    });
+  }
+
+  /** The account in the perimeter of the caller, or 404. */
+  private async managed(caller: AuthUser, id: number) {
+    const user = await this.prisma.user.findFirst({
+      where: { AND: [{ id }, this.permissions.userScope(caller)] },
+      include: { deactivatedBy: { select: { globalRole: true } } },
+    });
+    if (!user) throw new NotFoundException('User not found');
+    return user;
+  }
+
+  /** 409 when it would leave no active national admin (read in the same transaction as the write). */
+  private async assertNotLastNational(
+    tx: Prisma.TransactionClient,
+    target: { id: number; globalRole: string; active: boolean },
+  ): Promise<void> {
+    if (target.globalRole !== 'NATIONAL_ADMIN' || !target.active) return;
+    const others = await tx.user.count({
+      where: {
+        globalRole: 'NATIONAL_ADMIN',
+        active: true,
+        id: { not: target.id },
+      },
+    });
+    if (!others)
+      throw coded(
+        409,
+        'The last national admin cannot be removed',
+        'Conflict',
+        'LAST_NATIONAL_ADMIN',
+      );
+  }
+
+  private log(
+    tx: Prisma.TransactionClient,
+    action: string,
+    caller: AuthUser,
+    targetId: number,
+  ) {
+    return tx.journalEntry.create({
+      data: { action, authorId: caller.id, targetType: 'User', targetId },
+    });
+  }
+
   /** Regions of a regional admin: 400 when they do not fit the role or do not exist. */
   private async checkRegions(
     globalRole: string,
@@ -337,3 +469,6 @@ const emailTaken = (error: unknown) =>
         'EMAIL_TAKEN',
       )
     : undefined;
+
+const selfAction = (message: string) =>
+  coded(409, message, 'Conflict', 'SELF_ACTION');
