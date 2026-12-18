@@ -11,6 +11,7 @@ describe('NetworkController (HTTP)', () => {
   let app: INestApplication<App>;
   const service = {
     list: jest.fn().mockResolvedValue({ items: [], total: 0, pageSize: 10 }),
+    map: jest.fn().mockResolvedValue([]),
     get: jest.fn().mockResolvedValue({ id: 1 }),
     create: jest.fn().mockResolvedValue({ id: 1 }),
     update: jest.fn().mockResolvedValue({ id: 1 }),
@@ -53,6 +54,12 @@ describe('NetworkController (HTTP)', () => {
       await http().get('/network/page/abc').expect(400);
       await http().get('/network/page/214748365').expect(400);
       expect(service.list).not.toHaveBeenCalled();
+    });
+
+    it('serves the map before the id route', async () => {
+      await http().get('/network/map').expect(200).expect([]);
+      expect(service.map).toHaveBeenCalledTimes(1);
+      expect(service.get).not.toHaveBeenCalled();
     });
 
     it('gets one network by numeric id', async () => {

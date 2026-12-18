@@ -11,7 +11,11 @@ import { PermissionService } from '../auth/permission.service';
 import { MinioService } from '../minio/minio.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { NetworkRequestDto } from './dto/NetworkRequestDto';
-import { NetworkPageDto, NetworkResponseDto } from './dto/NetworkResponseDto';
+import {
+  NetworkMapPointDto,
+  NetworkPageDto,
+  NetworkResponseDto,
+} from './dto/NetworkResponseDto';
 
 export const PAGE_SIZE = 10;
 
@@ -70,6 +74,32 @@ export class NetworkService {
       total,
       pageSize: PAGE_SIZE,
     };
+  }
+
+  /** Every visible and active network that has a position, for everyone (the map is public). */
+  async map(): Promise<NetworkMapPointDto[]> {
+    const networks = await this.prisma.network.findMany({
+      where: {
+        visible: true,
+        active: true,
+        latitude: { not: null },
+        longitude: { not: null },
+      },
+      select: {
+        id: true,
+        name: true,
+        latitude: true,
+        longitude: true,
+        ...withCommune,
+      },
+      orderBy: { id: 'asc' },
+    });
+    // The where clause keeps only networks with a position; the types do not know it.
+    return networks.map((n) => ({
+      ...n,
+      latitude: n.latitude!,
+      longitude: n.longitude!,
+    }));
   }
 
   async get(id: number, user?: AuthUser): Promise<NetworkResponseDto> {
