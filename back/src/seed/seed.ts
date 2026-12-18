@@ -58,9 +58,11 @@ async function uploadPlaceholder(env: NodeJS.ProcessEnv): Promise<void> {
   }
 }
 
+/** `beforeWrite` runs once the regions and communes are known to exist, before the first write. */
 export async function seed(
   prisma: PrismaClient,
   password: string,
+  beforeWrite: () => Promise<void> = () => Promise.resolve(),
 ): Promise<void> {
   const regions = await prisma.region.findMany({
     where: { code: { in: [...OPEN_REGIONS] } },
@@ -75,6 +77,8 @@ export async function seed(
     throw new Error(
       "Communes absentes : lancer d'abord npm run import-communes.",
     );
+
+  await beforeWrite();
 
   // One hash for every test account: scrypt is slow on purpose and the password is the same.
   const passwordHash = await hashPassword(password);
@@ -151,8 +155,7 @@ if (require.main === module) {
   Promise.resolve()
     .then(async () => {
       const password = checkEnv(process.env);
-      await uploadPlaceholder(process.env);
-      await seed(prisma, password);
+      await seed(prisma, password, () => uploadPlaceholder(process.env));
       console.log(
         `Jeu d'essai chargé : ${NETWORKS.length} réseaux, 1 admin national, ${REGIONAL_ADMINS.length} admins régionaux, ${NETWORKS.filter((x) => x.referent).length} référents.`,
       );
