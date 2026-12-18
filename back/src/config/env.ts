@@ -87,9 +87,9 @@ export class Env {
   MINIO_PUBLIC_URL: string;
 
   /** Origin the browser uses to reach the app, e.g. https://recette.solalim.example (no final slash). Writes from another origin get 403. */
-  @Matches(/^https?:\/\/[^/\s]+$/, {
+  @Matches(/^https?:\/\/[a-z0-9.-]+(:\d{1,5})?$/, {
     message:
-      'APP_ORIGIN must look like scheme://host[:port], without a final /',
+      'APP_ORIGIN must look like scheme://host[:port] in lower case, without a final /',
   })
   APP_ORIGIN: string;
 

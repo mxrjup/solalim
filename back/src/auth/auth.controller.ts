@@ -7,7 +7,6 @@ import {
   Post,
   Req,
   Res,
-  UseInterceptors,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type { Response } from 'express';
@@ -18,11 +17,9 @@ import { clearCookie, cookieName, readCookie, sessionCookie } from './cookie';
 import { CurrentUser } from './current-user.decorator';
 import { ChangePasswordDto } from './dto/change-password.dto';
 import { LoginDto } from './dto/login.dto';
-import { NoStoreInterceptor } from './no-store.interceptor';
 import { AllowPasswordChange, Public } from './public.decorator';
 
 @Controller('auth')
-@UseInterceptors(NoStoreInterceptor)
 export class AuthController {
   private readonly secure: boolean;
   private readonly cookie: string;
@@ -40,10 +37,15 @@ export class AuthController {
   @HttpCode(200)
   async login(
     @Body() dto: LoginDto,
+    @Req() req: AuthRequest,
     @Res({ passthrough: true }) res: Response,
   ): Promise<AuthMeDto> {
     const { token, me } = await this.retryLater(res, () =>
-      this.auth.login(dto.email, dto.password),
+      this.auth.login(
+        dto.email,
+        dto.password,
+        readCookie(req.headers.cookie, this.cookie),
+      ),
     );
     res.setHeader('Set-Cookie', sessionCookie(this.cookie, token, this.secure));
     return me;

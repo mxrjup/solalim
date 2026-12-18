@@ -13,7 +13,6 @@ import {
   dummyHash,
   hashPassword,
   normalizeEmail,
-  ServerBusyError,
   verifyPassword,
 } from './password';
 
@@ -39,7 +38,7 @@ export class AuthService {
   ) {}
 
   /** Checks the password, opens a new session and returns its token (never stored: only its hash is). */
-  async login(email: string, password: string) {
+  async login(email: string, password: string, previousToken?: string) {
     const user = await this.prisma.user.findUnique({ where: { email } });
     // Unknown and disabled accounts cost the same time as a real check.
     const good = await this.check(password, user?.passwordHash);
@@ -63,6 +62,10 @@ export class AuthService {
     const token = randomBytes(32).toString('base64url');
     await this.prisma.$transaction([
       this.prisma.session.deleteMany({ where: { expiresAt: { lte: now } } }),
+      // The session of a cookie sent before the login ends here.
+      this.prisma.session.deleteMany({
+        where: { id: previousToken ? sha256(previousToken) : '' },
+      }),
       this.prisma.session.create({
         data: {
           id: sha256(token),
@@ -113,7 +116,7 @@ export class AuthService {
       return null;
     }
     if (now - session.lastSeenAt.getTime() > SLIDE_EVERY_MS) {
-      await this.prisma.session.update({
+      await this.prisma.session.updateMany({
         where: { id },
         data: {
           lastSeenAt: new Date(now),
@@ -226,17 +229,8 @@ export class AuthService {
     password: string,
     stored: string | undefined,
   ): Promise<boolean> {
-    try {
-      return (
-        (await verifyPassword(password, stored ?? (await dummyHash()))) &&
-        !!stored
-      );
-    } catch (e) {
-      if (e instanceof ServerBusyError) {
-        throw coded(503, 'Server busy', 'Service Unavailable', 'SERVER_BUSY');
-      }
-      throw e;
-    }
+    const good = await verifyPassword(password, stored ?? (await dummyHash()));
+    return good && !!stored;
   }
 
   /** Only accounts that exist are written, at most 100 a day each: an unknown address (or a typo that is a password) never is. */

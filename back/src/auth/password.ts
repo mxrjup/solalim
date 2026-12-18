@@ -1,4 +1,5 @@
 import { randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
+import { HttpException } from '@nestjs/common';
 
 // OWASP minimum for scrypt: 64 MiB per hash (ADR 0005, section 3).
 const N = 65536;
@@ -7,8 +8,20 @@ const P = 2;
 const KEY_LENGTH = 64;
 const MAX_PARALLEL = 2;
 
-/** More than MAX_PARALLEL hashes at once would use up libuv's thread pool: the caller answers 503. */
-export class ServerBusyError extends Error {}
+/** More than MAX_PARALLEL hashes at once would use up libuv's thread pool: 503 and come back later (ADR 0005, section 3). */
+export class ServerBusyError extends HttpException {
+  constructor() {
+    super(
+      {
+        statusCode: 503,
+        error: 'Service Unavailable',
+        message: 'Server busy',
+        code: 'SERVER_BUSY',
+      },
+      503,
+    );
+  }
+}
 
 let running = 0;
 
@@ -22,17 +35,23 @@ function derive(
   if (running >= MAX_PARALLEL) throw new ServerBusyError();
   running++;
   return new Promise<Buffer>((resolve, reject) => {
-    scrypt(
-      password,
-      salt,
-      KEY_LENGTH,
-      { N: n, r, p, maxmem: 256 * n * r },
-      (error, key) => {
-        running--;
-        if (error) reject(error);
-        else resolve(key);
-      },
-    );
+    const done = (error: Error | null, key?: Buffer) => {
+      running--;
+      if (error) reject(error);
+      else resolve(key!);
+    };
+    try {
+      scrypt(
+        password,
+        salt,
+        KEY_LENGTH,
+        { N: n, r, p, maxmem: 256 * n * r },
+        done,
+      );
+    } catch (e) {
+      // Bad settings throw at once, without calling back: give the place back.
+      done(e as Error);
+    }
   });
 }
 
@@ -57,7 +76,15 @@ export async function verifyPassword(
     ![nn, rr, pp].every(Number.isInteger)
   )
     return false;
-  if (nn < 2 || nn > 2 ** 20 || rr < 1 || rr > 32 || pp < 1 || pp > 16)
+  if (
+    !Number.isInteger(Math.log2(nn)) ||
+    nn < 2 ||
+    nn > 2 ** 20 ||
+    rr < 1 ||
+    rr > 32 ||
+    pp < 1 ||
+    pp > 16
+  )
     return false;
   const expected = Buffer.from(hash, 'base64');
   const key = await derive(password, Buffer.from(salt, 'base64'), nn, rr, pp);
@@ -68,7 +95,13 @@ let dummy: Promise<string> | undefined;
 
 /** Hash to compare with when the account is unknown or disabled: same time, same answer. */
 export function dummyHash(): Promise<string> {
-  return (dummy ??= hashPassword(randomBytes(16).toString('hex')));
+  // A failed attempt (busy server) is not kept: a kept failure would answer 503 for unknown addresses only.
+  return (dummy ??= hashPassword(randomBytes(16).toString('hex')).catch(
+    (e: unknown) => {
+      dummy = undefined;
+      throw e;
+    },
+  ));
 }
 
 /** trim, NFKC, lower case, in this order (the database refuses anything else, ADR 0005). */

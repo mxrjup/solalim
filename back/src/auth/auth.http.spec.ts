@@ -108,13 +108,17 @@ function fakePrisma() {
         db.sessions.push(row);
         return Promise.resolve(row);
       },
-      update: ({ where, data }: { where: Where; data: Partial<SessionRow> }) =>
-        Promise.resolve(
-          Object.assign(
-            db.sessions.find((x) => match(x, where))!,
-            data,
-          ),
-        ),
+      updateMany: ({
+        where,
+        data,
+      }: {
+        where: Where;
+        data: Partial<SessionRow>;
+      }) => {
+        const rows = db.sessions.filter((x) => match(x, where));
+        rows.forEach((row) => Object.assign(row, data));
+        return Promise.resolve({ count: rows.length });
+      },
       deleteMany: ({ where }: { where: Where }) => {
         const gone = db.sessions.filter((s) => match(s, where));
         db.sessions = db.sessions.filter((s) => !gone.includes(s));
@@ -366,6 +370,53 @@ describe('Authentication (HTTP)', () => {
       await post('/auth/login')
         .send({ email: 'a@b.fr', password: 'x', admin: true })
         .expect(400);
+    });
+  });
+
+  describe('busy server', () => {
+    it('answers 503 with Retry-After when two hashes already run, on login and on password', async () => {
+      prisma.db.users.push(user());
+      const cookie = session();
+      const busy = [hashPassword('a'), hashPassword('b')];
+      const login = await post('/auth/login')
+        .send({ email: 'ada@example.fr', password: PASSWORD })
+        .expect(503);
+      const password = await post('/auth/password', cookie)
+        .send({
+          currentPassword: PASSWORD,
+          newPassword: 'a brand new password',
+        })
+        .expect(503);
+      for (const res of [login, password]) {
+        expect(res.body).toMatchObject({
+          message: 'Server busy',
+          code: 'SERVER_BUSY',
+        });
+        expect(res.headers['retry-after']).toBe('2');
+      }
+      expect(prisma.db.users[0].passwordHash).toBe(hash);
+      await Promise.all(busy);
+    });
+  });
+
+  describe('headers and previous session', () => {
+    it('sends no-store on refused requests too', async () => {
+      expect(
+        (await http().get('/auth/me').expect(401)).headers['cache-control'],
+      ).toBe('no-store');
+      expect(
+        (await http().post('/auth/login').expect(403)).headers['cache-control'],
+      ).toBe('no-store');
+    });
+
+    it('ends the session of the cookie sent with the login', async () => {
+      prisma.db.users.push(user());
+      const old = session();
+      await post('/auth/login', old)
+        .send({ email: 'ada@example.fr', password: PASSWORD })
+        .expect(200);
+      expect(prisma.db.sessions).toHaveLength(1);
+      await http().get('/auth/me').set('Cookie', old).expect(401);
     });
   });
 

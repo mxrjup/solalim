@@ -54,8 +54,22 @@ describe('password', () => {
     await expect(hashPassword('d')).resolves.toMatch(/^scrypt\$/);
   });
 
-  it('has a dummy hash to compare with', async () => {
+  it('does not keep a failed dummy hash, and has one to compare with', async () => {
+    const busy = [hashPassword('a'), hashPassword('b')];
+    await expect(dummyHash()).rejects.toBeInstanceOf(ServerBusyError);
+    await Promise.all(busy);
     expect(await dummyHash()).toMatch(/^scrypt\$/);
+  });
+
+  it('gives the place back when the settings are refused', async () => {
+    const [, , , , salt, hash] = (await hashPassword('x')).split('$');
+    for (let i = 0; i < 3; i++) {
+      // 3 is not a power of two: refused before scrypt runs.
+      expect(await verifyPassword('x', `scrypt$3$8$2$${salt}$${hash}`)).toBe(
+        false,
+      );
+    }
+    await expect(hashPassword('y')).resolves.toMatch(/^scrypt\$/);
   });
 
   it('normalizes an address: trim, NFKC, lower case', () => {

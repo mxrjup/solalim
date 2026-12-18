@@ -43,6 +43,9 @@ describe('validateEnv', () => {
     expect(() => validateEnv({ ...valid, APP_ORIGIN: 'http://a.fr/' })).toThrow(
       /APP_ORIGIN/,
     );
+    expect(() => validateEnv({ ...valid, APP_ORIGIN: 'https://A.fr' })).toThrow(
+      /APP_ORIGIN/,
+    );
     expect(() => validateEnv({ ...valid, APP_ORIGIN: 'localhost' })).toThrow(
       /APP_ORIGIN/,
     );
