@@ -12,14 +12,9 @@ import {
   Min,
   ValidateIf,
 } from 'class-validator';
+import { GlobalRole } from '../../../generated/prisma/enums';
 import { MAX_INT } from '../../common/positive-int.pipe';
 import { normalizeEmail } from '../../auth/password';
-
-const GLOBAL_ROLES = {
-  NONE: 'NONE',
-  REGIONAL_ADMIN: 'REGIONAL_ADMIN',
-  NATIONAL_ADMIN: 'NATIONAL_ADMIN',
-} as const;
 
 const trim = ({ value }: { value: unknown }) =>
   typeof value === 'string' ? value.trim() : value;
@@ -49,8 +44,8 @@ export class CreateUserDto {
   lastName: string;
 
   @ValidateIf(given)
-  @IsEnum(GLOBAL_ROLES)
-  globalRole?: keyof typeof GLOBAL_ROLES;
+  @IsEnum(GlobalRole)
+  globalRole?: GlobalRole;
 
   @ValidateIf(given)
   @IsArray()
