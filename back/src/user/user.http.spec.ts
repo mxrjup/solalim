@@ -57,12 +57,21 @@ describe('User routes (HTTP, real guards)', () => {
     user: {
       findMany: jest.fn(),
       findFirst: jest.fn(),
+      findUniqueOrThrow: jest.fn(),
+      update: jest.fn(),
       count: jest.fn(),
       create: jest.fn(),
     },
     region: { count: jest.fn() },
     network: { count: jest.fn() },
     journalEntry: { create: jest.fn() },
+    regionAdmin: { deleteMany: jest.fn(), createMany: jest.fn() },
+    networkMembership: {
+      findMany: jest.fn(),
+      update: jest.fn(),
+      create: jest.fn(),
+    },
+    session: { deleteMany: jest.fn() },
     $transaction: jest.fn(),
   };
 
@@ -106,6 +115,8 @@ describe('User routes (HTTP, real guards)', () => {
     prisma.user.findFirst.mockResolvedValue(row);
     prisma.user.count.mockResolvedValue(1);
     prisma.user.create.mockResolvedValue(row);
+    prisma.user.findUniqueOrThrow.mockResolvedValue(row);
+    prisma.networkMembership.findMany.mockResolvedValue([]);
     prisma.region.count.mockResolvedValue(1);
     prisma.network.count.mockResolvedValue(1);
   });
@@ -261,5 +272,176 @@ describe('User routes (HTTP, real guards)', () => {
     const res = await post('NATIONAL_ADMIN', base).expect(409);
     expect((res.body as Body).code).toBe('EMAIL_TAKEN');
     expect(prisma.journalEntry.create).not.toHaveBeenCalled();
+  });
+
+  describe('PUT /user/:id', () => {
+    const put = (role: string, body: object, id = 12) =>
+      http().put(`/user/${id}`).set('x-role', role).send(body);
+    const target = { ...row, regions: [{ regionId: 3 }] };
+    beforeEach(() => prisma.user.findFirst.mockResolvedValue(target));
+
+    it('refuses an account without right and answers 404 outside the perimeter', async () => {
+      await put('NONE', { firstName: 'X' }).expect(403);
+      prisma.user.findFirst.mockResolvedValue(null);
+      await put('REGIONAL_ADMIN', { firstName: 'X' }).expect(404);
+      expect(prisma.user.update).not.toHaveBeenCalled();
+    });
+
+    it('changes the names, journals it, and leaves roles and regions alone', async () => {
+      await put('REGIONAL_ADMIN', { firstName: ' Zoé ' }).expect(200);
+      expect(prisma.user.update).toHaveBeenCalledWith({
+        where: { id: 12 },
+        data: {
+          email: undefined,
+          firstName: 'Zoé',
+          lastName: undefined,
+          globalRole: 'NONE',
+        },
+      });
+      expect(prisma.regionAdmin.deleteMany).not.toHaveBeenCalled();
+      expect(prisma.session.deleteMany).not.toHaveBeenCalled();
+      expect(prisma.journalEntry.create).toHaveBeenCalledWith({
+        data: {
+          action: 'USER_UPDATED',
+          authorId: 7,
+          targetType: 'User',
+          targetId: 12,
+        },
+      });
+    });
+
+    it('keeps the role and the regions to a national admin: 403, and 200 for an unchanged value', async () => {
+      await put('REGIONAL_ADMIN', { globalRole: 'NATIONAL_ADMIN' }).expect(403);
+      await put('REGIONAL_ADMIN', { regionIds: [4] }).expect(403);
+      await put('REGIONAL_ADMIN', { globalRole: 'NONE' }).expect(200);
+    });
+
+    it('answers 409 SELF_ACTION when a national admin changes their own role or regions', async () => {
+      prisma.user.findFirst.mockResolvedValue({
+        ...target,
+        id: 7,
+        globalRole: 'NATIONAL_ADMIN',
+        regions: [],
+      });
+      const res = await put('NATIONAL_ADMIN', { globalRole: 'NONE' }, 7).expect(
+        409,
+      );
+      expect((res.body as Body).code).toBe('SELF_ACTION');
+      await put('NATIONAL_ADMIN', { firstName: 'Moi' }, 7).expect(200);
+    });
+
+    it('replaces the regions of a regional admin and clears them when the role goes', async () => {
+      prisma.user.findFirst.mockResolvedValue({
+        ...target,
+        globalRole: 'REGIONAL_ADMIN',
+      });
+      prisma.region.count.mockResolvedValueOnce(2);
+      await put('NATIONAL_ADMIN', { regionIds: [4, 5] }).expect(200);
+      expect(prisma.regionAdmin.deleteMany).toHaveBeenCalledWith({
+        where: { userId: 12 },
+      });
+      expect(prisma.regionAdmin.createMany).toHaveBeenCalledWith({
+        data: [
+          { userId: 12, regionId: 4 },
+          { userId: 12, regionId: 5 },
+        ],
+      });
+      prisma.regionAdmin.createMany.mockClear();
+      await put('NATIONAL_ADMIN', { globalRole: 'NONE' }).expect(200);
+      expect(prisma.regionAdmin.createMany).toHaveBeenCalledWith({ data: [] });
+    });
+
+    it('checks the role and the regions together', async () => {
+      const bad = async (body: object) =>
+        ((await put('NATIONAL_ADMIN', body).expect(400)).body as Body).message;
+      expect(
+        await bad({ globalRole: 'REGIONAL_ADMIN', regionIds: [] }),
+      ).toEqual(['regionIds should not be empty for a regional admin']);
+      expect(await bad({ regionIds: [4] })).toEqual([
+        'regionIds must be empty unless the role is regional admin',
+      ]);
+      expect(prisma.user.update).not.toHaveBeenCalled();
+    });
+
+    it('replaces the referent networks with history: close the row, open another', async () => {
+      const at = new Date('2027-01-01T00:00:00Z');
+      const member = (id: number, networkId: number, roles: object) => ({
+        id,
+        networkId,
+        isBuyer: false,
+        isCandidate: false,
+        isProducer: false,
+        isReferent: false,
+        isRegulator: false,
+        validFrom: at,
+        ...roles,
+      });
+      prisma.networkMembership.findMany.mockResolvedValue([
+        member(1, 1, { isReferent: true, isBuyer: true }), // leaves: stays buyer
+        member(2, 2, { isBuyer: true }), // becomes referent too
+        member(4, 4, { isReferent: true }), // leaves: no role left, row only closed
+      ]);
+      prisma.network.count.mockResolvedValueOnce(2);
+      await put('NATIONAL_ADMIN', { referentNetworkIds: [2, 3, 3] }).expect(
+        200,
+      );
+      const closed = (
+        prisma.networkMembership.update.mock.calls as unknown[][]
+      ).map(([call]) => (call as { where: { id: number } }).where.id);
+      expect(closed.sort()).toEqual([1, 2, 4]);
+      const opened = (
+        prisma.networkMembership.create.mock.calls as unknown[][]
+      ).map(([call]) => (call as { data: object }).data);
+      expect(opened).toEqual([
+        expect.objectContaining({
+          networkId: 2,
+          isBuyer: true,
+          isReferent: true,
+        }),
+        expect.objectContaining({
+          networkId: 3,
+          isBuyer: false,
+          isReferent: true,
+        }),
+        expect.objectContaining({
+          networkId: 1,
+          isBuyer: true,
+          isReferent: false,
+        }),
+      ]);
+    });
+
+    it('asks a regional admin for referent networks of their regions, never an empty list', async () => {
+      expect(
+        (
+          (await put('REGIONAL_ADMIN', { referentNetworkIds: [] }).expect(400))
+            .body as Body
+        ).message,
+      ).toEqual(['referentNetworkIds should not be empty']);
+      prisma.network.count.mockResolvedValueOnce(0);
+      await put('REGIONAL_ADMIN', { referentNetworkIds: [9] }).expect(403);
+      expect(prisma.networkMembership.findMany).not.toHaveBeenCalled();
+      await put('REGIONAL_ADMIN', { referentNetworkIds: [1] }).expect(200);
+      expect(prisma.networkMembership.findMany).toHaveBeenCalledTimes(1);
+    });
+
+    it('ends the sessions when the address changes, and answers 409 EMAIL_TAKEN for a known one', async () => {
+      await put('REGIONAL_ADMIN', { email: 'REF@example.org' }).expect(200);
+      expect(prisma.session.deleteMany).not.toHaveBeenCalled(); // same address
+      await put('REGIONAL_ADMIN', { email: 'new@example.org' }).expect(200);
+      expect(prisma.session.deleteMany).toHaveBeenCalledWith({
+        where: { userId: 12 },
+      });
+      prisma.user.update.mockRejectedValue(
+        new Prisma.PrismaClientKnownRequestError('dup', {
+          code: 'P2002',
+          clientVersion: 'x',
+        }),
+      );
+      const res = await put('REGIONAL_ADMIN', {
+        email: 'taken@example.org',
+      }).expect(409);
+      expect((res.body as Body).code).toBe('EMAIL_TAKEN');
+    });
   });
 });
