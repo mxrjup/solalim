@@ -170,6 +170,24 @@ describe('NetworkService', () => {
       expect(args.take).toBe(5);
     });
 
+    it('defaults to every managed network, 20 at most', async () => {
+      const { service, network, permissions } = setup();
+      permissions.managedNetworks.mockReturnValue({});
+      network.findMany.mockResolvedValue([]);
+
+      await service.options({
+        id: 1,
+        globalRole: 'NATIONAL_ADMIN',
+      } as AuthUser);
+
+      expect(network.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { name: { startsWith: '', mode: 'insensitive' } },
+          take: 20,
+        }),
+      );
+    });
+
     it('refuses an account that manages no account', async () => {
       const { service, network, permissions } = setup();
       permissions.assertManagesUsers.mockImplementation(() => {

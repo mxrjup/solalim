@@ -62,6 +62,12 @@ describe('NetworkController (HTTP)', () => {
       await http().get('/network/options?q=%20Pan%20&limit=5').expect(200);
       expect(service.options).toHaveBeenCalledWith(undefined, 'Pan', 5);
       expect(service.get).not.toHaveBeenCalled();
+      // Not public: the global session guard closes it to visitors.
+      const handler = Object.getOwnPropertyDescriptor(
+        NetworkController.prototype,
+        'options',
+      )?.value as object;
+      expect(Reflect.getMetadata(IS_PUBLIC, handler)).toBeUndefined();
       await http().get('/network/options?limit=0').expect(400);
       await http().get('/network/options?limit=51').expect(400);
       await http()
