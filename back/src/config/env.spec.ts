@@ -29,6 +29,25 @@ describe('validateEnv', () => {
     );
   });
 
+  it('accepts an empty or long enough SEED_PASSWORD, and refuses it in production', () => {
+    expect(
+      validateEnv({ ...valid, SEED_PASSWORD: '' }).SEED_PASSWORD,
+    ).toBeUndefined();
+    expect(
+      validateEnv({ ...valid, SEED_PASSWORD: 'x'.repeat(12) }).SEED_PASSWORD,
+    ).toBe('x'.repeat(12));
+    expect(() => validateEnv({ ...valid, SEED_PASSWORD: 'short' })).toThrow(
+      /SEED_PASSWORD/,
+    );
+    expect(() =>
+      validateEnv({
+        ...valid,
+        NODE_ENV: 'production',
+        SEED_PASSWORD: 'x'.repeat(12),
+      }),
+    ).toThrow(/SEED_PASSWORD/);
+  });
+
   it('turns the parity flag off when missing and reads "true"', () => {
     expect(validateEnv(valid).FEATURE_PARITE).toBe(false);
     expect(
