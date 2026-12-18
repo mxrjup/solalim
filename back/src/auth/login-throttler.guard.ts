@@ -1,5 +1,6 @@
 import { ExecutionContext, HttpException, Injectable } from '@nestjs/common';
 import {
+  normalizeIp,
   ThrottlerGuard,
   ThrottlerLimitDetail,
   ThrottlerModuleOptions,
@@ -13,7 +14,8 @@ const FIFTEEN_MINUTES = 15 * 60 * 1000;
 /** The address as typed, normalized before validation: "A@x.fr " and "a@x.fr" share a counter. */
 const email = (req: Request) => {
   const value: unknown = (req.body as { email?: unknown } | undefined)?.email;
-  return typeof value === 'string' ? normalizeEmail(value) : '';
+  // 254: the longest valid address (LoginDto). A longer text must not grow the memory store.
+  return typeof value === 'string' ? normalizeEmail(value.slice(0, 254)) : '';
 };
 
 /**
@@ -22,14 +24,17 @@ const email = (req: Request) => {
  */
 export const THROTTLE_OPTIONS: ThrottlerModuleOptions = {
   setHeaders: false,
+  // Same ttl: the library keeps this order. "ip" first: once an IP is blocked, it creates no more IP + address keys.
   throttlers: [
+    { name: 'ip', ttl: FIFTEEN_MINUTES, limit: 30 },
     {
       name: 'ipEmail',
       ttl: FIFTEEN_MINUTES,
       limit: 5,
-      getTracker: (req: Request) => `${req.ip}|${email(req)}`,
+      // Same IPv6 /64 grouping as the "ip" counter: one subscriber cannot change address at each try.
+      getTracker: (req: Request) =>
+        `${normalizeIp(req.ip ?? '')}|${email(req)}`,
     },
-    { name: 'ip', ttl: FIFTEEN_MINUTES, limit: 30 },
     {
       name: 'account',
       ttl: FIFTEEN_MINUTES,

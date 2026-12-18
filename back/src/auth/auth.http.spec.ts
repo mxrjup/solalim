@@ -633,6 +633,12 @@ describe('Authentication (HTTP)', () => {
       await login('ada@example.fr', '198.51.100.7').expect(401);
     });
 
+    it('counts an IPv6 /64 as one IP', async () => {
+      for (let i = 1; i <= 5; i++)
+        await login('ada@example.fr', `2001:db8:1:2::${i}`).expect(401);
+      await login('ada@example.fr', '2001:db8:1:2::99').expect(429);
+    });
+
     it('allows 30 logins per IP, whatever the address', async () => {
       // Bad bodies are counted too (the limit runs before the validation), and cost no hash.
       for (let i = 0; i < 30; i++) await login(`not-an-email-${i}`).expect(400);
