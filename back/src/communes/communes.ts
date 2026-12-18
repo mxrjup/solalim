@@ -68,7 +68,11 @@ export async function fetchCentres(
     }[];
     for (const { code, centre } of list) {
       const [lon, lat] = centre?.coordinates ?? [];
-      if (Number.isFinite(lon) && Number.isFinite(lat)) {
+      if (
+        typeof lon === 'number' &&
+        typeof lat === 'number' &&
+        Number.isFinite(lon + lat)
+      ) {
         centres.set(code, [lon, lat]);
       }
     }
