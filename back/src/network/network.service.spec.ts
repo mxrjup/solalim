@@ -268,6 +268,15 @@ describe('NetworkService', () => {
       expect(minio.remove).not.toHaveBeenCalled();
     });
 
+    it('returns 404 when the row disappears between the check and the delete', async () => {
+      const { service, network, minio } = setup();
+      network.findUnique.mockResolvedValue(row);
+      network.delete.mockRejectedValue(prismaError('P2025'));
+
+      await expect(service.delete(user, 1)).rejects.toThrow(NotFoundException);
+      expect(minio.remove).not.toHaveBeenCalled();
+    });
+
     it('still succeeds when the image removal fails', async () => {
       const { service, network, minio } = setup();
       network.findUnique.mockResolvedValue(row);

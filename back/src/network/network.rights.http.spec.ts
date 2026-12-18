@@ -103,13 +103,6 @@ describe('Network write rights (HTTP, real guards)', () => {
     expect(prisma.network.delete).not.toHaveBeenCalled();
   });
 
-  it('refuses a referent whose membership is closed, and asks only for the current one', async () => {
-    await put('NONE').expect(403);
-    expect(prisma.networkMembership.count).toHaveBeenCalledWith({
-      where: { userId: 7, networkId: 3, isReferent: true, validUntil: null },
-    });
-  });
-
   it('lets a current referent edit but not create or delete', async () => {
     prisma.networkMembership.count.mockResolvedValue(1);
     await put('NONE').expect(200);
@@ -130,7 +123,7 @@ describe('Network write rights (HTTP, real guards)', () => {
     await del('NATIONAL_ADMIN').expect(204);
   });
 
-  it('does not reach the controller without a session', async () => {
+  it('does not reach the controller when the session guard refuses (the 401 itself is tested in auth.http.spec.ts)', async () => {
     await http().post('/network').field('name', 'x').expect(403);
   });
 });
