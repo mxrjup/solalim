@@ -1,14 +1,15 @@
 import { createHash, randomBytes } from 'node:crypto';
 import {
   BadRequestException,
-  HttpException,
   Injectable,
   UnauthorizedException,
 } from '@nestjs/common';
+import { coded } from '../common/coded-error';
 import { JournalService } from '../journal/journal.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { SESSION_MAX_AGE_S } from './cookie';
-import { AuthMeDto, AuthUser, MembershipRole } from './auth.types';
+import { toMembershipDto, toRegionDto } from './auth.mapping';
+import { AuthMeDto, AuthUser } from './auth.types';
 import {
   dummyHash,
   hashPassword,
@@ -25,10 +26,6 @@ const MAX_FAILED_PER_DAY = 100;
 
 const sha256 = (text: string) =>
   createHash('sha256').update(text).digest('hex');
-
-/** The error codes of ADR 0005 travel in `code`: the screen reads it. */
-const coded = (status: number, message: string, error: string, code: string) =>
-  new HttpException({ statusCode: status, error, message, code }, status);
 
 @Injectable()
 export class AuthService {
@@ -159,29 +156,8 @@ export class AuthService {
       lastName: user.lastName,
       globalRole: user.globalRole,
       mustChangePassword: user.mustChangePassword,
-      regions: admins.map(({ region: r }) => ({
-        id: r.id,
-        code: r.code,
-        name: r.name,
-        open: r.open,
-        openedAt: r.openedAt?.toISOString() ?? null,
-      })),
-      memberships: memberships.map((m) => ({
-        networkId: m.networkId,
-        networkName: m.network.name,
-        roles: (
-          [
-            [m.isBuyer, 'BUYER'],
-            [m.isCandidate, 'CANDIDATE'],
-            [m.isProducer, 'PRODUCER'],
-            [m.isReferent, 'REFERENT'],
-            [m.isRegulator, 'REGULATOR'],
-          ] as [boolean, MembershipRole][]
-        )
-          .filter(([on]) => on)
-          .map(([, role]) => role),
-        validFrom: m.validFrom.toISOString(),
-      })),
+      regions: admins.map(({ region }) => toRegionDto(region)),
+      memberships: memberships.map(toMembershipDto),
     };
   }
 

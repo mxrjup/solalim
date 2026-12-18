@@ -76,4 +76,50 @@ export class PermissionService {
       });
     return { OR: scope };
   }
+
+  /** 403 unless the account manages accounts: a national or a regional admin. */
+  assertManagesUsers(user: AuthUser): void {
+    if (user.globalRole === 'NONE') throw forbidden();
+  }
+
+  /** 403 unless national admin. */
+  assertNational(user: AuthUser): void {
+    if (user.globalRole !== 'NATIONAL_ADMIN') throw forbidden();
+  }
+
+  /** The networks the account manages: all for a national admin, those of their regions for a regional admin. */
+  managedNetworks(user: AuthUser): Prisma.NetworkWhereInput {
+    return user.globalRole === 'NATIONAL_ADMIN'
+      ? {}
+      : { commune: { region: { admins: { some: { userId: user.id } } } } };
+  }
+
+  /**
+   * The accounts the account manages (ADR 0005, section 7). A national admin: all. A regional
+   * admin: accounts without global role that have a referent membership, all of them in the
+   * networks they manage. Anyone else: 403.
+   */
+  userScope(user: AuthUser): Prisma.UserWhereInput {
+    this.assertManagesUsers(user);
+    if (user.globalRole === 'NATIONAL_ADMIN') return {};
+    const referent = { isReferent: true, validUntil: null };
+    return {
+      globalRole: 'NONE',
+      memberships: {
+        some: referent,
+        none: { ...referent, network: { NOT: this.managedNetworks(user) } },
+      },
+    };
+  }
+
+  /** 403 unless every network is one the account manages. */
+  async assertManagedNetworks(user: AuthUser, ids: number[]): Promise<void> {
+    if (user.globalRole === 'NATIONAL_ADMIN' || !ids.length) return;
+    if (
+      (await this.prisma.network.count({
+        where: { id: { in: ids }, ...this.managedNetworks(user) },
+      })) !== ids.length
+    )
+      throw forbidden();
+  }
 }
