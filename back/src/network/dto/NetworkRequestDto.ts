@@ -1,8 +1,25 @@
 import { Transform } from 'class-transformer';
-import { IsNotEmpty, IsOptional, IsString, MaxLength } from 'class-validator';
+import {
+  IsBoolean,
+  IsLatitude,
+  IsLongitude,
+  IsNotEmpty,
+  IsOptional,
+  IsString,
+  Matches,
+  MaxLength,
+  ValidateIf,
+} from 'class-validator';
 
 const trim = ({ value }: { value: unknown }) =>
   typeof value === 'string' ? value.trim() : value;
+
+const toNumber = ({ value }: { value: unknown }) =>
+  value === '' || value === undefined ? undefined : Number(value);
+
+// Multipart sends text: "true" and "false" become booleans, anything else fails @IsBoolean.
+const toBoolean = ({ value }: { value: unknown }) =>
+  value === 'true' ? true : value === 'false' ? false : value;
 
 /** Multipart body of POST /network and PUT /network/:id. The image is the "file" part. */
 export class NetworkRequestDto {
@@ -21,6 +38,54 @@ export class NetworkRequestDto {
   @Transform(trim)
   @IsOptional()
   @IsString()
+  @MaxLength(300)
+  shortDescription?: string;
+
+  @Transform(trim)
+  @IsOptional()
+  @IsString()
   @MaxLength(200)
   location?: string;
+
+  /** INSEE code of the commune (for example 34172 or 2A004). The region comes from it. */
+  @Transform(trim)
+  @IsOptional()
+  @Matches(/^(\d{5}|2[AB]\d{3})$/)
+  communeCode?: string;
+
+  /** Position of the network: both or none. Left out with a commune: the centre of the commune. */
+  @Transform(toNumber)
+  @ValidateIf(
+    (o: NetworkRequestDto) =>
+      o.longitude !== undefined || o.latitude !== undefined,
+  )
+  @IsLatitude()
+  latitude?: number;
+
+  @Transform(toNumber)
+  @ValidateIf(
+    (o: NetworkRequestDto) =>
+      o.longitude !== undefined || o.latitude !== undefined,
+  )
+  @IsLongitude()
+  longitude?: number;
+
+  /** Left out: true on creation, unchanged on update. */
+  @IsOptional()
+  @Transform(toBoolean)
+  @IsBoolean()
+  visible?: boolean;
+
+  @IsOptional()
+  @Transform(toBoolean)
+  @IsBoolean()
+  active?: boolean;
+}
+
+/** Query of GET /network/page/:page. */
+export class NetworkListQueryDto {
+  /** INSEE code of a region (for example 76 for Occitanie). */
+  @IsOptional()
+  @Matches(/^\d{2,3}$/)
+  region?: string;
 }

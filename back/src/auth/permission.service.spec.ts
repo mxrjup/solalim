@@ -37,7 +37,7 @@ describe('PermissionService.assertNetwork (R6: role x action x region)', () => {
   // [role, in a region of the account, referent of the network, [create, edit, delete] allowed]
   const table: [GlobalRole, boolean, boolean, [boolean, boolean, boolean]][] = [
     ['NATIONAL_ADMIN', false, false, [true, true, true]],
-    ['REGIONAL_ADMIN', true, false, [false, true, true]], // create waits for T22
+    ['REGIONAL_ADMIN', true, false, [true, true, true]],
     ['REGIONAL_ADMIN', false, false, [false, false, false]],
     ['REGIONAL_ADMIN', false, true, [false, true, false]], // referent outside the regions
     ['NONE', true, false, [false, false, false]],
@@ -52,7 +52,7 @@ describe('PermissionService.assertNetwork (R6: role x action x region)', () => {
         const result = service.assertNetwork(
           user(role),
           action,
-          action === 'create' ? undefined : network,
+          action === 'create' ? { communeId: 11 } : network,
         );
         if (allowed[i]) await expect(result).resolves.toBeUndefined();
         else await expect(result).rejects.toThrow(ForbiddenException);
@@ -90,6 +90,50 @@ describe('PermissionService.assertNetwork (R6: role x action x region)', () => {
     await service.assertNetwork(user('REGIONAL_ADMIN'), 'delete', network);
     expect(commune.count).toHaveBeenCalledWith({
       where: { id: 11, region: { admins: { some: { userId: 7 } } } },
+    });
+  });
+
+  it('refuses a creation without commune to a regional admin', async () => {
+    const { service, commune } = setup(true, false);
+    await expect(
+      service.assertNetwork(user('REGIONAL_ADMIN'), 'create', {
+        communeId: null,
+      }),
+    ).rejects.toThrow(ForbiddenException);
+    expect(commune.count).not.toHaveBeenCalled();
+  });
+});
+
+describe('PermissionService.networkScope', () => {
+  const { service } = setup(false, false);
+  const open = { visible: true, active: true };
+  const referent = {
+    memberships: {
+      some: { userId: 7, isReferent: true, validUntil: null },
+    },
+  };
+
+  it('shows only visible and active networks to a visitor', () => {
+    expect(service.networkScope(undefined)).toEqual({ OR: [open] });
+  });
+
+  it('shows every network to a national admin', () => {
+    expect(service.networkScope(user('NATIONAL_ADMIN'))).toEqual({});
+  });
+
+  it('adds the networks of their regions for a regional admin', () => {
+    expect(service.networkScope(user('REGIONAL_ADMIN'))).toEqual({
+      OR: [
+        open,
+        { commune: { region: { admins: { some: { userId: 7 } } } } },
+        referent,
+      ],
+    });
+  });
+
+  it('adds their own networks for a referent', () => {
+    expect(service.networkScope(user('NONE'))).toEqual({
+      OR: [open, referent],
     });
   });
 });

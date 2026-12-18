@@ -26,12 +26,12 @@ describe('Network write rights (HTTP, real guards)', () => {
   };
   const prisma = {
     network: {
-      findUnique: jest.fn(),
+      findFirst: jest.fn(),
       create: jest.fn(),
       update: jest.fn(),
       delete: jest.fn(),
     },
-    commune: { count: jest.fn() },
+    commune: { count: jest.fn(), findUnique: jest.fn() },
     networkMembership: { count: jest.fn() },
   };
   const minio = {
@@ -74,11 +74,16 @@ describe('Network write rights (HTTP, real guards)', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
-    prisma.network.findUnique.mockResolvedValue(row);
+    prisma.network.findFirst.mockResolvedValue(row);
     prisma.network.create.mockResolvedValue(row);
     prisma.network.update.mockResolvedValue(row);
     prisma.network.delete.mockResolvedValue(row);
     prisma.commune.count.mockResolvedValue(0);
+    prisma.commune.findUnique.mockResolvedValue({
+      id: 11,
+      latitude: 43.6,
+      longitude: 3.9,
+    });
     prisma.networkMembership.count.mockResolvedValue(0);
   });
 
@@ -115,6 +120,16 @@ describe('Network write rights (HTTP, real guards)', () => {
     prisma.commune.count.mockResolvedValue(1);
     await put('REGIONAL_ADMIN').expect(200);
     await del('REGIONAL_ADMIN').expect(204);
+  });
+
+  it('lets a regional admin create a network in a commune of their regions only', async () => {
+    const withCommune = () =>
+      post('REGIONAL_ADMIN').field('communeCode', '34172');
+    await post('REGIONAL_ADMIN').expect(403); // no commune
+    await withCommune().expect(403);
+    prisma.commune.count.mockResolvedValue(1);
+    await withCommune().expect(201);
+    expect(prisma.network.create).toHaveBeenCalledTimes(1);
   });
 
   it('lets a national admin do everything', async () => {

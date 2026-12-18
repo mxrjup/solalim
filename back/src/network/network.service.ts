@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   ConflictException,
   Injectable,
   Logger,
@@ -14,6 +15,24 @@ import { NetworkPageDto, NetworkResponseDto } from './dto/NetworkResponseDto';
 
 export const PAGE_SIZE = 10;
 
+const withCommune = {
+  commune: {
+    select: {
+      code: true,
+      name: true,
+      department: true,
+      region: { select: { code: true, name: true } },
+    },
+  },
+} satisfies Prisma.NetworkInclude;
+
+type NetworkRow = Prisma.NetworkGetPayload<{ include: typeof withCommune }>;
+type CommuneRef = {
+  id: number;
+  latitude: number | null;
+  longitude: number | null;
+};
+
 @Injectable()
 export class NetworkService {
   private readonly logger = new Logger(NetworkService.name);
@@ -24,14 +43,27 @@ export class NetworkService {
     private readonly permissions: PermissionService,
   ) {}
 
-  async list(page: number): Promise<NetworkPageDto> {
+  /** Only the networks the account may see (PermissionService.networkScope), of one region if given. */
+  async list(
+    page: number,
+    user?: AuthUser,
+    region?: string,
+  ): Promise<NetworkPageDto> {
+    const where: Prisma.NetworkWhereInput = {
+      AND: [
+        this.permissions.networkScope(user),
+        region ? { commune: { region: { code: region } } } : {},
+      ],
+    };
     const [networks, total] = await Promise.all([
       this.prisma.network.findMany({
+        where,
+        include: withCommune,
         skip: (page - 1) * PAGE_SIZE,
         take: PAGE_SIZE,
         orderBy: { id: 'asc' },
       }),
-      this.prisma.network.count(),
+      this.prisma.network.count({ where }),
     ]);
     return {
       items: networks.map((network) => this.toResponse(network)),
@@ -40,8 +72,13 @@ export class NetworkService {
     };
   }
 
-  async get(id: number): Promise<NetworkResponseDto> {
-    return this.toResponse(await this.findOrFail(id));
+  async get(id: number, user?: AuthUser): Promise<NetworkResponseDto> {
+    const network = await this.prisma.network.findFirst({
+      where: { AND: [{ id }, this.permissions.networkScope(user)] },
+      include: withCommune,
+    });
+    if (!network) throw new NotFoundException('Network not found');
+    return this.toResponse(network);
   }
 
   async create(
@@ -49,12 +86,16 @@ export class NetworkService {
     dto: NetworkRequestDto,
     file: Express.Multer.File,
   ): Promise<NetworkResponseDto> {
+    const commune = await this.findCommune(dto.communeCode);
     // Rights first: nothing is sent to the storage for a refused request.
-    await this.permissions.assertNetwork(user, 'create');
+    await this.permissions.assertNetwork(user, 'create', {
+      communeId: commune?.id ?? null,
+    });
     const imageKey = await this.minio.uploadImage(file);
     try {
       const network = await this.prisma.network.create({
-        data: { ...fields(dto), imageKey },
+        data: { ...fields(dto, commune), imageKey },
+        include: withCommune,
       });
       return this.toResponse(network);
     } catch (error) {
@@ -70,16 +111,24 @@ export class NetworkService {
     dto: NetworkRequestDto,
     file?: Express.Multer.File,
   ): Promise<NetworkResponseDto> {
-    const current = await this.findOrFail(id);
+    const current = await this.findOrFail(id, user);
     await this.permissions.assertNetwork(user, 'edit', current);
+    const commune = await this.findCommune(dto.communeCode);
+    // A regional admin may not move a network out of their regions.
+    if (commune && commune.id !== current.communeId)
+      await this.permissions.assertNetwork(user, 'edit', {
+        id,
+        communeId: commune.id,
+      });
     // Written only with a new file, so a concurrent image change is never undone.
     const imageKey = file ? await this.minio.uploadImage(file) : undefined;
 
-    let network: Network;
+    let network: NetworkRow;
     try {
       network = await this.prisma.network.update({
         where: { id },
-        data: { ...fields(dto), imageKey },
+        data: { ...fields(dto, commune), imageKey },
+        include: withCommune,
       });
     } catch (error) {
       if (imageKey) await this.removeImage(imageKey);
@@ -94,7 +143,7 @@ export class NetworkService {
     await this.permissions.assertNetwork(
       user,
       'delete',
-      await this.findOrFail(id),
+      await this.findOrFail(id, user),
     );
     let network: Network;
     try {
@@ -105,8 +154,22 @@ export class NetworkService {
     await this.removeImage(network.imageKey);
   }
 
-  private async findOrFail(id: number): Promise<Network> {
-    const network = await this.prisma.network.findUnique({ where: { id } });
+  /** 400 for a code that is not in the table: the front picks it from GET /communes. */
+  private async findCommune(code?: string): Promise<CommuneRef | null> {
+    if (!code) return null;
+    const commune = await this.prisma.commune.findUnique({
+      where: { code },
+      select: { id: true, latitude: true, longitude: true },
+    });
+    if (!commune) throw new BadRequestException('Unknown commune');
+    return commune;
+  }
+
+  /** A hidden or inactive network outside the scope of the account is unknown to it: 404. */
+  private async findOrFail(id: number, user: AuthUser): Promise<Network> {
+    const network = await this.prisma.network.findFirst({
+      where: { AND: [{ id }, this.permissions.networkScope(user)] },
+    });
     if (!network) throw new NotFoundException('Network not found');
     return network;
   }
@@ -120,17 +183,32 @@ export class NetworkService {
     }
   }
 
-  private toResponse(network: Network): NetworkResponseDto {
+  private toResponse(network: NetworkRow): NetworkResponseDto {
     const { imageKey, ...rest } = network;
     return { ...rest, imageUrl: this.minio.publicUrl(imageKey) };
   }
 }
 
-function fields(dto: NetworkRequestDto) {
+/** A field left out stays as it is on update (undefined), an empty text clears it. */
+function fields(dto: NetworkRequestDto, commune: CommuneRef | null) {
+  const position =
+    dto.latitude !== undefined
+      ? { latitude: dto.latitude, longitude: dto.longitude }
+      : commune
+        ? { latitude: commune.latitude, longitude: commune.longitude }
+        : {};
   return {
     name: dto.name,
     description: dto.description || null,
     location: dto.location || null,
+    shortDescription:
+      dto.shortDescription === undefined
+        ? undefined
+        : dto.shortDescription || null,
+    communeId: commune?.id,
+    ...position,
+    visible: dto.visible,
+    active: dto.active,
   };
 }
 

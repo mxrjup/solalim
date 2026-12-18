@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   ConflictException,
   ForbiddenException,
   Logger,
@@ -12,14 +13,34 @@ import { MinioService } from '../minio/minio.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { NetworkService, PAGE_SIZE } from './network.service';
 
-const row: Network = {
+const row: Network & { commune: null } = {
   id: 1,
   name: 'Réseau',
   description: null,
+  shortDescription: null,
   location: 'Montpellier',
+  communeId: null,
+  commune: null,
+  latitude: null,
+  longitude: null,
+  visible: true,
+  active: true,
   createdAt: new Date('2026-01-01'),
   updatedAt: new Date('2026-01-02'),
   imageKey: 'old.png',
+};
+
+const montpellier = { id: 11, latitude: 43.61, longitude: 3.87 };
+const scope = { OR: [{ visible: true, active: true }] };
+const include = {
+  commune: {
+    select: {
+      code: true,
+      name: true,
+      department: true,
+      region: { select: { code: true, name: true } },
+    },
+  },
 };
 
 const user: AuthUser = {
@@ -37,11 +58,15 @@ const prismaError = (code: string) =>
     clientVersion: 'test',
   });
 
+/** The `data` of the first network.create call. */
+const createData = (network: { create: jest.Mock }) =>
+  (network.create.mock.calls[0] as [{ data: Record<string, unknown> }])[0].data;
+
 function setup() {
   const network = {
     findMany: jest.fn(),
     count: jest.fn().mockResolvedValue(0),
-    findUnique: jest.fn(),
+    findFirst: jest.fn(),
     create: jest.fn(),
     update: jest.fn(),
     delete: jest.fn(),
@@ -51,13 +76,17 @@ function setup() {
     remove: jest.fn(),
     publicUrl: (key: string) => `/image/network/${key}`,
   };
-  const permissions = { assertNetwork: jest.fn().mockResolvedValue(undefined) };
+  const commune = { findUnique: jest.fn().mockResolvedValue(montpellier) };
+  const permissions = {
+    assertNetwork: jest.fn().mockResolvedValue(undefined),
+    networkScope: jest.fn().mockReturnValue(scope),
+  };
   const service = new NetworkService(
-    { network } as unknown as PrismaService,
+    { network, commune } as unknown as PrismaService,
     minio as unknown as MinioService,
     permissions as unknown as PermissionService,
   );
-  return { service, network, minio, permissions };
+  return { service, network, commune, minio, permissions };
 }
 
 describe('NetworkService', () => {
@@ -69,26 +98,37 @@ describe('NetworkService', () => {
 
       const result = await service.list(3);
 
+      const where = { AND: [scope, {}] };
       expect(network.findMany).toHaveBeenCalledWith({
+        where,
+        include,
         skip: 2 * PAGE_SIZE,
         take: PAGE_SIZE,
         orderBy: { id: 'asc' },
       });
-      expect(result).toEqual({
-        items: [
-          {
-            id: 1,
-            name: 'Réseau',
-            description: null,
-            location: 'Montpellier',
-            createdAt: row.createdAt,
-            updatedAt: row.updatedAt,
-            imageUrl: '/image/network/old.png',
-          },
-        ],
+      expect(network.count).toHaveBeenCalledWith({ where });
+      expect(result.items).toEqual([
+        expect.objectContaining({ id: 1, imageUrl: '/image/network/old.png' }),
+      ]);
+      expect(result.items[0]).not.toHaveProperty('imageKey');
+      expect(result).toMatchObject({
         total: 21,
         pageSize: PAGE_SIZE,
       });
+    });
+
+    it('keeps the networks of the account scope, in one region if asked', async () => {
+      const { service, network, permissions } = setup();
+      network.findMany.mockResolvedValue([]);
+
+      await service.list(1, user, '76');
+
+      expect(permissions.networkScope).toHaveBeenCalledWith(user);
+      expect(network.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { AND: [scope, { commune: { region: { code: '76' } } }] },
+        }),
+      );
     });
 
     it('returns an empty list after the last page', async () => {
@@ -104,10 +144,15 @@ describe('NetworkService', () => {
   });
 
   describe('get', () => {
-    it('throws NotFound for an unknown id', async () => {
-      const { service, network } = setup();
-      network.findUnique.mockResolvedValue(null);
+    it('throws NotFound for an unknown id or a network outside the scope', async () => {
+      const { service, network, permissions } = setup();
+      network.findFirst.mockResolvedValue(null);
       await expect(service.get(42)).rejects.toThrow(NotFoundException);
+      expect(permissions.networkScope).toHaveBeenCalledWith(undefined);
+      expect(network.findFirst).toHaveBeenCalledWith({
+        where: { AND: [{ id: 42 }, scope] },
+        include,
+      });
     });
   });
 
@@ -127,10 +172,81 @@ describe('NetworkService', () => {
           name: 'Réseau',
           description: null,
           location: 'Montpellier',
+          shortDescription: undefined,
+          communeId: undefined,
+          visible: undefined,
+          active: undefined,
           imageKey: 'new.png',
         },
+        include,
       });
       expect(result.imageUrl).toBe('/image/network/new.png');
+    });
+
+    it('places the network at the centre of its commune and checks the rights on that commune', async () => {
+      const { service, network, commune, permissions } = setup();
+      network.create.mockResolvedValue(row);
+
+      await service.create(
+        user,
+        {
+          name: 'Réseau',
+          communeCode: '34172',
+          shortDescription: 'Court',
+          visible: false,
+        },
+        imageFile(),
+      );
+
+      expect(commune.findUnique).toHaveBeenCalledWith({
+        where: { code: '34172' },
+        select: { id: true, latitude: true, longitude: true },
+      });
+      expect(permissions.assertNetwork).toHaveBeenCalledWith(user, 'create', {
+        communeId: 11,
+      });
+      expect(createData(network)).toMatchObject({
+        communeId: 11,
+        latitude: 43.61,
+        longitude: 3.87,
+        shortDescription: 'Court',
+        visible: false,
+      });
+    });
+
+    it('keeps a position that is given', async () => {
+      const { service, network } = setup();
+      network.create.mockResolvedValue(row);
+
+      await service.create(
+        user,
+        {
+          name: 'Réseau',
+          communeCode: '34172',
+          latitude: 43.6,
+          longitude: 3.9,
+        },
+        imageFile(),
+      );
+
+      expect(createData(network)).toMatchObject({
+        latitude: 43.6,
+        longitude: 3.9,
+      });
+    });
+
+    it('answers 400 for an unknown commune, before any upload', async () => {
+      const { service, commune, minio } = setup();
+      commune.findUnique.mockResolvedValue(null);
+
+      await expect(
+        service.create(
+          user,
+          { name: 'Réseau', communeCode: '99999' },
+          imageFile(),
+        ),
+      ).rejects.toThrow(BadRequestException);
+      expect(minio.uploadImage).not.toHaveBeenCalled();
     });
 
     it('removes the uploaded image and returns 409 when the name is taken', async () => {
@@ -159,7 +275,7 @@ describe('NetworkService', () => {
 
     it('checks the rights before any upload or write', async () => {
       const { service, network, minio, permissions } = setup();
-      network.findUnique.mockResolvedValue(row);
+      network.findFirst.mockResolvedValue(row);
       permissions.assertNetwork.mockRejectedValue(denied);
 
       await expect(
@@ -171,7 +287,7 @@ describe('NetworkService', () => {
       await expect(service.delete(user, 1)).rejects.toBe(denied);
 
       expect(permissions.assertNetwork.mock.calls).toEqual([
-        [user, 'create'],
+        [user, 'create', { communeId: null }],
         [user, 'edit', row],
         [user, 'delete', row],
       ]);
@@ -185,7 +301,7 @@ describe('NetworkService', () => {
   describe('update', () => {
     it('leaves the image column alone when no file is sent', async () => {
       const { service, network, minio } = setup();
-      network.findUnique.mockResolvedValue(row);
+      network.findFirst.mockResolvedValue(row);
       network.update.mockResolvedValue(row);
 
       await service.update(user, 1, { name: 'Nouveau' });
@@ -196,16 +312,56 @@ describe('NetworkService', () => {
           name: 'Nouveau',
           description: null,
           location: null,
+          shortDescription: undefined,
+          communeId: undefined,
+          visible: undefined,
+          active: undefined,
           imageKey: undefined,
         },
+        include,
       });
       expect(minio.uploadImage).not.toHaveBeenCalled();
       expect(minio.remove).not.toHaveBeenCalled();
     });
 
+    it('looks for the network in the scope of the account: a hidden one outside it is 404', async () => {
+      const { service, network } = setup();
+      network.findFirst.mockResolvedValue(null);
+
+      await expect(service.update(user, 7, { name: 'x' })).rejects.toThrow(
+        NotFoundException,
+      );
+      expect(network.findFirst).toHaveBeenCalledWith({
+        where: { AND: [{ id: 7 }, scope] },
+      });
+    });
+
+    it('checks the rights on the new commune too when it changes', async () => {
+      const { service, network, permissions } = setup();
+      network.findFirst.mockResolvedValue({ ...row, communeId: 5 });
+      network.update.mockResolvedValue(row);
+
+      await service.update(user, 1, { name: 'Réseau', communeCode: '34172' });
+
+      expect(permissions.assertNetwork.mock.calls).toEqual([
+        [user, 'edit', { ...row, communeId: 5 }],
+        [user, 'edit', { id: 1, communeId: 11 }],
+      ]);
+    });
+
+    it('does not check again when the commune stays the same', async () => {
+      const { service, network, permissions } = setup();
+      network.findFirst.mockResolvedValue({ ...row, communeId: 11 });
+      network.update.mockResolvedValue(row);
+
+      await service.update(user, 1, { name: 'Réseau', communeCode: '34172' });
+
+      expect(permissions.assertNetwork).toHaveBeenCalledTimes(1);
+    });
+
     it('removes the old image only after the row points to the new one', async () => {
       const { service, network, minio } = setup();
-      network.findUnique.mockResolvedValue(row);
+      network.findFirst.mockResolvedValue(row);
       network.update.mockResolvedValue({ ...row, imageKey: 'new.png' });
 
       const result = await service.update(
@@ -226,7 +382,7 @@ describe('NetworkService', () => {
 
     it('keeps the old image and removes only the new one when the row update fails', async () => {
       const { service, network, minio } = setup();
-      network.findUnique.mockResolvedValue(row);
+      network.findFirst.mockResolvedValue(row);
       network.update.mockRejectedValue(prismaError('P2002'));
 
       await expect(
@@ -238,7 +394,7 @@ describe('NetworkService', () => {
 
     it('returns 404 and touches no image for an unknown id', async () => {
       const { service, network, minio } = setup();
-      network.findUnique.mockResolvedValue(null);
+      network.findFirst.mockResolvedValue(null);
 
       await expect(
         service.update(user, 42, { name: 'x' }, imageFile()),
@@ -251,7 +407,7 @@ describe('NetworkService', () => {
   describe('delete', () => {
     it('deletes the row, then its image', async () => {
       const { service, network, minio } = setup();
-      network.findUnique.mockResolvedValue(row);
+      network.findFirst.mockResolvedValue(row);
       network.delete.mockResolvedValue(row);
 
       await service.delete(user, 1);
@@ -262,7 +418,7 @@ describe('NetworkService', () => {
 
     it('returns 404 for an unknown id', async () => {
       const { service, network, minio } = setup();
-      network.findUnique.mockResolvedValue(null);
+      network.findFirst.mockResolvedValue(null);
 
       await expect(service.delete(user, 42)).rejects.toThrow(NotFoundException);
       expect(minio.remove).not.toHaveBeenCalled();
@@ -270,7 +426,7 @@ describe('NetworkService', () => {
 
     it('returns 404 when the row disappears between the check and the delete', async () => {
       const { service, network, minio } = setup();
-      network.findUnique.mockResolvedValue(row);
+      network.findFirst.mockResolvedValue(row);
       network.delete.mockRejectedValue(prismaError('P2025'));
 
       await expect(service.delete(user, 1)).rejects.toThrow(NotFoundException);
@@ -279,7 +435,7 @@ describe('NetworkService', () => {
 
     it('still succeeds when the image removal fails', async () => {
       const { service, network, minio } = setup();
-      network.findUnique.mockResolvedValue(row);
+      network.findFirst.mockResolvedValue(row);
       network.delete.mockResolvedValue(row);
       minio.remove.mockRejectedValue(new Error('minio down'));
       const log = jest.spyOn(Logger.prototype, 'error').mockImplementation();
