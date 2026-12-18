@@ -11,14 +11,14 @@
 <template>
   <div class="network">
     <img :src="network.imageUrl" :alt="`Logo du réseau ${network.name}`" class="network-logo" />
-    <h3>{{ network.name }}</h3>
+    <h2>{{ network.name }}</h2>
     <p v-if="statesOf(network).length" class="states">{{ statesOf(network).join(', ') }}</p>
     <div class="lieu">
       <p v-if="!placeOf(network)" class="empty-information">Lieu inconnu</p>
       <p v-else>{{ placeOf(network) }}</p>
     </div>
     <div class="description">
-      <h4>Description</h4>
+      <h3>Description</h3>
       <p v-if="!(network.shortDescription || network.description)" class="empty-information">
         Aucune description disponible
       </p>
@@ -31,6 +31,15 @@
 </template>
 
 <style scoped>
+  /* h2 and h3 follow the page h1 (RGAA 9.1); they keep the former h3 and h4 sizes. */
+  h2 {
+    font-size: 1.17em;
+  }
+
+  h3 {
+    font-size: 1em;
+  }
+
   .network {
     background-color: var(--color-1);
     border-radius: 2vh;
