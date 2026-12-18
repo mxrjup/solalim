@@ -1,0 +1,129 @@
+import { INestApplication } from '@nestjs/common';
+import { APP_GUARD } from '@nestjs/core';
+import { Test } from '@nestjs/testing';
+import request from 'supertest';
+import { App } from 'supertest/types';
+import { png } from 'test/images';
+import { setupApp } from '../app.setup';
+import type { AuthRequest, AuthUser } from '../auth/auth.types';
+import { PermissionService } from '../auth/permission.service';
+import { WriteRightsGuard } from '../auth/write-rights.guard';
+import { MinioService } from '../minio/minio.service';
+import { PrismaService } from '../prisma/prisma.service';
+import { NetworkController } from './network.controller';
+import { NetworkService } from './network.service';
+
+/** Real controller, service, PermissionService and write guard; the account comes from a header. */
+describe('Network write rights (HTTP, real guards)', () => {
+  let app: INestApplication<App>;
+  const row = {
+    id: 3,
+    name: 'Réseau',
+    description: null,
+    location: null,
+    communeId: 11,
+    imageKey: 'old.png',
+  };
+  const prisma = {
+    network: {
+      findUnique: jest.fn(),
+      create: jest.fn(),
+      update: jest.fn(),
+      delete: jest.fn(),
+    },
+    commune: { count: jest.fn() },
+    networkMembership: { count: jest.fn() },
+  };
+  const minio = {
+    uploadImage: jest.fn().mockResolvedValue('new.png'),
+    remove: jest.fn(),
+    publicUrl: (key: string) => key,
+  };
+
+  beforeAll(async () => {
+    const module = await Test.createTestingModule({
+      controllers: [NetworkController],
+      providers: [
+        NetworkService,
+        PermissionService,
+        { provide: PrismaService, useValue: prisma },
+        { provide: MinioService, useValue: minio },
+        {
+          // Stands for the session guard: no header = no session.
+          provide: APP_GUARD,
+          useValue: {
+            canActivate: (context: {
+              switchToHttp: () => { getRequest: () => AuthRequest };
+            }) => {
+              const req = context.switchToHttp().getRequest();
+              const role = req.headers['x-role'] as AuthUser['globalRole'];
+              if (!role) return false;
+              req.user = { id: 7, globalRole: role } as AuthUser;
+              return true;
+            },
+          },
+        },
+        { provide: APP_GUARD, useClass: WriteRightsGuard },
+      ],
+    }).compile();
+    app = module.createNestApplication();
+    setupApp(app);
+    await app.init();
+  });
+  afterAll(() => app.close());
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    prisma.network.findUnique.mockResolvedValue(row);
+    prisma.network.create.mockResolvedValue(row);
+    prisma.network.update.mockResolvedValue(row);
+    prisma.network.delete.mockResolvedValue(row);
+    prisma.commune.count.mockResolvedValue(0);
+    prisma.networkMembership.count.mockResolvedValue(0);
+  });
+
+  const http = () => request(app.getHttpServer());
+  const post = (role: string) =>
+    http()
+      .post('/network')
+      .set('x-role', role)
+      .field('name', 'Réseau')
+      .attach('file', png, 'logo.png');
+  const put = (role: string) =>
+    http().put('/network/3').set('x-role', role).field('name', 'Réseau');
+  const del = (role: string) => http().delete('/network/3').set('x-role', role);
+
+  it('refuses an account without right on POST, PUT and DELETE, and writes nothing', async () => {
+    await post('NONE').expect(403);
+    await put('NONE').expect(403);
+    await del('NONE').expect(403);
+    expect(minio.uploadImage).not.toHaveBeenCalled();
+    expect(prisma.network.create).not.toHaveBeenCalled();
+    expect(prisma.network.update).not.toHaveBeenCalled();
+    expect(prisma.network.delete).not.toHaveBeenCalled();
+  });
+
+  it('lets a current referent edit but not create or delete', async () => {
+    prisma.networkMembership.count.mockResolvedValue(1);
+    await put('NONE').expect(200);
+    await post('NONE').expect(403);
+    await del('NONE').expect(403);
+  });
+
+  it('lets a regional admin act in their regions only', async () => {
+    await put('REGIONAL_ADMIN').expect(403);
+    prisma.commune.count.mockResolvedValue(1);
+    await put('REGIONAL_ADMIN').expect(200);
+    await del('REGIONAL_ADMIN').expect(204);
+  });
+
+  it('lets a national admin do everything', async () => {
+    await post('NATIONAL_ADMIN').expect(201);
+    await put('NATIONAL_ADMIN').expect(200);
+    await del('NATIONAL_ADMIN').expect(204);
+  });
+
+  it('does not reach the controller when the session guard refuses (the 401 itself is tested in auth.http.spec.ts)', async () => {
+    await http().post('/network').field('name', 'x').expect(403);
+  });
+});
