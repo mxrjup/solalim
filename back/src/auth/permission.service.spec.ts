@@ -162,7 +162,10 @@ describe('PermissionService accounts', () => {
         none: {
           ...referent,
           network: {
-            NOT: { commune: { region: { admins: { some: { userId: 7 } } } } },
+            OR: [
+              { communeId: null },
+              { commune: { region: { admins: { none: { userId: 7 } } } } },
+            ],
           },
         },
       },

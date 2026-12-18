@@ -7,7 +7,6 @@ import { setupApp } from '../app.setup';
 import type { AuthRequest, AuthUser } from '../auth/auth.types';
 import { PermissionService } from '../auth/permission.service';
 import { WriteRightsGuard } from '../auth/write-rights.guard';
-import { JournalService } from '../journal/journal.service';
 import { Prisma } from '../../generated/prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { UserController } from './user.controller';
@@ -63,8 +62,9 @@ describe('User routes (HTTP, real guards)', () => {
     },
     region: { count: jest.fn() },
     network: { count: jest.fn() },
+    journalEntry: { create: jest.fn() },
+    $transaction: jest.fn(),
   };
-  const journal = { write: jest.fn() };
 
   beforeAll(async () => {
     const module = await Test.createTestingModule({
@@ -73,7 +73,6 @@ describe('User routes (HTTP, real guards)', () => {
         UserService,
         PermissionService,
         { provide: PrismaService, useValue: prisma },
-        { provide: JournalService, useValue: journal },
         {
           // Stands for the session guard: no header = no session.
           provide: APP_GUARD,
@@ -100,6 +99,9 @@ describe('User routes (HTTP, real guards)', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
+    prisma.$transaction.mockImplementation((work: (tx: unknown) => unknown) =>
+      work(prisma),
+    );
     prisma.user.findMany.mockResolvedValue([row]);
     prisma.user.findFirst.mockResolvedValue(row);
     prisma.user.count.mockResolvedValue(1);
@@ -172,12 +174,16 @@ describe('User routes (HTTP, real guards)', () => {
     expect(data.passwordHash).toMatch(/^scrypt\$/);
     expect(data.passwordHash).not.toContain(body.temporaryPassword);
     expect(data.regions.create).toEqual([{ regionId: 3 }]);
-    expect(journal.write).toHaveBeenCalledWith('USER_CREATED', {
-      authorId: 7,
-      targetType: 'User',
-      targetId: 12,
+    expect(prisma.journalEntry.create).toHaveBeenCalledWith({
+      data: {
+        action: 'USER_CREATED',
+        authorId: 7,
+        targetType: 'User',
+        targetId: 12,
+        details: { globalRole: 'REGIONAL_ADMIN' },
+      },
     });
-    expect(JSON.stringify(journal.write.mock.calls)).not.toContain(
+    expect(JSON.stringify(prisma.journalEntry.create.mock.calls)).not.toContain(
       body.temporaryPassword,
     );
   });
@@ -210,8 +216,8 @@ describe('User routes (HTTP, real guards)', () => {
     expect(
       ((await post('REGIONAL_ADMIN', base).expect(400)).body as Body).message,
     ).toEqual(['referentNetworkIds should not be empty']);
-    // 2 networks exist, 1 is in their regions
-    prisma.network.count.mockResolvedValueOnce(2).mockResolvedValueOnce(1);
+    // Unknown or outside their regions: the same 403, nothing tells which.
+    prisma.network.count.mockResolvedValueOnce(1);
     await post('REGIONAL_ADMIN', {
       ...base,
       referentNetworkIds: [1, 2],
@@ -223,6 +229,22 @@ describe('User routes (HTTP, real guards)', () => {
     expect(arg<Created>(prisma.user.create).data.memberships.create).toEqual([
       { networkId: 1, isReferent: true },
     ]);
+  });
+
+  it('lets a national admin create a national admin and referents of any network', async () => {
+    await post('NATIONAL_ADMIN', {
+      ...base,
+      globalRole: 'NATIONAL_ADMIN',
+    }).expect(201);
+    await post('NATIONAL_ADMIN', {
+      ...base,
+      referentNetworkIds: [4, 4],
+    }).expect(201);
+    expect(
+      (prisma.user.create.mock.calls as unknown[][]).map(
+        ([call]) => (call as Created).data.memberships.create,
+      ),
+    ).toEqual([[], [{ networkId: 4, isReferent: true }]]);
   });
 
   it('answers 400 for an unknown network and 409 EMAIL_TAKEN for a known address', async () => {
@@ -238,6 +260,6 @@ describe('User routes (HTTP, real guards)', () => {
     );
     const res = await post('NATIONAL_ADMIN', base).expect(409);
     expect((res.body as Body).code).toBe('EMAIL_TAKEN');
-    expect(journal.write).not.toHaveBeenCalled();
+    expect(prisma.journalEntry.create).not.toHaveBeenCalled();
   });
 });

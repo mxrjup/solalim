@@ -103,11 +103,19 @@ export class PermissionService {
     this.assertManagesUsers(user);
     if (user.globalRole === 'NATIONAL_ADMIN') return {};
     const referent = { isReferent: true, validUntil: null };
+    // Written as "outside the regions": a network without commune is outside, and a negated
+    // relation filter would let it through (NULL in SQL).
+    const outside = {
+      OR: [
+        { communeId: null },
+        { commune: { region: { admins: { none: { userId: user.id } } } } },
+      ],
+    };
     return {
       globalRole: 'NONE',
       memberships: {
         some: referent,
-        none: { ...referent, network: { NOT: this.managedNetworks(user) } },
+        none: { ...referent, network: outside },
       },
     };
   }

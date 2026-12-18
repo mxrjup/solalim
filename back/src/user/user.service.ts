@@ -13,7 +13,6 @@ import {
   temporaryPasswordExpiry,
 } from '../auth/temporary-password';
 import { coded } from '../common/coded-error';
-import { JournalService } from '../journal/journal.service';
 import { PAGE_SIZE } from '../network/network.service';
 import { PrismaService } from '../prisma/prisma.service';
 import type { CreateUserDto } from './dto/create-user.dto';
@@ -53,7 +52,6 @@ export class UserService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly permissions: PermissionService,
-    private readonly journal: JournalService,
   ) {}
 
   async list(caller: AuthUser, page: number): Promise<UserPageDto> {
@@ -107,7 +105,9 @@ export class UserService {
       throw new BadRequestException([
         'regionIds must only contain existing regions',
       ]);
+    // A regional admin gets 403 for an unknown network as for one outside their regions.
     if (
+      caller.globalRole === 'NATIONAL_ADMIN' &&
       networkIds.length &&
       (await this.prisma.network.count({
         where: { id: { in: networkIds } },
@@ -119,26 +119,40 @@ export class UserService {
     await this.permissions.assertManagedNetworks(caller, networkIds);
 
     const password = temporaryPassword();
+    const passwordHash = await hashPassword(password);
     let user: UserRow;
     try {
-      user = await this.prisma.user.create({
-        data: {
-          email: dto.email,
-          firstName: dto.firstName,
-          lastName: dto.lastName,
-          passwordHash: await hashPassword(password),
-          globalRole,
-          mustChangePassword: true,
-          temporaryPasswordExpiresAt: temporaryPasswordExpiry(),
-          regions: { create: regionIds.map((regionId) => ({ regionId })) },
-          memberships: {
-            create: networkIds.map((networkId) => ({
-              networkId,
-              isReferent: true,
-            })),
+      // The journal line is written with the account: no account without it, no lost password.
+      user = await this.prisma.$transaction(async (tx) => {
+        const created = await tx.user.create({
+          data: {
+            email: dto.email,
+            firstName: dto.firstName,
+            lastName: dto.lastName,
+            passwordHash,
+            globalRole,
+            mustChangePassword: true,
+            temporaryPasswordExpiresAt: temporaryPasswordExpiry(),
+            regions: { create: regionIds.map((regionId) => ({ regionId })) },
+            memberships: {
+              create: networkIds.map((networkId) => ({
+                networkId,
+                isReferent: true,
+              })),
+            },
           },
-        },
-        include: include(this.permissions.managedNetworks(caller)),
+          include: include(this.permissions.managedNetworks(caller)),
+        });
+        await tx.journalEntry.create({
+          data: {
+            action: 'USER_CREATED',
+            authorId: caller.id,
+            targetType: 'User',
+            targetId: created.id,
+            details: { globalRole },
+          },
+        });
+        return created;
       });
     } catch (error) {
       if (
@@ -153,11 +167,6 @@ export class UserService {
         );
       throw error;
     }
-    await this.journal.write('USER_CREATED', {
-      authorId: caller.id,
-      targetType: 'User',
-      targetId: user.id,
-    });
     return { user: toUserDto(user), temporaryPassword: password };
   }
 }

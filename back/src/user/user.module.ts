@@ -1,12 +1,11 @@
 import { MiddlewareConsumer, Module, NestModule } from '@nestjs/common';
 import { AuthModule } from '../auth/auth.module';
 import { noStore } from '../auth/no-store.middleware';
-import { JournalModule } from '../journal/journal.module';
 import { UserController } from './user.controller';
 import { UserService } from './user.service';
 
 @Module({
-  imports: [AuthModule, JournalModule],
+  imports: [AuthModule],
   controllers: [UserController],
   providers: [UserService],
 })
