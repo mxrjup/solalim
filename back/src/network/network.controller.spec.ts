@@ -4,6 +4,7 @@ import request from 'supertest';
 import { App } from 'supertest/types';
 import { png } from 'test/images';
 import { setupApp } from '../app.setup';
+import { IS_PUBLIC } from '../auth/public.decorator';
 import { MAX_IMAGE_BYTES, NetworkController } from './network.controller';
 import { NetworkService } from './network.service';
 
@@ -60,6 +61,12 @@ describe('NetworkController (HTTP)', () => {
       await http().get('/network/map').expect(200).expect([]);
       expect(service.map).toHaveBeenCalledTimes(1);
       expect(service.get).not.toHaveBeenCalled();
+      // This module has no session guard: check the mark that opens the route to visitors.
+      const handler = Object.getOwnPropertyDescriptor(
+        NetworkController.prototype,
+        'map',
+      )?.value as object;
+      expect(Reflect.getMetadata(IS_PUBLIC, handler)).toBe(true);
     });
 
     it('gets one network by numeric id', async () => {

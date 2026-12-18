@@ -154,7 +154,7 @@ describe('NetworkService', () => {
       const points = await service.map();
 
       const [args] = (network.findMany.mock.calls as unknown[][])[0] as [
-        { where: object; select: object },
+        { where: object; select: object; orderBy: object },
       ];
       expect(args.where).toEqual({
         visible: true,
@@ -163,6 +163,7 @@ describe('NetworkService', () => {
         longitude: { not: null },
       });
       // Light answer: no image, no description, no dates.
+      expect(args).toMatchObject({ orderBy: { id: 'asc' } });
       expect(Object.keys(args.select).sort()).toEqual([
         'commune',
         'id',

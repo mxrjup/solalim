@@ -76,7 +76,7 @@ export class NetworkService {
     };
   }
 
-  /** Every visible and active network that has a position, for everyone (the map is public). */
+  /** Every visible and active network that has a position, for everyone (the map is public). shortcut: no limit, a few hundred points at most; paginate or cluster beyond a few thousand. */
   async map(): Promise<NetworkMapPointDto[]> {
     const networks = await this.prisma.network.findMany({
       where: {
