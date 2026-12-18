@@ -108,9 +108,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 25
     env:
-      # Same names as the production compose file reads from .env.
       E2E_BASE_URL: http://localhost:8080
-      SEED_PASSWORD: ci-seed-password-12
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -128,9 +126,11 @@ jobs:
         run: docker compose up -d --build --wait --wait-timeout 300
       # The back image applies the migrations when it starts. The seed refuses production, so it runs with NODE_ENV=test.
       - name: Import the communes and load the seed
+        env:
+          SEED_PASSWORD: ci-seed-password-12
         run: |
-          docker compose exec solalim-back node dist/src/communes/import-communes.js
-          docker compose exec -e NODE_ENV=test -e SEED_PASSWORD="$SEED_PASSWORD" solalim-back node dist/src/seed/seed.js
+          docker compose exec -T solalim-back node dist/src/communes/import-communes.js
+          docker compose exec -T -e NODE_ENV=test -e SEED_PASSWORD="$SEED_PASSWORD" solalim-back node dist/src/seed/seed.js
       - run: npm ci
         working-directory: front
       - run: npx playwright install --with-deps chromium

@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 
 // Proves the stack answers end to end: nginx, front build, back, database with the seed.
-test('the home page loads with no console error', async ({ page }) => {
+test('the home page loads with no uncaught error', async ({ page }) => {
   const errors: string[] = []
   page.on('pageerror', (e) => errors.push(e.message))
   const response = await page.goto('/')
