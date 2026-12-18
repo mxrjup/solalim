@@ -10,19 +10,22 @@ export const NATIONAL_ADMIN = {
   lastName: 'Durand',
 };
 
-/** One regional admin per open region (same order as OPEN_REGIONS). */
+/** One regional admin per open region. */
 export const REGIONAL_ADMINS = [
   {
+    region: '76',
     email: 'admin.occitanie@example.org',
     firstName: 'Nadia',
     lastName: 'Benali',
   },
   {
+    region: '75',
     email: 'admin.nouvelle-aquitaine@example.org',
     firstName: 'Julien',
     lastName: 'Moreau',
   },
   {
+    region: '84',
     email: 'admin.auvergne-rhone-alpes@example.org',
     firstName: 'Élodie',
     lastName: 'Garnier',

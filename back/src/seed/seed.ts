@@ -1,6 +1,6 @@
 // npm run seed (after npm run build, in development only). Loads the test data of seed-data.ts:
 // open regions, admins, referents and 25 networks. Safe to run again: no duplicates.
-// It sets the password of every test account to SEED_PASSWORD again each time.
+// Each run also resets the test accounts (password, role) and the networks of the test data (texts, visible, active, commune).
 import { Client } from 'minio';
 import { PrismaClient } from '../../generated/prisma/client';
 import { hashPassword, normalizeEmail } from '../auth/password';
@@ -21,8 +21,11 @@ const PLACEHOLDER = Buffer.from(
 );
 
 export function checkEnv(env: NodeJS.ProcessEnv): string {
-  if (env.NODE_ENV === 'production')
-    throw new Error('seed est refusé quand NODE_ENV=production.');
+  // Allow list: a missing or misspelled NODE_ENV ("prod", "Production") must not reach a real database.
+  if (env.NODE_ENV !== 'development' && env.NODE_ENV !== 'test')
+    throw new Error(
+      'seed est permis seulement avec NODE_ENV=development ou test.',
+    );
   const password = env.SEED_PASSWORD ?? '';
   if (password.length < 12 || password.length > 128)
     throw new Error('Définir SEED_PASSWORD (12 à 128 caractères).');
@@ -101,9 +104,9 @@ export async function seed(
     data: { open: true },
   });
   await account(NATIONAL_ADMIN, 'NATIONAL_ADMIN');
-  for (const [i, admin] of REGIONAL_ADMINS.entries()) {
+  for (const admin of REGIONAL_ADMINS) {
     const user = await account(admin, 'REGIONAL_ADMIN');
-    const region = regions.find((r) => r.code === OPEN_REGIONS[i])!;
+    const region = regions.find((r) => r.code === admin.region)!;
     await prisma.regionAdmin.upsert({
       where: { userId_regionId: { userId: user.id, regionId: region.id } },
       create: { userId: user.id, regionId: region.id },

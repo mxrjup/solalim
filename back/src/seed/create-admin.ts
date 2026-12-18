@@ -25,24 +25,39 @@ export async function createAdmin(
   const email = normalizeEmail(values.email ?? '');
   if (!isEmail(email) || email.length > 254)
     throw new Error('Donner une adresse valide : --email nom@exemple.fr');
-  if (await prisma.user.findUnique({ where: { email } }))
-    throw new Error('Ce compte existe déjà. Rien n’a été changé.');
+  const [firstName, lastName] = [values['first-name'], values['last-name']].map(
+    (v) => v.trim(),
+  );
+  if ([firstName, lastName].some((v) => v.length < 1 || v.length > 100))
+    throw new Error('--first-name et --last-name : 1 à 100 caractères.');
+  const exists = new Error('Ce compte existe déjà. Rien n’a été changé.');
+  if (await prisma.user.findUnique({ where: { email } })) throw exists;
 
   const password = temporaryPassword();
-  const user = await prisma.user.create({
-    data: {
-      email,
-      firstName: values['first-name'],
-      lastName: values['last-name'],
-      passwordHash: await hashPassword(password),
-      globalRole: 'NATIONAL_ADMIN',
-      mustChangePassword: true,
-      temporaryPasswordExpiresAt: temporaryPasswordExpiry(),
-    },
-  });
-  await prisma.journalEntry.create({
-    data: { action: 'USER_CREATED', targetType: 'User', targetId: user.id },
-  });
+  const passwordHash = await hashPassword(password);
+  // One transaction: the account and its journal line exist together, or the password is never lost.
+  // No authorId: nobody is logged in for the first admin.
+  await prisma
+    .$transaction(async (tx) => {
+      const user = await tx.user.create({
+        data: {
+          email,
+          firstName,
+          lastName,
+          passwordHash,
+          globalRole: 'NATIONAL_ADMIN',
+          mustChangePassword: true,
+          temporaryPasswordExpiresAt: temporaryPasswordExpiry(),
+        },
+      });
+      await tx.journalEntry.create({
+        data: { action: 'USER_CREATED', targetType: 'User', targetId: user.id },
+      });
+    })
+    .catch((e: unknown) => {
+      // A second run at the same time: the unique index on the address answers.
+      throw (e as { code?: string }).code === 'P2002' ? exists : e;
+    });
   return password;
 }
 

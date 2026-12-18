@@ -25,7 +25,7 @@ Plateforme web Solalim (PFE Polytech Montpellier, client Groupe ISIA / CIVAM). M
 
 # Pièges
 - Toute route du back est fermée par défaut (garde de session global, ADR 0005) : une route sans session porte `@Public()` (`auth/public.decorator.ts`). Les écritures (POST, PUT, PATCH, DELETE) doivent envoyer `Origin: <APP_ORIGIN>`, sinon 403. Les droits par rôle (T16) ne sont pas encore là : tout compte connecté peut écrire.
-- Toute la config passe par `.env` (modèle : `.env.example`). Le back valide chaque variable au démarrage (`back/src/config/env.ts`) : une variable ajoutée va dans `env.ts`, `.env.example` et les deux fichiers compose.
+- Toute la config passe par `.env` (modèle : `.env.example`). Le back valide chaque variable au démarrage (`back/src/config/env.ts`) : une variable ajoutée va dans `env.ts`, `.env.example` et les deux fichiers compose (sauf `SEED_PASSWORD` : compose de développement seulement, ADR 0005).
 - Entrées de l'API : DTO en classe avec `class-validator` (`ValidationPipe` global, `whitelist` + `forbidNonWhitelisted`, dans `app.setup.ts`). Images : type vérifié par signature (`minio/image-type.ts`), 5 Mo au plus.
 - Les images sont stockées par clé (`Network.imageKey`). L'URL publique vient de `MINIO_PUBLIC_URL`. Pas d'URL en dur.
 - Le front est une SPA Vite (pas de SSR) : la base de l'API vient de `VITE_API_BASE_URL`, lue au build.

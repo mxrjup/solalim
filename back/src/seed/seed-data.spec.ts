@@ -31,10 +31,13 @@ describe('seed data (R19)', () => {
 });
 
 describe('checkEnv', () => {
-  it('refuses production and a short password', () => {
+  it('refuses any NODE_ENV but development or test, and a short password', () => {
     expect(() =>
       checkEnv({ NODE_ENV: 'production', SEED_PASSWORD: 'x'.repeat(16) }),
-    ).toThrow('production');
+    ).toThrow('NODE_ENV');
+    expect(() => checkEnv({ SEED_PASSWORD: 'x'.repeat(16) })).toThrow(
+      'NODE_ENV',
+    );
     expect(() =>
       checkEnv({ NODE_ENV: 'development', SEED_PASSWORD: 'short' }),
     ).toThrow('SEED_PASSWORD');
