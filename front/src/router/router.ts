@@ -43,6 +43,11 @@ const routes: RouteRecordRaw[] = [
     meta: { permission: 'createNetwork' },
   },
   {
+    path: '/comptes',
+    component: () => import('../modules/user/views/PageUsers.vue'),
+    meta: { permission: 'manageUsers' },
+  },
+  {
     path: '/connexion',
     component: () => import('../modules/auth/views/PageLogin.vue'),
   },

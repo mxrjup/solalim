@@ -2,6 +2,7 @@
   import { ref } from 'vue'
   import { useRouter } from 'vue-router'
   import { useAuthStore } from '@/modules/auth/store'
+  import { can } from '@/modules/auth/permissions'
   import RouterButton from './RouterButton.vue'
 
   const isMenuOpen = ref(false)
@@ -49,6 +50,9 @@
         <RouterButton to="/network" img="/network.png">Réseaux</RouterButton>
         <RouterButton v-if="!auth.user" to="/connexion" img="">Connexion</RouterButton>
         <template v-else>
+          <RouterButton v-if="can(auth.user, 'manageUsers')" to="/comptes" img=""
+            >Comptes</RouterButton
+          >
           <RouterButton to="/mot-de-passe" img="">Mon mot de passe</RouterButton>
           <button type="button" class="logout" @click="logout">Déconnexion</button>
         </template>

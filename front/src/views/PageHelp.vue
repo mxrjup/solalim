@@ -11,6 +11,7 @@
         <li><a href="#tout-le-monde">Pour tout le monde</a></li>
         <li><a href="#compte">Se connecter, changer son mot de passe</a></li>
         <li><a href="#gerer">Pour gérer les réseaux</a></li>
+        <li><a href="#comptes">Pour gérer les comptes</a></li>
         <li><a href="#roles">Qui peut faire quoi ?</a></li>
       </ul>
     </nav>
@@ -129,6 +130,23 @@
 
       <h3>Si un message d'erreur s'affiche</h3>
       <p>Lisez le message en rouge. Il dit quoi corriger, par exemple un champ obligatoire vide.</p>
+    </section>
+
+    <section id="comptes" aria-labelledby="comptes-titre">
+      <h2 id="comptes-titre">Pour gérer les comptes</h2>
+      <p>
+        Le menu « Comptes » s'affiche pour les admins nationaux et régionaux. Un admin national voit
+        tous les comptes. Un admin régional voit les référents des réseaux de ses régions.
+      </p>
+
+      <h3>Voir la liste des comptes</h3>
+      <ol>
+        <li>Cliquez sur « Comptes » en haut de l'écran.</li>
+        <li>
+          Le tableau montre le nom, l'adresse e-mail, le rôle, les régions ou les réseaux et l'état
+          de chaque compte, 10 par page.
+        </li>
+      </ol>
     </section>
 
     <section id="roles" aria-labelledby="roles-titre">
