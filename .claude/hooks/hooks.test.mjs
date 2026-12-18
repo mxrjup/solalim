@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url'
 import { test } from 'node:test'
 import { cloudSetup, lockPath } from './cloud-setup.mjs'
 import { checkCommand } from './guard-rules.mjs'
-import { baseRef, changedFiles, parseReview } from './lib.mjs'
+import { baseRef, changedFiles, isPrCreation, parseReview } from './lib.mjs'
 
 test('guard-bash bloque', () => {
   const blocked = [
@@ -64,6 +64,26 @@ test('baseRef ignore --base dans le titre', () => {
   sh('update-ref', 'refs/remotes/origin/release', 'HEAD')
   assert.equal(baseRef('gh pr create --base release', dir), 'origin/release')
   assert.equal(baseRef('gh pr create --title "fix --base release"', dir), 'origin/main')
+  assert.equal(baseRef('gh api -X POST repos/o/r/pulls -f base=release', dir), 'origin/release')
+  assert.equal(baseRef('gh api repos/o/r/pulls --raw-field base=release', dir), 'origin/release')
+  assert.equal(baseRef('gh api -X POST repos/o/r/pulls -f base="release"', dir), 'origin/release')
+})
+
+test('isPrCreation : gh pr create et gh api .../pulls en POST seulement', () => {
+  const yes = [
+    'gh pr create --title x', 'cd back && gh pr create --base development',
+    'gh api -X POST repos/mxrjup/solalim/pulls -f title=x -f head=feat/x -f base=development',
+    'gh api repos/mxrjup/solalim/pulls -F draft=true -f title="a b && c"',
+    'gh api --method POST "repos/mxrjup/solalim/pulls" -f title=x', 'gh api repos/{owner}/{repo}/pulls -ftitle=x', 'gh api repos/$GITHUB_REPOSITORY/pulls -f title=x',
+  ]
+  const no = [
+    'gh pr view 3', 'gh issue comment 3 -b "lancer gh pr create"', 'gh api repos/mxrjup/solalim/pulls', 'gh api "repos/mxrjup/solalim/pulls?state=open"',
+    'gh api repos/mxrjup/solalim/pulls/12', 'gh api repos/mxrjup/solalim/pulls/12/reviews -X POST -f event=APPROVE',
+    'gh api -X PUT repos/mxrjup/solalim/pulls/9/ccr/auto_merge -f merge_method=squash',
+    'gh api -X GET repos/mxrjup/solalim/pulls -f state=open', 'ls',
+  ]
+  for (const c of yes) assert.ok(isPrCreation(c), `devrait être une création de PR : ${c}`)
+  for (const c of no) assert.equal(isPrCreation(c), false, `ne devrait pas en être une : ${c}`)
 })
 
 test('changedFiles garde le premier fichier modifié (espace de tête de git status)', () => {
@@ -79,6 +99,18 @@ test('changedFiles garde le premier fichier modifié (espace de tête de git sta
 })
 
 const here = path.dirname(fileURLToPath(import.meta.url))
+
+test('pr-tests et pr-review laissent passer une commande gh qui ne crée pas de PR', () => {
+  for (const hook of ['pr-tests.mjs', 'pr-review.mjs']) {
+    const r = spawnSync(process.execPath, [path.join(here, hook)], {
+      input: JSON.stringify({ tool_input: { command: 'gh api repos/mxrjup/solalim/pulls' } }),
+      encoding: 'utf8',
+      env: { ...process.env, CLAUDE_CODE_REMOTE: 'true' },
+    })
+    assert.equal(r.status, 0, hook)
+    assert.equal(r.stderr, '', hook)
+  }
+})
 
 test('pr-review en cloud : bloque une fois par branche, sans appeler claude', () => {
   const dir = mkdtempSync(path.join(tmpdir(), 'hooks-'))
@@ -118,7 +150,7 @@ test('cloudSetup : rien en local, installation et PATH en cloud', async () => {
     chmodSync(path.join(bin, name), 0o755)
   }
   fake('npm', 'exit 0')
-  fake('uv', `[ "$2" = dir ] && echo "${uvBin}"; [ "$2" = install ] && printf '#!/bin/sh\\nexit 0\\n' > "${uvBin}/graphify" && chmod +x "${uvBin}/graphify"; exit 0`)
+  fake('uv', `[ "$2" = dir ] && echo "${uvBin}"; [ "$2" = install ] && printf '#!/bin/sh\\necho "graphify $*" >> "${log}"\\nexit 0\\n' > "${uvBin}/graphify" && chmod +x "${uvBin}/graphify"; exit 0`)
   for (const area of ['front', 'back']) {
     mkdirSync(path.join(dir, area, 'node_modules'), { recursive: true })
     writeFileSync(path.join(dir, area, 'package-lock.json'), '{}')
@@ -136,7 +168,12 @@ test('cloudSetup : rien en local, installation et PATH en cloud', async () => {
       HOME: home, GIT_USER_NAME: 'mxrjup', GIT_USER_EMAIL: 'm@users.noreply.github.com' })
     const lines = await cloudSetup(dir)
     assert.equal(lines.length, 4)
-    assert.ok(lines.every((l) => /(ok|unsigned)$/.test(l)), lines.join('\n'))
+    assert.ok(lines.every((l) => /(ok|unsigned|0 token\))$/.test(l)), lines.join('\n'))
+    // Graphe du code seul, sans LLM : extraction AST (--code-only) puis clustering sans nommage (--no-label).
+    const calls = readFileSync(log, 'utf8')
+    assert.ok(calls.includes('graphify extract . --code-only --force'))
+    assert.ok(calls.includes('graphify cluster-only . --no-label --no-viz'))
+    assert.match(lines.find((l) => l.startsWith('graphify')), /graph built in/)
     // Identité git réécrite à chaque démarrage (le conteneur écrit son propre ~/.gitconfig), sans signature.
     const gitGet = (k) => execFileSync('git', ['config', '--global', k], { env: { ...process.env, HOME: home }, encoding: 'utf8' }).trim()
     assert.equal(gitGet('user.name'), 'mxrjup')
@@ -154,6 +191,32 @@ test('cloudSetup : rien en local, installation et PATH en cloud', async () => {
     assert.equal(uvCalls(), before + 1)
     assert.deepEqual(both.map((l) => l.length).sort(), [1, 4])
     assert.equal(existsSync(lockPath(dir)), false)
+  } finally {
+    for (const k of Object.keys(process.env)) if (!(k in saved)) delete process.env[k]
+    Object.assign(process.env, saved)
+  }
+})
+
+test('cloudSetup : un graphe qui échoue est signalé, sans bloquer la session', async () => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'hooks-'))
+  const uvBin = path.join(dir, 'uvbin')
+  mkdirSync(uvBin)
+  const bin = path.join(dir, 'bin')
+  mkdirSync(bin)
+  writeFileSync(path.join(bin, 'uv'), `#!/bin/sh\n[ "$2" = dir ] && echo "${uvBin}"\nexit 0\n`)
+  chmodSync(path.join(bin, 'uv'), 0o755)
+  writeFileSync(path.join(uvBin, 'graphify'), '#!/bin/sh\n[ "$1" = extract ] && { echo boom; exit 3; }\nexit 0\n')
+  chmodSync(path.join(uvBin, 'graphify'), 0o755)
+  const saved = { ...process.env }
+  try {
+    delete process.env.GIT_USER_NAME
+    delete process.env.GIT_USER_EMAIL
+    Object.assign(process.env, { CLAUDE_CODE_REMOTE: 'true', PATH: `${bin}:${process.env.PATH}` })
+    const lines = await cloudSetup(dir)
+    assert.match(lines.join('\n'), /graphify: ok, graph FAILED \("graphify extract", code 3\)\nboom/)
+    // "extract" qui sort avec 0 mais signale une extraction incomplète : le graphe est construit, la ligne le dit.
+    writeFileSync(path.join(uvBin, 'graphify'), '#!/bin/sh\n[ "$1" = extract ] && echo "AST extraction incomplete for 2 source(s)"\nexit 0\n')
+    assert.match((await cloudSetup(dir)).join('\n'), /graph built, some files skipped in/)
   } finally {
     for (const k of Object.keys(process.env)) if (!(k in saved)) delete process.env[k]
     Object.assign(process.env, saved)

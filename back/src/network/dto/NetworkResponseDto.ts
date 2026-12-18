@@ -7,3 +7,10 @@ export interface NetworkResponseDto {
   updatedAt: Date;
   imageUrl: string;
 }
+
+/** One page of networks, with the total number of networks to build the pagination. */
+export interface NetworkPageDto {
+  items: NetworkResponseDto[];
+  total: number;
+  pageSize: number;
+}

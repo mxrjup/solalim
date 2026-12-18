@@ -9,11 +9,13 @@
 //    branche et demande à l'agent de la session de lancer lui-même la revue (subagent code-reviewer du projet).
 import { mkdirSync, existsSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
-import { allow, baseRef, block, git, parseReview, projectDir, readInput, run, tail } from './lib.mjs'
+import { allow, baseRef, block, git, isPrCreation, parseReview, projectDir, readInput, run, tail } from './lib.mjs'
 
 if (process.env.CLAUDE_PR_REVIEW_RUNNING) allow('PreToolUse') // pas de boucle
 
 const input = readInput()
+// Une commande Bash qui ne crée pas de PR n'est pas concernée (settings.json lance ce hook pour toute commande `gh`).
+if (input.tool_input?.command !== undefined && !isPrCreation(input.tool_input.command)) allow('PreToolUse')
 const root = projectDir(input)
 const base = baseRef(input.tool_input?.command, root)
 const head = git(['rev-parse', 'HEAD'], root)

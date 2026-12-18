@@ -43,7 +43,7 @@ Dépôt lu le 15 décembre (CLAUDE.md, README, docs, `.claude/`, `.github/`, sch
 | R14 | Données | Modèle compatible avec l'app actuelle. Pas de script de reprise des données. |
 | R15 | Auth | Session PostgreSQL + cookie `httpOnly`. `scrypt` de Node, 12 caractères minimum. Limite d'essais de connexion. |
 | R16 | NestJS 12 | Tout de suite, avant l'authentification. |
-| R17 | E-mails | Aucun e-mail avant l'étape parité. Il faut d'abord le contact de l'expert technique (SMTP actuel). |
+| R17 | E-mails | Aucun e-mail avant l'étape parité. Pas de contact avec l'expert technique (décision de Marius, 15 déc) : l'envoi se règle par variables d'environnement. |
 | R18 | Tests de bout en bout | Playwright dans GitHub Actions (Docker Compose). |
 | R19 | Jeu d'essai | Fictif et réaliste : 18 régions dont 3 actives, 25 réseaux, 1 admin national, 3 régionaux, 20 référents. Relu par Sabine. |
 | R20 | Documents | Docs de l'an dernier dans `docs/heritage/` (sans images PNG ni comptes rendus). Brouillons PFE dans `docs/pfe/`. Doc technique en Markdown. |
@@ -185,7 +185,7 @@ Fait quand : modifier, désactiver, supprimer définitivement (national seulemen
 ### Étape 1 : MVP — réseaux consolidés, carte, aide (J2)
 
 **T22. `feat: link networks to a commune and add visibility and activity`** — agent:marius · J2, 8 jan · T11, T16 · M
-Fait quand : création et modification avec commune (région déduite), position (par défaut le centre de la commune), description courte, `visible`, `active` ; recherche de commune `GET /communes?q=` ; liste publique = réseaux visibles et actifs seulement ; filtre par région ; un admin voit aussi les réseaux cachés de son périmètre.
+Fait quand : création et modification avec commune (région déduite), position (par défaut le centre de la commune), description courte, `visible`, `active` ; recherche de commune `GET /commune?q=` ; liste publique = réseaux visibles et actifs seulement ; filtre par région ; un admin voit aussi les réseaux cachés de son périmètre.
 Vérifier : CC back ; tests par rôle.
 
 **T23. `feat: show and manage networks by role, region and commune`** — agent:wassim · J2, 13 jan · T22, T19 · M
@@ -340,7 +340,7 @@ Fait quand : modèle compatible avec l'app actuelle : sous-groupes, commande (5 
 **P23. `feat: add network directories`** — agent:marius + agent:wassim (2 PR S) — C14, G14.
 **P24. `feat: add the action log`** — agent:marius + agent:wassim (2 PR S) — T3, A7 (1024 dernières actions). Le modèle `JournalEntry` existe depuis T11 : cette tâche ajoute ce qui manque et les écrans.
 **P25. `feat: freeze orders automatically each night`** — agent:marius · S — T1 (anomalie 1 corrigée : une tâche par traitement).
-**P26. `feat: send e-mails (password reset, candidacy, order summary)`** — agent:marius + agent:wassim · M — V6, C15, G16, T8. **Bloquée par** l'issue humaine « Contact de l'expert technique et accès SMTP ».
+**P26. `feat: send e-mails (password reset, candidacy, order summary)`** — agent:marius + agent:wassim · M — V6, C15, G16, T8. Pas de contact avec l'expert technique (décision de Marius, 15 déc) : envoi réglé par variables d'environnement.
 **P27. `feat: add the logged-in home page`** — agent:wassim · S — C1.
 **P28. `feat: add producer profiles and producers on the map`** — agent:marius + agent:wassim (2 PR S) — P6, G17, V2 (producteurs géolocalisés), T6 (Plus Codes).
 **P29. `feat: add editable home text and content pages`** — agent:marius + agent:wassim (2 PR M) — V1 (texte d'accueil), V7 (pages libres, mentions légales qui marchent : anomalie 9), A9, recherche dans les pages.
@@ -350,7 +350,7 @@ Fait quand : modèle compatible avec l'app actuelle : sous-groupes, commande (5 
 Fait quand : tableau `docs/plan/parite.md` (66 fonctions → PR et test) ; drapeau `FEATURE_PARITE` retiré (parité allumée) ; issue `humain` « Tester la parité » ; PR `chore: release v2.0.0` (Wassim l'approuve).
 **P33. Tester la parité et la livrer** — humain (Marius, Wassim) · comme T57.
 
-**H-P. Obtenir le contact de l'expert technique et l'accès SMTP** — humain (Marius, via Sabine) · avant la fin de janvier.
+**H-P. ~~Obtenir le contact de l'expert technique et l'accès SMTP~~** — annulée le 16 déc : Marius ne demande rien à l'expert (issue #196 fermée).
 
 ### Étape 3 : optionnels (jalon « Étape 3 : optionnels »)
 
@@ -400,7 +400,7 @@ Voir [`protocole-agents.md`](protocole-agents.md), section E (routines, plafond 
 | Sur demande | Marius ou Wassim | Lire le diff, puis poser à la main `humain:ok` sur une PR qui change `.github/`, `.claude/` ou `scripts/` (T07, T07b, T32, T53, Dependabot des actions) | 5 min | lien dans la PR |
 | Chaque matin | les deux | Regarder les issues `humain` (s'il y en a) | 10 min | https://github.com/mxrjup/solalim/issues?q=is%3Aopen+label%3Ahumain |
 | Chaque lundi | Marius | Relire et envoyer le brouillon Gmail | 2 min | Gmail, brouillons |
-| 4 jan | Marius | Relancer Bastien et Sabine : accès Teams, OVH, **contact de l'expert technique et SMTP** | 10 min | issue H-P |
+| 4 jan | Marius | Relancer Bastien et Sabine : accès Teams, OVH (rien pour l'expert technique) | 10 min | — |
 | 8 jan | Marius | Hébergement de recette : OVH, sinon admin réseau de Polytech + nom de domaine | 30 min | issue T41 |
 | 11 jan (limite 18) | Marius | Faire choisir le parcours national | 10 min | issue T44 |
 | 15 jan | Marius | Envoyer la note de décision | 10 min | issue T35 |
@@ -445,11 +445,11 @@ Charge de Wassim (estimation) : environ 10 min par jour (issues `humain`, `humai
 | L'outil refuse l'approbation ou l'auto-merge | Test T06 en échec | Repli D.8. |
 | Usage de Marius au-dessus de 75 % | `usage.json` à 70 % souvent ; page claude.ai/settings/usage | Arrêt automatique à 70 % (E.1 bis) ; sinon routines plus espacées. |
 | Quota Pro trop court avec tout sur Opus | Journaux sans `FIN`, peu de PR par jour | Routines toutes les 3 h ; puis Sonnet pour les tâches simples (décision de Marius). |
-| La routine de revue ne se lance pas depuis le projet | Test T06 | Les routines de 2 h font la revue. |
+| La routine de revue ne se lance pas depuis le projet | Confirmé le 16 déc (test T06) | Les routines de 2 h font la revue (étape 5) ; routine horaire facultative. |
 | Hébergement de recette en retard | Rien le 8 jan | Serveur de Polytech + nom de domaine ; sinon démo sur le poste de Marius. |
 | Sabine ne choisit pas le parcours | Rien le 18 jan | Option A. |
 | Parité trop longue pour le 22 février | Moins de la moitié des tâches P fermées le 8 fév | Le MVP reste la livraison de la lettre ; la parité continue après la soutenance si Sabine le veut ; le rapport présente l'état réel. |
-| Pas de contact SMTP | Rien fin janvier | P26 reste bloquée ; le reste de la parité avance. |
+| Pas de serveur d'envoi d'e-mails choisi | Pas de contact avec l'expert (décision du 15 déc) | P26 n'est plus bloquée : envoi réglé par variables d'environnement (`env.ts`, `.env.example`, compose). Marius et Wassim choisissent le serveur réel avant la mise en recette. |
 | Pas de coordonnées pour les communes | `geo.api.gouv.fr` inaccessible depuis le serveur | Le référent place le réseau sur la carte. |
 | Mélange MVP et parité | PR de parité visible fusionnée avant v1.0.0 | D.2 règle 3 : avant v1.0.0, parité sans effet visible d'abord, sinon derrière le drapeau `FEATURE_PARITE` éteint (P00) ; le réviseur refuse une PR visible sans drapeau ; T56 vérifie le drapeau. |
 | Un agent pose lui-même `humain:ok` (même compte GitHub que son humain) | Timeline : `labeled` par l'app `claude` | Le job `garde-fous` refuse ce label s'il vient d'une session Claude (D.5 bis). Reste un risque : une session Claude **locale** avec le jeton personnel n'est pas marquée. Règle écrite dans CLAUDE.md et les prompts. À accepter par Marius **et** Wassim (F, 17 déc). |
@@ -468,7 +468,7 @@ Charge de Wassim (estimation) : environ 10 min par jour (issues `humain`, `humai
 
 1. **PR du plan** (cette session, 15 déc) : `docs: add the project plan and the agent protocol` vers `development` : `docs/plan/README.md`, `docs/plan/protocole-agents.md` (sections D et E, sans adresse e-mail), `docs/heritage/` (documents de R20).
 2. **Revue du plan par le Claude de Wassim** (16 déc) : Wassim colle le prompt de revue dans un fil de son projet. Son Claude relit tout le plan et poste une revue GitHub sous `wassim-png`. Cette session corrige le plan. Puis Wassim approuve, et la PR fusionne (auto-merge squash). Fait le 15 déc : 2 bloquants et 21 remarques, tous intégrés en version 2.1.
-3. **Création de la file** (cette session, après la fusion) : labels, 7 jalons, issues (T07 à T57, P00 à P33, H-P, O01, O02, R01 à R07, dans l'ordre, avec « Bloquée par » et « Pas avant »), issues de journal et de suivi. Repli : `scripts/plan-to-github.sh`.
+3. **Création de la file** (cette session, après la fusion) : labels, 7 jalons, issues (T07 à T57, P00 à P33, O01, O02, R01 à R07, dans l'ordre, avec « Bloquée par » et « Pas avant »), issues de journal et de suivi. Repli : `scripts/plan-to-github.sh`.
 4. **T02 et T03** (cette session).
 5. **Vérifier les configurations** (16-17 déc) : Marius décoche « branche à jour obligatoire » ; Wassim fait les 5 points de l'e-mail du 15 déc ; chacun crée ses routines (E.1) **en pause** dans son projet.
 6. **Test à blanc** (16-17 déc, T06) : « Lancer maintenant » sur les routines ; T07 et T07b servent de PR de test ; les 16 contrôles de D.10 doivent être verts. Chaque échec : repli de D.10, correction, nouveau test.

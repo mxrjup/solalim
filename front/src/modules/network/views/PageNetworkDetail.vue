@@ -10,16 +10,34 @@
   const { currentNetwork, isLoading, error } = storeToRefs(store)
   const id = Number(useRoute().params.id)
   const deleteError = ref('')
+  const isDeleting = ref(false)
+  // Native modal dialog: the browser makes the rest of the page inert (focus stays inside) and Escape closes it.
+  const confirmDialog = ref<HTMLDialogElement>()
+  let openedFrom: HTMLElement | null = null
+
+  // The clicked button, not document.activeElement: Safari and Firefox on macOS do not focus a clicked button.
+  function askDelete(event: MouseEvent) {
+    openedFrom = event.currentTarget as HTMLElement
+    confirmDialog.value?.showModal()
+  }
+
+  function returnFocus() {
+    openedFrom?.focus()
+  }
 
   onMounted(() => store.fetchNetwork(id))
 
   async function deleteNetwork() {
+    confirmDialog.value?.close()
     deleteError.value = ''
+    isDeleting.value = true
     try {
       await store.deleteNetwork(id)
       await router.push('/network')
     } catch (e) {
       deleteError.value = e instanceof Error ? e.message : String(e)
+    } finally {
+      isDeleting.value = false
     }
   }
 </script>
@@ -48,9 +66,25 @@
         <CustomButton variant="white" :to="`/network/${currentNetwork.id}/edit`">
           Modifier
         </CustomButton>
-        <CustomButton variant="red" @click="deleteNetwork">Supprimer</CustomButton>
+        <CustomButton variant="red" :disabled="isDeleting" @click="askDelete">
+          Supprimer
+        </CustomButton>
       </div>
       <p v-if="deleteError" class="error" role="alert">{{ deleteError }}</p>
+      <dialog
+        ref="confirmDialog"
+        class="confirm"
+        aria-labelledby="confirm-title"
+        aria-describedby="confirm-text"
+        @close="returnFocus"
+      >
+        <h2 id="confirm-title">Supprimer le réseau « {{ currentNetwork.name }} » ?</h2>
+        <p id="confirm-text">Cette action est définitive.</p>
+        <div class="actions">
+          <CustomButton variant="white" @click="confirmDialog?.close()">Annuler</CustomButton>
+          <CustomButton variant="red" @click="deleteNetwork">Supprimer définitivement</CustomButton>
+        </div>
+      </dialog>
     </div>
   </div>
 </template>
@@ -102,6 +136,27 @@
     white-space: pre-wrap;
     margin-top: 0.5rem;
     color: #222;
+  }
+
+  .confirm {
+    border: none;
+    border-radius: 1rem;
+    padding: 1.5rem;
+    max-width: min(32rem, 100% - 2rem);
+  }
+
+  .confirm :deep(.custom-button) {
+    padding-inline: 1.5rem;
+  }
+
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1rem;
+  }
+
+  .confirm::backdrop {
+    background: rgba(0, 0, 0, 0.5);
   }
 
   .error {

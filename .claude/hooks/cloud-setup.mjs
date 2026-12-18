@@ -8,9 +8,6 @@ import { run, tail } from './lib.mjs'
 
 export const isCloud = () => process.env.CLAUDE_CODE_REMOTE === 'true'
 
-// Same variables as CI: the Cypress binary host is not reachable from cloud sessions, and husky needs no hooks there.
-const NPM_ENV = { CYPRESS_INSTALL_BINARY: '0', HUSKY: '0' }
-
 async function npmCi(root, area) {
   const dir = path.join(root, area)
   const lock = path.join(dir, 'package-lock.json')
@@ -19,13 +16,13 @@ async function npmCi(root, area) {
   const hash = createHash('sha256').update(readFileSync(lock)).digest('hex')
   const stamp = path.join(dir, 'node_modules', '.cloud-setup-hash')
   if (existsSync(stamp) && readFileSync(stamp, 'utf8') === hash) return `${area}: node_modules already up to date`
-  const r = await run('npm', ['ci', '--no-audit', '--no-fund'], { cwd: dir, timeoutMs: 280_000, env: NPM_ENV })
+  const r = await run('npm', ['ci', '--no-audit', '--no-fund'], { cwd: dir, timeoutMs: 280_000 })
   if (r.code !== 0) return `${area}: npm ci FAILED (${r.timedOut ? 'timeout' : `code ${r.code}`})\n${tail(r.out, 15)}`
   writeFileSync(stamp, hash)
   return `${area}: npm ci ok`
 }
 
-async function graphify() {
+async function graphify(root) {
   // The folder of "uv tool" executables is not always in PATH in cloud sessions.
   const dirResult = await run('uv', ['tool', 'dir', '--bin'], { timeoutMs: 30_000 })
   if (dirResult.code !== 0) return 'graphify: uv not found, skipped'
@@ -41,7 +38,22 @@ async function graphify() {
   }
   const r = await run(exe, ['install', '--platform', 'claude'], { timeoutMs: 60_000 })
   if (r.code !== 0) return `graphify: "graphify install" FAILED\n${tail(r.out, 10)}`
-  return 'graphify: ok'
+  return `graphify: ok${await graphifyGraph(exe, root)}`
+}
+
+// Graph of front/, back/ and scripts/ (the scope is set in .graphifyignore). "--code-only" is a local AST pass:
+// no LLM call, no API key, no token. "--no-label" keeps "cluster-only" from asking an LLM to name the communities.
+// A failure only costs the graph: the session starts anyway. --force rebuilds the whole graph at "resume".
+async function graphifyGraph(exe, root) {
+  const start = Date.now()
+  let incomplete = ''
+  for (const args of [['extract', '.', '--code-only', '--force'], ['cluster-only', '.', '--no-label', '--no-viz']]) {
+    const r = await run(exe, args, { cwd: root, timeoutMs: 120_000 })
+    if (r.code !== 0) return `, graph FAILED ("graphify ${args[0]}", ${r.timedOut ? 'timeout' : `code ${r.code}`})\n${tail(r.out, 10)}`
+    // "extract" exits 0 even when some files could not be read (.sql without graphifyy[sql]).
+    if (/AST extraction incomplete/.test(r.out)) incomplete = ', some files skipped'
+  }
+  return `, graph built${incomplete} in ${((Date.now() - start) / 1000).toFixed(1)} s (graphify-out/, 0 token)`
 }
 
 // The container writes its own ~/.gitconfig (Claude, signed with Claude's key) after the setup script, so this runs at every start.
@@ -123,7 +135,7 @@ export async function cloudSetup(root) {
   const skip = takeLock(lock)
   if (skip) return [`cloud setup: skipped, ${skip}. If nothing is installed, delete ${lock} and restart the session.`]
   try {
-    return await Promise.all([npmCi(root, 'front'), npmCi(root, 'back'), graphify(), gitIdentity()])
+    return await Promise.all([npmCi(root, 'front'), npmCi(root, 'back'), graphify(root), gitIdentity()])
   } finally {
     rmSync(lock, { force: true })
   }
