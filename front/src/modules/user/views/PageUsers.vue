@@ -14,19 +14,27 @@
   const error = ref('')
   const hasNext = computed(() => page.value * pageSize.value < total.value)
 
+  let lastCall = 0
+
   async function load(n: number) {
+    // Only the last call writes: quick clicks on Suivant do not mix two pages.
+    const call = ++lastCall
     isLoading.value = true
     error.value = ''
     try {
       const result = await userApi.getPage(n)
+      if (call !== lastCall) return
       users.value = result.items
       total.value = result.total
       pageSize.value = result.pageSize
       page.value = n
     } catch {
+      if (call !== lastCall) return
+      users.value = []
+      total.value = 0
       error.value = 'Erreur lors du chargement des comptes.'
     } finally {
-      isLoading.value = false
+      if (call === lastCall) isLoading.value = false
     }
   }
 
@@ -37,7 +45,14 @@
   <div class="page-users">
     <h1>Comptes</h1>
     <p role="status">
-      {{ isLoading ? 'Chargement...' : `${total} compte${total > 1 ? 's' : ''}` }}
+      <!-- The page number is read out too, so a screen reader hears the page change (RGAA 7.1). -->
+      {{
+        isLoading
+          ? 'Chargement...'
+          : error
+            ? ''
+            : `${total} compte${total > 1 ? 's' : ''}, page ${page}`
+      }}
     </p>
     <p v-if="error" class="error" role="alert">{{ error }}</p>
     <!-- Focusable: a keyboard user can scroll the table on a phone. -->
@@ -75,7 +90,14 @@
         </tbody>
       </table>
     </div>
-    <PageSelector :page="page" :has-next="hasNext" @prev="load(page - 1)" @next="load(page + 1)" />
+    <p v-else-if="!isLoading">Aucun compte dans votre périmètre.</p>
+    <PageSelector
+      v-if="total > pageSize"
+      :page="page"
+      :has-next="hasNext"
+      @prev="load(page - 1)"
+      @next="load(page + 1)"
+    />
   </div>
 </template>
 
@@ -92,6 +114,11 @@
   .table-wrapper {
     max-width: 100%;
     overflow-x: auto;
+  }
+
+  .table-wrapper:focus-visible {
+    outline: 3px solid var(--color-focus);
+    outline-offset: 2px;
   }
 
   table {
