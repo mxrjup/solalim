@@ -16,6 +16,7 @@ import { coded } from '../common/coded-error';
 import { PAGE_SIZE } from '../network/network.service';
 import { PrismaService } from '../prisma/prisma.service';
 import type { CreateUserDto } from './dto/create-user.dto';
+import type { UpdateUserDto } from './dto/update-user.dto';
 import type { CreatedUserDto, UserDto, UserPageDto } from './dto/user.dto';
 
 /** What a UserDto needs. A regional admin sees only the memberships in the networks they manage. */
@@ -89,34 +90,8 @@ export class UserService {
       this.permissions.assertNational(caller);
     if (caller.globalRole !== 'NATIONAL_ADMIN' && !networkIds.length)
       throw new BadRequestException(['referentNetworkIds should not be empty']);
-    if (globalRole === 'REGIONAL_ADMIN' && !regionIds.length)
-      throw new BadRequestException([
-        'regionIds should not be empty for a regional admin',
-      ]);
-    if (globalRole !== 'REGIONAL_ADMIN' && regionIds.length)
-      throw new BadRequestException([
-        'regionIds must be empty unless the role is regional admin',
-      ]);
-    if (
-      regionIds.length &&
-      (await this.prisma.region.count({ where: { id: { in: regionIds } } })) !==
-        regionIds.length
-    )
-      throw new BadRequestException([
-        'regionIds must only contain existing regions',
-      ]);
-    // A regional admin gets 403 for an unknown network as for one outside their regions.
-    if (
-      caller.globalRole === 'NATIONAL_ADMIN' &&
-      networkIds.length &&
-      (await this.prisma.network.count({
-        where: { id: { in: networkIds } },
-      })) !== networkIds.length
-    )
-      throw new BadRequestException([
-        'referentNetworkIds must only contain existing networks',
-      ]);
-    await this.permissions.assertManagedNetworks(caller, networkIds);
+    await this.checkRegions(globalRole, regionIds, regionIds);
+    await this.checkNetworks(caller, networkIds);
 
     const password = temporaryPassword();
     const passwordHash = await hashPassword(password);
@@ -155,18 +130,210 @@ export class UserService {
         return created;
       });
     } catch (error) {
-      if (
-        error instanceof Prisma.PrismaClientKnownRequestError &&
-        error.code === 'P2002'
-      )
-        throw coded(
-          409,
-          'A user with this email already exists',
-          'Conflict',
-          'EMAIL_TAKEN',
-        );
-      throw error;
+      throw emailTaken(error) ?? error;
     }
     return { user: toUserDto(user), temporaryPassword: password };
   }
+
+  /**
+   * Replaces the given fields. `globalRole` and `regionIds` are for a national admin, who cannot
+   * change their own. `referentNetworkIds` replaces the referent networks inside the perimeter of
+   * the caller only; the other memberships stay as they are.
+   */
+  async update(
+    caller: AuthUser,
+    id: number,
+    dto: UpdateUserDto,
+  ): Promise<UserDto> {
+    const target = await this.prisma.user.findFirst({
+      where: { AND: [{ id }, this.permissions.userScope(caller)] },
+      include: { regions: true },
+    });
+    if (!target) throw new NotFoundException('User not found');
+    const globalRole = dto.globalRole ?? target.globalRole;
+    const current = target.regions.map((r) => r.regionId);
+    const roleChanged = globalRole !== target.globalRole;
+    const regionsChanged =
+      dto.regionIds !== undefined && !sameSet(dto.regionIds, current);
+    if (roleChanged || regionsChanged) {
+      this.permissions.assertNational(caller);
+      if (target.id === caller.id)
+        throw coded(
+          409,
+          'You cannot change your own role or regions',
+          'Conflict',
+          'SELF_ACTION',
+        );
+    }
+    const regionIds =
+      globalRole === 'REGIONAL_ADMIN'
+        ? [...new Set(dto.regionIds ?? current)]
+        : [];
+    await this.checkRegions(globalRole, dto.regionIds, regionIds);
+    const networkIds = dto.referentNetworkIds && [
+      ...new Set(dto.referentNetworkIds),
+    ];
+    if (networkIds) {
+      if (caller.globalRole !== 'NATIONAL_ADMIN' && !networkIds.length)
+        throw new BadRequestException([
+          'referentNetworkIds should not be empty',
+        ]);
+      await this.checkNetworks(caller, networkIds);
+    }
+
+    const managed = this.permissions.managedNetworks(caller);
+    return this.prisma.$transaction(async (tx) => {
+      await tx.user
+        .update({
+          where: { id },
+          data: {
+            email: dto.email,
+            firstName: dto.firstName,
+            lastName: dto.lastName,
+            globalRole,
+          },
+        })
+        // The only unique column written here is the address.
+        .catch((error: unknown) => {
+          throw emailTaken(error) ?? error;
+        });
+      if (roleChanged || regionsChanged) {
+        await tx.regionAdmin.deleteMany({ where: { userId: id } });
+        await tx.regionAdmin.createMany({
+          data: regionIds.map((regionId) => ({ userId: id, regionId })),
+        });
+      }
+      if (networkIds) await this.setReferents(tx, id, managed, networkIds);
+      // A new address ends the sessions: the old one may not be the owner's any more.
+      if (dto.email !== undefined && dto.email !== target.email)
+        await tx.session.deleteMany({ where: { userId: id } });
+      await tx.journalEntry.create({
+        data: {
+          action: 'USER_UPDATED',
+          authorId: caller.id,
+          targetType: 'User',
+          targetId: id,
+          details: roleChanged ? { globalRole } : undefined,
+        },
+      });
+      return toUserDto(
+        await tx.user.findUniqueOrThrow({
+          where: { id },
+          include: include(managed),
+        }),
+      );
+    });
+  }
+
+  /** Regions of a regional admin: 400 when they do not fit the role or do not exist. */
+  private async checkRegions(
+    globalRole: string,
+    given: number[] | undefined,
+    regionIds: number[],
+  ): Promise<void> {
+    if (globalRole === 'REGIONAL_ADMIN' && !regionIds.length)
+      throw new BadRequestException([
+        'regionIds should not be empty for a regional admin',
+      ]);
+    if (globalRole !== 'REGIONAL_ADMIN' && given?.length)
+      throw new BadRequestException([
+        'regionIds must be empty unless the role is regional admin',
+      ]);
+    if (
+      regionIds.length &&
+      (await this.prisma.region.count({ where: { id: { in: regionIds } } })) !==
+        regionIds.length
+    )
+      throw new BadRequestException([
+        'regionIds must only contain existing regions',
+      ]);
+  }
+
+  /** Referent networks: 400 for a network that does not exist (a national admin only), 403 outside the perimeter. */
+  private async checkNetworks(
+    caller: AuthUser,
+    networkIds: number[],
+  ): Promise<void> {
+    // A regional admin gets 403 for an unknown network as for one outside their regions.
+    if (
+      caller.globalRole === 'NATIONAL_ADMIN' &&
+      networkIds.length &&
+      (await this.prisma.network.count({
+        where: { id: { in: networkIds } },
+      })) !== networkIds.length
+    )
+      throw new BadRequestException([
+        'referentNetworkIds must only contain existing networks',
+      ]);
+    await this.permissions.assertManagedNetworks(caller, networkIds);
+  }
+
+  /**
+   * Makes the account referent of exactly `networkIds` among the networks of the perimeter.
+   * A membership is history: the current row is closed and a new one opened (ADR 0005, section 6).
+   */
+  private async setReferents(
+    tx: Prisma.TransactionClient,
+    userId: number,
+    managed: Prisma.NetworkWhereInput,
+    networkIds: number[],
+  ): Promise<void> {
+    const rows = await tx.networkMembership.findMany({
+      where: { userId, validUntil: null, network: managed },
+    });
+    const now = new Date();
+    const change = async (
+      networkId: number,
+      row: (typeof rows)[number] | undefined,
+      isReferent: boolean,
+    ) => {
+      const next = { ...row, isReferent };
+      if (row)
+        await tx.networkMembership.update({
+          where: { id: row.id },
+          data: { validUntil: now },
+        });
+      if (
+        next.isBuyer ||
+        next.isCandidate ||
+        next.isProducer ||
+        next.isReferent ||
+        next.isRegulator
+      )
+        await tx.networkMembership.create({
+          data: {
+            userId,
+            networkId,
+            isBuyer: next.isBuyer ?? false,
+            isCandidate: next.isCandidate ?? false,
+            isProducer: next.isProducer ?? false,
+            isReferent,
+            isRegulator: next.isRegulator ?? false,
+            validFrom: now,
+          },
+        });
+    };
+    for (const networkId of networkIds) {
+      const row = rows.find((r) => r.networkId === networkId);
+      if (!row?.isReferent) await change(networkId, row, true);
+    }
+    for (const row of rows)
+      if (row.isReferent && !networkIds.includes(row.networkId))
+        await change(row.networkId, row, false);
+  }
 }
+
+const sameSet = (a: number[], b: number[]) =>
+  new Set(a).size === new Set(b).size && a.every((x) => b.includes(x));
+
+/** 409 EMAIL_TAKEN for a unique-constraint error, else undefined. */
+const emailTaken = (error: unknown) =>
+  error instanceof Prisma.PrismaClientKnownRequestError &&
+  error.code === 'P2002'
+    ? coded(
+        409,
+        'A user with this email already exists',
+        'Conflict',
+        'EMAIL_TAKEN',
+      )
+    : undefined;
