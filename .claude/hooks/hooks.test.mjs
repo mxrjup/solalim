@@ -131,6 +131,9 @@ test('pr-review en cloud : bloque une fois par branche, sans appeler claude', ()
   const first = hook()
   assert.equal(first.status, 2)
   assert.match(first.stderr, /code-reviewer/)
+  // Le subagent n'a pas Bash (#221) : le diff est écrit dans un fichier dont le chemin est donné.
+  const diffFile = first.stderr.match(/fichier (\S+\.diff)/)?.[1]
+  assert.ok(diffFile && readFileSync(diffFile, 'utf8').includes('a.txt'), 'le fichier du diff doit exister')
   // Un commit de correction sur la même branche ne redemande pas la revue.
   writeFileSync(path.join(dir, 'b.txt'), 'b')
   sh('add', '.')
