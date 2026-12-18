@@ -130,7 +130,7 @@ export class UserService {
         return created;
       });
     } catch (error) {
-      throw emailTaken(error) ?? error;
+      throw emailTaken(error) ?? unknownNetwork(error) ?? error;
     }
     return { user: toUserDto(user), temporaryPassword: password };
   }
@@ -184,7 +184,7 @@ export class UserService {
     }
 
     const managed = this.permissions.managedNetworks(caller);
-    return this.prisma.$transaction(async (tx) => {
+    return this.write(async (tx) => {
       if (roleChanged && globalRole !== 'NATIONAL_ADMIN')
         await this.assertNotLastNational(tx, target);
       await tx.user
@@ -255,7 +255,7 @@ export class UserService {
       caller.globalRole === 'NATIONAL_ADMIN' &&
       target.deactivatedBy?.globalRole !== 'NATIONAL_ADMIN'
     )
-      await this.prisma.$transaction(async (tx) => {
+      await this.write(async (tx) => {
         await tx.user.update({
           where: { id },
           data: { deactivatedById: caller.id },
@@ -263,7 +263,7 @@ export class UserService {
         await this.log(tx, 'USER_DEACTIVATED', caller, id);
       });
     if (target.active)
-      await this.prisma.$transaction(async (tx) => {
+      await this.write(async (tx) => {
         await this.assertNotLastNational(tx, target);
         await tx.user.update({
           where: { id },
@@ -285,7 +285,7 @@ export class UserService {
     )
       this.permissions.assertNational(caller);
     if (!target.active)
-      await this.prisma.$transaction(async (tx) => {
+      await this.write(async (tx) => {
         await tx.user.update({
           where: { id },
           data: { active: true, deactivatedById: null },
@@ -306,10 +306,12 @@ export class UserService {
     const target = await this.managed(caller, id);
     if (target.id === caller.id)
       throw selfAction('You cannot reset your own password here');
+    // A regional admin must not learn the password of an account that is stopped.
+    if (!target.active) this.permissions.assertNational(caller);
     const password = temporaryPassword();
     const passwordHash = await hashPassword(password);
     const expires = temporaryPasswordExpiry();
-    await this.prisma.$transaction(async (tx) => {
+    await this.write(async (tx) => {
       await tx.user.update({
         where: { id },
         data: {
@@ -335,7 +337,7 @@ export class UserService {
     this.permissions.assertNational(caller);
     const target = await this.managed(caller, id);
     if (target.id === caller.id) throw selfAction('You cannot delete yourself');
-    await this.prisma.$transaction(async (tx) => {
+    await this.write(async (tx) => {
       await this.assertNotLastNational(tx, target);
       await tx.journalEntry.updateMany({
         where: { targetType: 'User', targetId: id },
@@ -343,6 +345,18 @@ export class UserService {
       });
       await tx.user.delete({ where: { id } });
       await this.log(tx, 'USER_DELETED', caller, id);
+    });
+  }
+
+  /** A transaction on an account read just before: 404 if it went away meanwhile (P2025). */
+  private write<T>(
+    work: (tx: Prisma.TransactionClient) => Promise<T>,
+  ): Promise<T> {
+    return this.prisma.$transaction(work).catch((error: unknown) => {
+      throw error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === 'P2025'
+        ? new NotFoundException('User not found')
+        : error;
     });
   }
 
@@ -502,6 +516,15 @@ const emailTaken = (error: unknown) =>
         'Conflict',
         'EMAIL_TAKEN',
       )
+    : undefined;
+
+/** 400 when a network went away between the check and the write (P2003). */
+const unknownNetwork = (error: unknown) =>
+  error instanceof Prisma.PrismaClientKnownRequestError &&
+  error.code === 'P2003'
+    ? new BadRequestException([
+        'referentNetworkIds must only contain existing networks',
+      ])
     : undefined;
 
 /** Key of the transaction lock that serialises changes to the national admins. */

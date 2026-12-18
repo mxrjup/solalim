@@ -276,6 +276,22 @@ describe('User routes (HTTP, real guards)', () => {
     expect(prisma.journalEntry.create).not.toHaveBeenCalled();
   });
 
+  it('answers 400 when a network goes away between the check and the write', async () => {
+    prisma.user.create.mockRejectedValueOnce(
+      new Prisma.PrismaClientKnownRequestError('fk', {
+        code: 'P2003',
+        clientVersion: 'x',
+      }),
+    );
+    const res = await post('NATIONAL_ADMIN', {
+      ...base,
+      referentNetworkIds: [3],
+    }).expect(400);
+    expect((res.body as Body).message).toEqual([
+      'referentNetworkIds must only contain existing networks',
+    ]);
+  });
+
   describe('PUT /user/:id', () => {
     const put = (role: string, body: object, id = 12) =>
       http().put(`/user/${id}`).set('x-role', role).send(body);
@@ -657,6 +673,34 @@ describe('User routes (HTTP, real guards)', () => {
         JSON.stringify(prisma.journalEntry.create.mock.calls),
       ).not.toContain(body.temporaryPassword);
       expect(journaled()).toEqual(['USER_PASSWORD_RESET']);
+    });
+
+    it('answers 404 when the account goes away between the read and the write', async () => {
+      const gone = new Prisma.PrismaClientKnownRequestError('gone', {
+        code: 'P2025',
+        clientVersion: 'x',
+      });
+      prisma.user.delete.mockRejectedValueOnce(gone);
+      prisma.user.update
+        .mockRejectedValueOnce(gone)
+        .mockRejectedValueOnce(gone)
+        .mockRejectedValueOnce(gone);
+      await del('NATIONAL_ADMIN').expect(404);
+      await post('NATIONAL_ADMIN', 'deactivate').expect(404);
+      await post('REGIONAL_ADMIN', 'password-reset').expect(404);
+      await http()
+        .put('/user/12')
+        .set('x-role', 'NATIONAL_ADMIN')
+        .send({ firstName: 'Léa' })
+        .expect(404);
+      expect(prisma.journalEntry.create).not.toHaveBeenCalled();
+    });
+
+    it('resets the password of a stopped account for a national admin only', async () => {
+      prisma.user.findFirst.mockResolvedValue(target({ active: false }));
+      await post('REGIONAL_ADMIN', 'password-reset').expect(403);
+      expect(prisma.user.update).not.toHaveBeenCalled();
+      await post('NATIONAL_ADMIN', 'password-reset').expect(200);
     });
 
     it('deletes for good, national admin only, and erases the details of the journal about the account', async () => {
