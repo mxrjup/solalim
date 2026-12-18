@@ -47,6 +47,7 @@
       <div @click="closeMenu" class="nav-wrapper">
         <RouterButton to="/" img="/home.png">Accueil</RouterButton>
         <RouterButton to="/network" img="/network.png">Réseaux</RouterButton>
+        <RouterButton to="/carte" img="">Carte</RouterButton>
         <RouterButton v-if="!auth.user" to="/connexion" img="">Connexion</RouterButton>
         <template v-else>
           <RouterButton to="/mot-de-passe" img="">Mon mot de passe</RouterButton>

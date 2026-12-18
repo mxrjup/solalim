@@ -29,6 +29,10 @@ const routes: RouteRecordRaw[] = [
     component: () => import('../modules/network/views/PageNetwork.vue'),
   },
   {
+    path: '/carte',
+    component: () => import('../modules/network/views/PageNetworkMap.vue'),
+  },
+  {
     path: '/network/:id',
     component: () => import('../modules/network/views/PageNetworkDetail.vue'),
   },

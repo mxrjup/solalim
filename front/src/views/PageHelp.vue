@@ -39,6 +39,19 @@
         <li>Utilisez « Précédent » et « Suivant » pour changer de page.</li>
       </ol>
 
+      <h3>Voir les réseaux sur une carte</h3>
+      <ol>
+        <li>Cliquez sur « Carte » en haut de l'écran.</li>
+        <li>
+          Chaque point est un réseau. Cliquez sur un point pour voir son nom et ouvrir sa fiche.
+        </li>
+        <li>
+          Sous la carte, la liste donne les mêmes réseaux, avec leur commune. Elle marche au
+          clavier.
+        </li>
+        <li>Seuls les réseaux visibles, actifs et rattachés à une commune sont sur la carte.</li>
+      </ol>
+
       <h3>Voir un réseau</h3>
       <ol>
         <li>Dans la liste, cliquez sur « Voir les détails ».</li>
