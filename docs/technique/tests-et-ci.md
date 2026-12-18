@@ -7,7 +7,7 @@
 | Front | Vitest (jsdom), Vue Test Utils | `cd front && npx vitest run` | Fichiers `src/**/__tests__/*.spec.ts` |
 | Back | Jest en ESM | `cd back && npm test` | Node 24 et `--experimental-vm-modules` : `npx jest` seul échoue. Le paquet `minio` est remplacé par `back/test/mocks/minio.ts` |
 | Un seul fichier | | `npx vitest run <fichier>` / `npm test -- <fichier>` | |
-| Bout en bout | Playwright | `cd front && npm run e2e` | Contre la pile Docker complète ; fichiers `front/e2e/*.e2e.ts` |
+| Bout en bout | Playwright | `cd front && npm run e2e` | Contre la pile Docker complète (job `e2e`, PR #263) ; fichiers `front/e2e/*.e2e.ts` |
 
 Contrôles complets avant de dire « fini » (aussi dans `CLAUDE.md`) :
 
