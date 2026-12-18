@@ -87,7 +87,7 @@ services:
       - app-network
 
   nginx:
-    image: nginx:1.29-alpine
+    image: nginx:1.31-alpine
     ports:
       - "${HTTP_PORT:?set HTTP_PORT in .env}:80"
     volumes:
