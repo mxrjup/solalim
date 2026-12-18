@@ -13,6 +13,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { NetworkRequestDto } from './dto/NetworkRequestDto';
 import {
   NetworkMapPointDto,
+  NetworkOptionDto,
   NetworkPageDto,
   NetworkResponseDto,
 } from './dto/NetworkResponseDto';
@@ -100,6 +101,24 @@ export class NetworkService {
       latitude: n.latitude!,
       longitude: n.longitude!,
     }));
+  }
+
+  /** The networks the caller manages whose name starts with `q`: 403 for an account that manages no account. */
+  async options(
+    user: AuthUser,
+    q = '',
+    limit = 20,
+  ): Promise<NetworkOptionDto[]> {
+    this.permissions.assertManagesUsers(user);
+    return this.prisma.network.findMany({
+      where: {
+        ...this.permissions.managedNetworks(user),
+        name: { startsWith: q, mode: 'insensitive' },
+      },
+      select: { id: true, name: true, ...withCommune },
+      orderBy: [{ name: 'asc' }, { id: 'asc' }],
+      take: limit,
+    });
   }
 
   async get(id: number, user?: AuthUser): Promise<NetworkResponseDto> {

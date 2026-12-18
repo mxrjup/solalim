@@ -37,3 +37,10 @@ export interface NetworkMapPointDto {
   latitude: number;
   longitude: number;
 }
+
+/** One choice of GET /network/options. */
+export interface NetworkOptionDto {
+  id: number;
+  name: string;
+  commune: CommuneDto | null;
+}
