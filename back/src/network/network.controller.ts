@@ -14,7 +14,9 @@ import {
   UseInterceptors,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
-import { Public } from '../auth/public.decorator';
+import type { AuthUser } from '../auth/auth.types';
+import { CurrentUser } from '../auth/current-user.decorator';
+import { ChecksRights, Public } from '../auth/public.decorator';
 import { ImageTypeValidator } from '../minio/image-type';
 import { NetworkRequestDto } from './dto/NetworkRequestDto';
 import type {
@@ -75,27 +77,35 @@ export class NetworkController {
   }
 
   @Post()
+  @ChecksRights()
   @UseInterceptors(imageUpload)
   create(
+    @CurrentUser() user: AuthUser,
     @Body() dto: NetworkRequestDto,
     @UploadedFile(image(true)) file: Express.Multer.File,
   ): Promise<NetworkResponseDto> {
-    return this.networkService.create(dto, file);
+    return this.networkService.create(user, dto, file);
   }
 
   @Put(':id')
+  @ChecksRights()
   @UseInterceptors(imageUpload)
   update(
+    @CurrentUser() user: AuthUser,
     @Param('id', PositiveIntPipe) id: number,
     @Body() dto: NetworkRequestDto,
     @UploadedFile(image(false)) file: Express.Multer.File | undefined,
   ): Promise<NetworkResponseDto> {
-    return this.networkService.update(id, dto, file);
+    return this.networkService.update(user, id, dto, file);
   }
 
   @Delete(':id')
+  @ChecksRights()
   @HttpCode(204)
-  delete(@Param('id', PositiveIntPipe) id: number): Promise<void> {
-    return this.networkService.delete(id);
+  delete(
+    @CurrentUser() user: AuthUser,
+    @Param('id', PositiveIntPipe) id: number,
+  ): Promise<void> {
+    return this.networkService.delete(user, id);
   }
 }

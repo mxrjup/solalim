@@ -5,6 +5,8 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { Network, Prisma } from '../../generated/prisma/client';
+import type { AuthUser } from '../auth/auth.types';
+import { PermissionService } from '../auth/permission.service';
 import { MinioService } from '../minio/minio.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { NetworkRequestDto } from './dto/NetworkRequestDto';
@@ -19,6 +21,7 @@ export class NetworkService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly minio: MinioService,
+    private readonly permissions: PermissionService,
   ) {}
 
   async list(page: number): Promise<NetworkPageDto> {
@@ -42,9 +45,12 @@ export class NetworkService {
   }
 
   async create(
+    user: AuthUser,
     dto: NetworkRequestDto,
     file: Express.Multer.File,
   ): Promise<NetworkResponseDto> {
+    // Rights first: nothing is sent to the storage for a refused request.
+    await this.permissions.assertNetwork(user, 'create');
     const imageKey = await this.minio.uploadImage(file);
     try {
       const network = await this.prisma.network.create({
@@ -59,11 +65,13 @@ export class NetworkService {
 
   /** Uploads the new image first and deletes the old one only once the row points to the new one. */
   async update(
+    user: AuthUser,
     id: number,
     dto: NetworkRequestDto,
     file?: Express.Multer.File,
   ): Promise<NetworkResponseDto> {
     const current = await this.findOrFail(id);
+    await this.permissions.assertNetwork(user, 'edit', current);
     // Written only with a new file, so a concurrent image change is never undone.
     const imageKey = file ? await this.minio.uploadImage(file) : undefined;
 
@@ -82,7 +90,12 @@ export class NetworkService {
     return this.toResponse(network);
   }
 
-  async delete(id: number): Promise<void> {
+  async delete(user: AuthUser, id: number): Promise<void> {
+    await this.permissions.assertNetwork(
+      user,
+      'delete',
+      await this.findOrFail(id),
+    );
     let network: Network;
     try {
       network = await this.prisma.network.delete({ where: { id } });

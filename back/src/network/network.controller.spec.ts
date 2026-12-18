@@ -67,7 +67,8 @@ describe('NetworkController (HTTP)', () => {
         .attach('file', png, 'logo.png')
         .expect(201);
 
-      const [dto, file] = service.create.mock.calls[0] as [
+      const [, dto, file] = service.create.mock.calls[0] as [
+        unknown,
         Record<string, unknown>,
         Express.Multer.File,
       ];
@@ -126,6 +127,7 @@ describe('NetworkController (HTTP)', () => {
     it('updates without a new image', async () => {
       await http().put('/network/3').field('name', 'Réseau').expect(200);
       expect(service.update).toHaveBeenCalledWith(
+        undefined,
         3,
         { name: 'Réseau' },
         undefined,
@@ -146,7 +148,7 @@ describe('NetworkController (HTTP)', () => {
   describe('DELETE', () => {
     it('deletes and answers 204', async () => {
       await http().delete('/network/3').expect(204);
-      expect(service.delete).toHaveBeenCalledWith(3);
+      expect(service.delete).toHaveBeenCalledWith(undefined, 3);
     });
   });
 });

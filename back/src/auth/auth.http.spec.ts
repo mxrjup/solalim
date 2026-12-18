@@ -3,6 +3,7 @@ import {
   Controller,
   Get,
   Global,
+  Post,
   INestApplication,
   Module,
   Req,
@@ -145,6 +146,11 @@ class DemoController {
   @Get('closed')
   closed() {
     return 'closed';
+  }
+
+  @Post('write')
+  write() {
+    return 'written';
   }
 
   @Public()
@@ -437,6 +443,15 @@ describe('Authentication (HTTP)', () => {
 
     it('does not ask for Origin on a read', async () => {
       await http().get('/demo/open').expect(200);
+    });
+  });
+
+  describe('write rights guard', () => {
+    it('refuses a write route that says nothing: 401 without session, 403 with one', async () => {
+      await post('/demo/write').expect(401);
+      prisma.db.users.push(user());
+      const res = await post('/demo/write', session()).expect(403);
+      expect(res.body).toMatchObject({ code: 'FORBIDDEN' });
     });
   });
 
