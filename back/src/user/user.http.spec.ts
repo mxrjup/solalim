@@ -478,6 +478,19 @@ describe('User routes (HTTP, real guards)', () => {
       expect(prisma.networkMembership.findMany).toHaveBeenCalledTimes(1);
     });
 
+    it('answers 409 when two requests open the same membership at once', async () => {
+      prisma.networkMembership.create.mockRejectedValueOnce(
+        new Prisma.PrismaClientKnownRequestError('dup', {
+          code: 'P2002',
+          clientVersion: 'x',
+        }),
+      );
+      const res = await put('NATIONAL_ADMIN', {
+        referentNetworkIds: [5],
+      }).expect(409);
+      expect((res.body as Body).code).toBe('CONCURRENT_CHANGE');
+    });
+
     it('ends the sessions when the address changes, and answers 409 EMAIL_TAKEN for a known one', async () => {
       await put('REGIONAL_ADMIN', { email: 'REF@example.org' }).expect(200);
       expect(prisma.session.deleteMany).not.toHaveBeenCalled(); // same address

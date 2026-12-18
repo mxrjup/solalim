@@ -169,7 +169,9 @@ export class UserService {
       globalRole === 'REGIONAL_ADMIN'
         ? [...new Set(dto.regionIds ?? current)]
         : [];
-    await this.checkRegions(globalRole, dto.regionIds, regionIds);
+    // Only when they change: an old account with odd regions can still get a new first name.
+    if (roleChanged || regionsChanged)
+      await this.checkRegions(globalRole, dto.regionIds, regionIds);
     const networkIds = dto.referentNetworkIds && [
       ...new Set(dto.referentNetworkIds),
     ];
@@ -206,7 +208,21 @@ export class UserService {
           data: regionIds.map((regionId) => ({ userId: id, regionId })),
         });
       }
-      if (networkIds) await this.setReferents(tx, id, managed, networkIds);
+      if (networkIds)
+        // Two requests at once on the same network: the partial unique index of the memberships refuses the second.
+        await this.setReferents(tx, id, managed, networkIds).catch(
+          (error: unknown) => {
+            throw error instanceof Prisma.PrismaClientKnownRequestError &&
+              error.code === 'P2002'
+              ? coded(
+                  409,
+                  'The memberships changed meanwhile, try again',
+                  'Conflict',
+                  'CONCURRENT_CHANGE',
+                )
+              : error;
+          },
+        );
       // A new address ends the sessions: the old one may not be the owner's any more.
       if (dto.email !== undefined && dto.email !== target.email)
         await tx.session.deleteMany({ where: { userId: id } });
