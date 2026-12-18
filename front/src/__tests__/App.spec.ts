@@ -58,6 +58,7 @@ describe('App', () => {
     expect(router.currentRoute.value.path).toBe('/aide')
     expect(wrapper.find('h1').text()).toBe('Aide')
     expect(wrapper.find('a[href="#decouvrir"]').text()).toBe("Découvrir l'application")
+    expect(wrapper.find('#compte-titre').text()).toBe('Se connecter, changer son mot de passe')
   })
 
   it('marks the current page in the menu and shows the partner logos', async () => {

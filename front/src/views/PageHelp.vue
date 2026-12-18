@@ -9,6 +9,7 @@
       <ul>
         <li><a href="#decouvrir">Découvrir l'application</a></li>
         <li><a href="#tout-le-monde">Pour tout le monde</a></li>
+        <li><a href="#compte">Se connecter, changer son mot de passe</a></li>
         <li><a href="#gerer">Pour gérer les réseaux</a></li>
         <li><a href="#roles">Qui peut faire quoi ?</a></li>
       </ul>
@@ -46,8 +47,37 @@
       </ol>
     </section>
 
+    <section id="compte" aria-labelledby="compte-titre">
+      <h2 id="compte-titre">Se connecter, changer son mot de passe</h2>
+
+      <h3>Se connecter</h3>
+      <ol>
+        <li>Cliquez sur « Connexion » en haut de l'écran.</li>
+        <li>Écrivez votre adresse e-mail et votre mot de passe.</li>
+        <li>Cliquez sur « Se connecter ».</li>
+      </ol>
+      <p>
+        Pas de compte ? Un administrateur de votre région le crée pour vous. Mot de passe oublié ?
+        Demandez-en un nouveau à un administrateur.
+      </p>
+
+      <h3>Première connexion : choisir son mot de passe</h3>
+      <ol>
+        <li>L'administrateur vous donne un mot de passe temporaire.</li>
+        <li>Après la connexion, la page « Changer mon mot de passe » s'ouvre.</li>
+        <li>Écrivez le mot de passe temporaire, puis deux fois votre nouveau mot de passe.</li>
+        <li>Le nouveau mot de passe a 12 caractères au moins.</li>
+        <li>Cliquez sur « Enregistrer ».</li>
+      </ol>
+      <p>Les autres pages restent fermées tant que le mot de passe temporaire n'est pas changé.</p>
+
+      <h3>Se déconnecter</h3>
+      <p>Cliquez sur « Déconnexion » en haut de l'écran. Faites-le sur un ordinateur partagé.</p>
+    </section>
+
     <section id="gerer" aria-labelledby="gerer-titre">
       <h2 id="gerer-titre">Pour gérer les réseaux</h2>
+      <p>Pour créer, modifier ou supprimer un réseau, connectez-vous d'abord.</p>
 
       <h3>Créer un réseau</h3>
       <ol>
@@ -85,7 +115,7 @@
 
     <section id="roles" aria-labelledby="roles-titre">
       <h2 id="roles-titre">Qui peut faire quoi ?</h2>
-      <p>La connexion arrive bientôt. Ensuite, chaque personne aura un rôle :</p>
+      <p>Les droits par rôle arrivent bientôt. Chaque personne aura un rôle :</p>
       <ul>
         <li><strong>Admin national</strong> : gère tous les réseaux et tous les comptes.</li>
         <li><strong>Admin régional</strong> : gère les réseaux de ses régions.</li>
