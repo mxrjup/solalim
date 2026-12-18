@@ -286,27 +286,23 @@ export class UserService {
       target.deactivatedBy?.globalRole !== 'NATIONAL_ADMIN'
     )
       await this.prisma.$transaction(async (tx) => {
-        await tx.user.update({
-          where: { id },
+        const { count } = await tx.user.updateMany({
+          where: { id, active: false },
           data: { deactivatedById: caller.id },
         });
+        assertWritten(count);
         await this.log(tx, 'USER_DEACTIVATED', caller, id);
       });
     if (target.active)
       await this.prisma.$transaction(async (tx) => {
         await this.assertNotLastNational(tx, target);
         // Only if still active: two calls at once must not overwrite a reactivation made meanwhile.
+        // The role read above decided whether the last national admin needs a check: it must still hold.
         const { count } = await tx.user.updateMany({
-          where: { id, active: true },
+          where: { id, active: true, globalRole: target.globalRole },
           data: { active: false, deactivatedById: caller.id },
         });
-        if (count !== 1)
-          throw coded(
-            409,
-            'The account changed meanwhile, try again',
-            'Conflict',
-            'CONCURRENT_CHANGE',
-          );
+        assertWritten(count);
         await tx.session.deleteMany({ where: { userId: id } });
         await this.log(tx, 'USER_DEACTIVATED', caller, id);
       });
@@ -324,10 +320,12 @@ export class UserService {
       this.permissions.assertNational(caller);
     if (!target.active)
       await this.prisma.$transaction(async (tx) => {
-        await tx.user.update({
-          where: { id },
+        // Only if nobody took the stop over meanwhile: the right to undo it was decided on what was read.
+        const { count } = await tx.user.updateMany({
+          where: { id, active: false, deactivatedById: target.deactivatedById },
           data: { active: true, deactivatedById: null },
         });
+        assertWritten(count);
         await this.log(tx, 'USER_ACTIVATED', caller, id);
       });
     return this.get(caller, id);
@@ -350,14 +348,16 @@ export class UserService {
     const passwordHash = await hashPassword(password);
     const expires = temporaryPasswordExpiry();
     await this.prisma.$transaction(async (tx) => {
-      await tx.user.update({
-        where: { id },
+      // Same state as read: a stop or a promotion made meanwhile must not hand a password to the caller.
+      const { count } = await tx.user.updateMany({
+        where: { id, active: target.active, globalRole: target.globalRole },
         data: {
           passwordHash,
           mustChangePassword: true,
           temporaryPasswordExpiresAt: expires,
         },
       });
+      assertWritten(count);
       await tx.session.deleteMany({ where: { userId: id } });
       await this.log(tx, 'USER_PASSWORD_RESET', caller, id);
     });
@@ -541,6 +541,17 @@ const notFoundIfGone = (error: unknown): never => {
   throw prismaCode(error) === 'P2025'
     ? new NotFoundException('User not found')
     : error;
+};
+
+/** The write is guarded by the state that was read: 0 rows means someone changed the account meanwhile. */
+const assertWritten = (count: number): void => {
+  if (count !== 1)
+    throw coded(
+      409,
+      'The account changed meanwhile, try again',
+      'Conflict',
+      'CONCURRENT_CHANGE',
+    );
 };
 
 const TRANSACTION_OPTIONS = { timeout: 30_000 };

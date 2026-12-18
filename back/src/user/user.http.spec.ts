@@ -603,7 +603,7 @@ describe('User routes (HTTP, real guards)', () => {
     it('deactivates: sessions end, the author is remembered, the journal is written', async () => {
       await post('REGIONAL_ADMIN', 'deactivate').expect(200);
       expect(prisma.user.updateMany).toHaveBeenCalledWith({
-        where: { id: 12, active: true },
+        where: { id: 12, active: true, globalRole: 'NONE' },
         data: { active: false, deactivatedById: 7 },
       });
       expect(prisma.session.deleteMany).toHaveBeenCalledWith({
@@ -624,6 +624,20 @@ describe('User routes (HTTP, real guards)', () => {
       prisma.user.findFirst.mockResolvedValue(target({ active: false }));
       await post('REGIONAL_ADMIN', 'password-reset').expect(403);
       await post('NATIONAL_ADMIN', 'password-reset').expect(200);
+    });
+
+    it('answers 409 and gives no password when the account changed after it was read', async () => {
+      prisma.user.updateMany.mockResolvedValue({ count: 0 });
+      const res = await post('REGIONAL_ADMIN', 'password-reset').expect(409);
+      expect((res.body as Body).code).toBe('CONCURRENT_CHANGE');
+      expect(res.body).not.toHaveProperty('temporaryPassword');
+      expect(prisma.session.deleteMany).not.toHaveBeenCalled();
+      const stopped = target({
+        active: false,
+        deactivatedBy: { globalRole: 'REGIONAL_ADMIN' },
+      });
+      prisma.user.findFirst.mockResolvedValue(stopped);
+      await post('REGIONAL_ADMIN', 'activate').expect(409);
     });
 
     it('answers 404 when the account is deleted meanwhile', async () => {
@@ -684,8 +698,8 @@ describe('User routes (HTTP, real guards)', () => {
         }),
       );
       await post('NATIONAL_ADMIN', 'deactivate').expect(200);
-      expect(prisma.user.update).toHaveBeenCalledWith({
-        where: { id: 12 },
+      expect(prisma.user.updateMany).toHaveBeenCalledWith({
+        where: { id: 12, active: false },
         data: { deactivatedById: 7 },
       });
       expect(journaled()).toEqual(['USER_DEACTIVATED']);
@@ -704,8 +718,8 @@ describe('User routes (HTTP, real guards)', () => {
       await post('NATIONAL_ADMIN', 'activate').expect(200);
       stopped({ globalRole: 'REGIONAL_ADMIN' });
       await post('REGIONAL_ADMIN', 'activate').expect(200);
-      expect(prisma.user.update).toHaveBeenLastCalledWith({
-        where: { id: 12 },
+      expect(prisma.user.updateMany).toHaveBeenLastCalledWith({
+        where: { id: 12, active: false, deactivatedById: undefined },
         data: { active: true, deactivatedById: null },
       });
       expect(journaled()).toEqual(['USER_ACTIVATED', 'USER_ACTIVATED']);
@@ -723,7 +737,7 @@ describe('User routes (HTTP, real guards)', () => {
       );
       const { data } = arg<{
         data: Created['data'] & { temporaryPasswordExpiresAt: Date };
-      }>(prisma.user.update);
+      }>(prisma.user.updateMany);
       expect(data.mustChangePassword).toBe(true);
       expect(data.passwordHash).toMatch(/^scrypt\$/);
       expect(data.passwordHash).not.toContain(body.temporaryPassword);
