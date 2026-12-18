@@ -1,5 +1,4 @@
 import {
-  BadRequestException,
   Body,
   Controller,
   Delete,
@@ -7,7 +6,6 @@ import {
   HttpCode,
   Param,
   ParseFilePipe,
-  PipeTransform,
   Post,
   Put,
   Query,
@@ -18,6 +16,7 @@ import { FileInterceptor } from '@nestjs/platform-express';
 import type { AuthUser } from '../auth/auth.types';
 import { CurrentUser } from '../auth/current-user.decorator';
 import { ChecksRights, Public } from '../auth/public.decorator';
+import { MAX_INT, PositiveIntPipe } from '../common/positive-int.pipe';
 import { ImageTypeValidator } from '../minio/image-type';
 import {
   NetworkListQueryDto,
@@ -36,24 +35,6 @@ export const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 const imageUpload = FileInterceptor('file', {
   limits: { fileSize: MAX_IMAGE_BYTES, files: 1 },
 });
-
-// PostgreSQL `integer` limit: Prisma answers 500 to a bigger value.
-const MAX_INT = 2_147_483_647;
-
-/** Parses a path parameter as an integer in [1, max]. */
-class PositiveIntPipe implements PipeTransform<string, number> {
-  constructor(private readonly max = MAX_INT) {}
-
-  // The global ValidationPipe may already have turned the value into a number.
-  transform(value: string | number): number {
-    const n = Number(value);
-    if (!Number.isInteger(n) || n < 1 || n > this.max)
-      throw new BadRequestException(
-        `Expected an integer between 1 and ${this.max}`,
-      );
-    return n;
-  }
-}
 
 const image = (required: boolean) =>
   new ParseFilePipe({

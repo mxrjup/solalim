@@ -137,3 +137,49 @@ describe('PermissionService.networkScope', () => {
     });
   });
 });
+
+describe('PermissionService accounts', () => {
+  const { service } = setup(false, false);
+
+  it('refuses an account without global role', () => {
+    expect(() => service.assertManagesUsers(user('NONE'))).toThrow(
+      ForbiddenException,
+    );
+    expect(() => service.userScope(user('NONE'))).toThrow(ForbiddenException);
+    expect(() => service.assertNational(user('REGIONAL_ADMIN'))).toThrow(
+      ForbiddenException,
+    );
+    expect(() => service.assertNational(user('NATIONAL_ADMIN'))).not.toThrow();
+  });
+
+  it('gives a national admin every account and a regional admin their referents only', () => {
+    expect(service.userScope(user('NATIONAL_ADMIN'))).toEqual({});
+    const referent = { isReferent: true, validUntil: null };
+    expect(service.userScope(user('REGIONAL_ADMIN'))).toEqual({
+      globalRole: 'NONE',
+      memberships: {
+        some: referent,
+        none: {
+          ...referent,
+          network: {
+            OR: [
+              { communeId: null },
+              { commune: { region: { admins: { none: { userId: 7 } } } } },
+            ],
+          },
+        },
+      },
+    });
+  });
+
+  it('counts the networks outside the perimeter on assertManagedNetworks', async () => {
+    const network = { count: jest.fn().mockResolvedValue(1) };
+    const own = new PermissionService({ network } as unknown as PrismaService);
+    await expect(
+      own.assertManagedNetworks(user('REGIONAL_ADMIN'), [1, 2]),
+    ).rejects.toThrow(ForbiddenException);
+    await expect(
+      own.assertManagedNetworks(user('REGIONAL_ADMIN'), [1]),
+    ).resolves.toBeUndefined();
+  });
+});
