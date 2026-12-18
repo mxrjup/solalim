@@ -57,6 +57,11 @@ export class MinioService implements OnModuleInit {
     return key;
   }
 
+  /** True when the storage answers and the bucket exists (health check). */
+  isReady(): Promise<boolean> {
+    return this.client.bucketExists(this.bucket);
+  }
+
   async remove(key: string): Promise<void> {
     await this.client.removeObject(this.bucket, key);
   }
