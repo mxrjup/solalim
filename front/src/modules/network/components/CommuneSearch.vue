@@ -8,6 +8,7 @@
   const props = defineProps<{
     /** Only these regions (INSEE codes) are offered; left out: every region. */
     regionCodes?: string[]
+    required?: boolean
   }>()
   const model = defineModel<CommuneDto | null>({ default: null })
 
@@ -32,6 +33,7 @@
     clearTimeout(timer)
     const q = query.value.trim()
     found.value = []
+    status.value = ''
     if (q.length < 2) {
       status.value = q ? 'Tapez au moins 2 caractères.' : ''
       return
@@ -45,13 +47,24 @@
       if (q !== query.value.trim()) return // A newer search is on its way.
       found.value = communes
       const n = results.value.length
+      // shortcut: the API gives 20 communes for all of France, filtered here; add a region filter to /communes if regional admins miss communes.
       status.value =
-        n === 0
-          ? 'Aucune commune trouvée.'
-          : `${n} commune${n > 1 ? 's' : ''} trouvée${n > 1 ? 's' : ''}. Choisissez-la dans la liste.`
+        n === 0 && communes.length
+          ? 'Aucune commune de vos régions trouvée. Tapez plus de lettres du nom.'
+          : n === 0
+            ? 'Aucune commune trouvée.'
+            : `${n} commune${n > 1 ? 's' : ''} trouvée${n > 1 ? 's' : ''}. Choisissez-la dans la liste.`
     } catch {
+      if (q !== query.value.trim()) return
       status.value = 'La recherche de commune a échoué. Réessayez.'
     }
+  }
+
+  // Enter searches now instead of sending the form with no commune chosen (RGAA 11.10).
+  function searchNow() {
+    clearTimeout(timer)
+    const q = query.value.trim()
+    if (q.length >= 2) void search(q)
   }
 
   function choose(commune: CommuneDto) {
@@ -66,7 +79,7 @@
 
 <template>
   <div class="commune-search">
-    <label :for="id">Commune (nom ou code INSEE)</label>
+    <label :for="id">Commune (nom ou code INSEE){{ required ? ', obligatoire' : '' }}</label>
     <input
       :id="id"
       ref="input"
@@ -75,6 +88,7 @@
       autocomplete="off"
       :aria-describedby="`${id}-chosen`"
       @input="onInput"
+      @keydown.enter.prevent="searchNow"
     />
     <p :id="`${id}-chosen`" class="chosen">
       {{ model ? `Commune choisie : ${describe(model)}` : 'Aucune commune choisie.' }}
@@ -104,7 +118,7 @@
   input {
     padding: 0.5rem;
     font-size: 1rem;
-    border: 1px solid #ccc;
+    border: 1px solid #767676;
     border-radius: 12px;
   }
 

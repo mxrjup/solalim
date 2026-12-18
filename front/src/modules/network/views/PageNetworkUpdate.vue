@@ -1,5 +1,5 @@
 <script setup lang="ts">
-  import { onMounted } from 'vue'
+  import { computed, onMounted } from 'vue'
   import { useRoute, useRouter } from 'vue-router'
   import { storeToRefs } from 'pinia'
   import CustomButton from '@/modules/basic/CustomButton.vue'
@@ -16,14 +16,15 @@
   const auth = useAuthStore()
 
   // The router knows only the id: once the region is known, a regional admin out of it gets the 403 page.
+  const allowed = computed(
+    () =>
+      currentNetwork.value?.id === id &&
+      can(auth.user, 'editNetwork', id, currentNetwork.value.commune?.region.code ?? null),
+  )
+
   onMounted(async () => {
     await store.fetchNetwork(id)
-    const network = currentNetwork.value
-    if (
-      network?.id === id &&
-      !can(auth.user, 'editNetwork', id, network.commune?.region.code ?? null)
-    )
-      await router.replace('/interdit')
+    if (currentNetwork.value?.id === id && !allowed.value) await router.replace('/interdit')
   })
 </script>
 
@@ -34,6 +35,6 @@
     <div v-if="isLoading">Chargement...</div>
     <div v-else-if="error" role="alert">{{ error }}</div>
     <!-- Mount the form only with this network loaded: it copies its values once. -->
-    <FormNetwork v-else-if="currentNetwork?.id === id" :network="currentNetwork" />
+    <FormNetwork v-else-if="allowed && currentNetwork" :network="currentNetwork" />
   </div>
 </template>

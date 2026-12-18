@@ -18,7 +18,11 @@ export const useNetworkStore = defineStore('network', () => {
   const pageSize = ref(10)
   const hasNextPage = computed(() => currentPage.value * pageSize.value < total.value)
 
+  let lastFetch = 0
+
   async function fetchNetworks(page: number) {
+    // Only the last call writes: a slow answer for an older region or page is dropped.
+    const call = ++lastFetch
     isLoading.value = true
     error.value = null
     try {
@@ -29,14 +33,15 @@ export const useNetworkStore = defineStore('network', () => {
         page = lastPage
         result = await networkApi.getPage(page, region.value || undefined)
       }
+      if (call !== lastFetch) return
       networks.value = result.items
       total.value = result.total
       pageSize.value = result.pageSize
       currentPage.value = page
     } catch {
-      error.value = 'Erreur lors du chargement des réseaux.'
+      if (call === lastFetch) error.value = 'Erreur lors du chargement des réseaux.'
     } finally {
-      isLoading.value = false
+      if (call === lastFetch) isLoading.value = false
     }
   }
 

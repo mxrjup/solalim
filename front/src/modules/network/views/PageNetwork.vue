@@ -10,7 +10,7 @@
   import { REGIONS } from '../regions'
 
   const store = useNetworkStore()
-  const { currentPage, hasNextPage, region } = storeToRefs(store)
+  const { currentPage, hasNextPage, region, total, isLoading } = storeToRefs(store)
   const auth = useAuthStore()
 
   onMounted(() => store.fetchNetworks(currentPage.value))
@@ -29,6 +29,10 @@
         <option v-for="r in REGIONS" :key="r.code" :value="r.code">{{ r.name }}</option>
       </select>
     </div>
+    <!-- Reads out the new count when the region changes (RGAA 7.5). -->
+    <p role="status" class="count">
+      {{ isLoading ? '' : `${total} réseau${total > 1 ? 'x' : ''}` }}
+    </p>
     <NetworkList />
     <PageSelector
       class="pagination"
@@ -62,6 +66,10 @@
     padding: 0.4rem;
     font-size: 1rem;
     border-radius: 8px;
+  }
+
+  .count {
+    margin: 0;
   }
 
   .pagination {

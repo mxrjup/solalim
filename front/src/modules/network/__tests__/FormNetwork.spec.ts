@@ -133,4 +133,47 @@ describe('FormNetwork', () => {
     expect(data).not.toHaveProperty('communeCode')
     expect(data).toMatchObject({ visible: 'false', active: 'true' })
   })
+
+  it('searches on Enter instead of sending the form', async () => {
+    vi.mocked(networkApi.searchCommunes).mockResolvedValue([montpellier])
+    const { wrapper } = await mountForm(user('NATIONAL_ADMIN'))
+    const field = wrapper.find('input[type=search]')
+    await field.setValue('mont')
+    await field.trigger('keydown', { key: 'Enter' })
+    await flushPromises()
+    expect(networkApi.searchCommunes).toHaveBeenCalledWith('mont')
+    expect(wrapper.find('.commune-search label').text()).toContain('obligatoire')
+    expect(networkApi.create).not.toHaveBeenCalled()
+  })
+
+  it('sends the new commune when an admin moves a network', async () => {
+    vi.mocked(networkApi.searchCommunes).mockResolvedValue([paris])
+    vi.mocked(networkApi.update).mockResolvedValue(network(3))
+    const { wrapper } = await mountForm(user('NATIONAL_ADMIN'), {
+      ...network(3),
+      commune: montpellier,
+    })
+    await search(wrapper, 'pa')
+    await wrapper.find('ul button').trigger('click')
+    await wrapper.find('form').trigger('submit')
+    await flushPromises()
+    expect(sent(vi.mocked(networkApi.update).mock.calls[0]![1])).toMatchObject({
+      communeCode: '75056',
+    })
+  })
+
+  it('ignores an answer for an older search', async () => {
+    let first!: (v: (typeof montpellier)[]) => void
+    vi.mocked(networkApi.searchCommunes)
+      .mockReturnValueOnce(new Promise((r) => (first = r)))
+      .mockResolvedValueOnce([paris])
+    const { wrapper } = await mountForm(user('NATIONAL_ADMIN'))
+    await search(wrapper, 'mo')
+    await search(wrapper, 'pa')
+    first([montpellier])
+    await flushPromises()
+    expect(wrapper.findAll('ul button').map((b) => b.text())).toEqual([
+      'Paris (75056), département 75, Île-de-France',
+    ])
+  })
 })

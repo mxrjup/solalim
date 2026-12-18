@@ -68,7 +68,12 @@
         :obligatory="!network"
         @file-change="file = $event"
       />
-      <CommuneSearch v-if="canMove" v-model="commune" :region-codes="regionCodes" />
+      <CommuneSearch
+        v-if="canMove"
+        v-model="commune"
+        :region-codes="regionCodes"
+        :required="!network"
+      />
       <p v-else class="commune">
         Commune :
         {{ commune ? `${commune.name} (${commune.code}), ${commune.region.name}` : 'aucune' }}. Seul
