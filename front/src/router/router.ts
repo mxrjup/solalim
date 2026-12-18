@@ -10,6 +10,10 @@ const routes = [
     component: () => import('../views/PagePrivacy.vue'),
   },
   {
+    path: '/aide',
+    component: () => import('../views/PageHelp.vue'),
+  },
+  {
     path: '/network',
     component: () => import('../modules/network/views/PageNetwork.vue'),
   },

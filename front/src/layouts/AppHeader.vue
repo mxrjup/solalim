@@ -33,6 +33,9 @@
         <RouterButton to="/network" img="/network.png">Réseaux</RouterButton>
       </div>
     </nav>
+
+    <!-- Outside the menu: always visible, also on a small screen with the menu closed. -->
+    <RouterButton to="/aide" class="help-button">Aide</RouterButton>
   </header>
 </template>
 
@@ -92,8 +95,14 @@
       padding: 1rem;
     }
 
+    /* No CSS reordering: the visual order stays the tab order (RGAA 12.8). */
     .hamburger {
       display: flex;
+      margin-left: auto;
+    }
+
+    .help-button {
+      margin-left: var(--space-4);
     }
 
     .nav-links {
@@ -127,7 +136,7 @@
       gap: 1rem;
     }
 
-    :deep(.router-button) {
+    .nav-wrapper :deep(.router-button) {
       width: 80%;
       justify-content: center;
     }
