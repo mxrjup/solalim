@@ -44,10 +44,16 @@
       <span class="bar"></span>
     </button>
 
-    <nav id="main-menu" class="nav-links" :class="{ active: isMenuOpen }">
+    <nav
+      id="main-menu"
+      aria-label="Menu principal"
+      class="nav-links"
+      :class="{ active: isMenuOpen }"
+    >
       <div @click="closeMenu" class="nav-wrapper">
         <RouterButton to="/" img="/home.png">Accueil</RouterButton>
         <RouterButton to="/network" img="/network.png">Réseaux</RouterButton>
+        <RouterButton to="/carte" img="">Carte</RouterButton>
         <RouterButton v-if="!auth.user" to="/connexion" img="">Connexion</RouterButton>
         <template v-else>
           <RouterButton v-if="can(auth.user, 'manageUsers')" to="/comptes" img=""

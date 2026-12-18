@@ -1,5 +1,6 @@
 <script setup lang="ts">
   import { computed, onMounted, ref } from 'vue'
+  import CustomButton from '@/modules/basic/CustomButton.vue'
   import PageSelector from '@/modules/network/components/PageSelector.vue'
   import { userApi } from '../services/user.api'
   import { roleOf, scopeOf, stateOf } from '../roles'
@@ -44,6 +45,7 @@
 <template>
   <div class="page-users">
     <h1>Comptes</h1>
+    <CustomButton variant="white" to="/comptes/nouveau">Créer un compte</CustomButton>
     <p role="status">
       <!-- The page number is read out too, so a screen reader hears the page change (RGAA 7.1). -->
       {{

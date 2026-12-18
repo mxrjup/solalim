@@ -27,7 +27,7 @@
     <div class="left-footer-content">
       <p>&copy; 2025 Solalim - Tous droits réservés.</p>
     </div>
-    <nav class="right-footer-content">
+    <nav class="right-footer-content" aria-label="Pied de page">
       <RouterLink to="/privacy"><p>Politique de Confidentialité</p></RouterLink>
     </nav>
   </footer>

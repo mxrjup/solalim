@@ -29,6 +29,10 @@ const routes: RouteRecordRaw[] = [
     component: () => import('../modules/network/views/PageNetwork.vue'),
   },
   {
+    path: '/carte',
+    component: () => import('../modules/network/views/PageNetworkMap.vue'),
+  },
+  {
     path: '/network/:id',
     component: () => import('../modules/network/views/PageNetworkDetail.vue'),
   },
@@ -45,6 +49,11 @@ const routes: RouteRecordRaw[] = [
   {
     path: '/comptes',
     component: () => import('../modules/user/views/PageUsers.vue'),
+    meta: { permission: 'manageUsers' },
+  },
+  {
+    path: '/comptes/nouveau',
+    component: () => import('../modules/user/views/PageUserCreate.vue'),
     meta: { permission: 'manageUsers' },
   },
   {
