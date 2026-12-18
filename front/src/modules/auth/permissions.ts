@@ -1,7 +1,8 @@
 import type { AuthMeDto } from './types/AuthMeDto'
 
 /** What a page or a button needs (ADR 0005, section 7). The back checks it again on each call. */
-export type Permission = 'session' | 'createNetwork' | 'editNetwork' | 'deleteNetwork'
+export type Permission =
+  'session' | 'createNetwork' | 'editNetwork' | 'deleteNetwork' | 'manageUsers'
 
 declare module 'vue-router' {
   interface RouteMeta {

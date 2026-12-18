@@ -29,4 +29,11 @@ describe('can (ADR 0005, section 7)', () => {
       expect(can(user(role), 'deleteNetwork')).toBe(true)
     }
   })
+
+  it('opens the account pages to national and regional admins only', () => {
+    expect(can(user('NATIONAL_ADMIN'), 'manageUsers')).toBe(true)
+    expect(can(user('REGIONAL_ADMIN'), 'manageUsers')).toBe(true)
+    expect(can(user('NONE', [{ networkId: 3, roles: ['REFERENT'] }]), 'manageUsers')).toBe(false)
+    expect(can(null, 'manageUsers')).toBe(false)
+  })
 })
