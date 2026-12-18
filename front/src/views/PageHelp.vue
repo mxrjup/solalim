@@ -74,6 +74,14 @@
       </ol>
       <p>Les autres pages restent fermées tant que le mot de passe temporaire n'est pas changé.</p>
 
+      <h3>Changer son mot de passe plus tard</h3>
+      <ol>
+        <li>Une fois connecté, cliquez sur « Mon mot de passe » en haut de l'écran.</li>
+        <li>Écrivez votre mot de passe actuel, puis deux fois le nouveau.</li>
+        <li>Cliquez sur « Enregistrer ».</li>
+      </ol>
+      <p>Vos autres connexions, sur d'autres appareils, sont alors fermées.</p>
+
       <h3>Se déconnecter</h3>
       <p>
         Cliquez sur « Déconnexion » en haut de l'écran (dans le menu sur téléphone). Sur un
@@ -83,7 +91,11 @@
 
     <section id="gerer" aria-labelledby="gerer-titre">
       <h2 id="gerer-titre">Pour gérer les réseaux</h2>
-      <p>Pour enregistrer ou supprimer un réseau, vous devez être connecté.</p>
+      <p>
+        Pour créer, modifier ou supprimer un réseau, vous devez être connecté et avoir le bon rôle
+        (voir <a href="#roles">Qui peut faire quoi ?</a>). Les boutons s'affichent seulement si
+        votre rôle le permet.
+      </p>
 
       <h3>Créer un réseau</h3>
       <ol>
@@ -121,13 +133,25 @@
 
     <section id="roles" aria-labelledby="roles-titre">
       <h2 id="roles-titre">Qui peut faire quoi ?</h2>
-      <p>Les droits par rôle arrivent bientôt. Chaque personne aura un rôle :</p>
+      <p>Chaque personne a un rôle :</p>
       <ul>
-        <li><strong>Admin national</strong> : gère tous les réseaux et tous les comptes.</li>
-        <li><strong>Admin régional</strong> : gère les réseaux de ses régions.</li>
-        <li><strong>Référent de réseau</strong> : modifie les réseaux dont il s'occupe.</li>
+        <li>
+          <strong>Admin national</strong> : crée, modifie et supprime tous les réseaux. Gère tous
+          les comptes.
+        </li>
+        <li>
+          <strong>Admin régional</strong> : crée, modifie et supprime les réseaux de ses régions.
+        </li>
+        <li>
+          <strong>Référent de réseau</strong> : modifie les réseaux dont il s'occupe (nom,
+          descriptions, image). Il ne crée pas et ne supprime pas de réseau.
+        </li>
         <li><strong>Visiteur</strong> : voit la liste et la présentation des réseaux.</li>
       </ul>
+      <p>
+        Si une page affiche « Accès refusé », votre rôle ne permet pas cette action. Demandez à un
+        administrateur de votre région.
+      </p>
       <p>Cette page d'aide sera complétée à chaque nouvelle fonction.</p>
     </section>
   </div>

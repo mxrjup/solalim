@@ -48,7 +48,10 @@
         <RouterButton to="/" img="/home.png">Accueil</RouterButton>
         <RouterButton to="/network" img="/network.png">Réseaux</RouterButton>
         <RouterButton v-if="!auth.user" to="/connexion" img="">Connexion</RouterButton>
-        <button v-else type="button" class="logout" @click="logout">Déconnexion</button>
+        <template v-else>
+          <RouterButton to="/mot-de-passe" img="">Mon mot de passe</RouterButton>
+          <button type="button" class="logout" @click="logout">Déconnexion</button>
+        </template>
         <p v-if="logoutError" role="alert" class="logout-error">{{ logoutError }}</p>
       </div>
     </nav>

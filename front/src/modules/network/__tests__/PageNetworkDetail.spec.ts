@@ -5,6 +5,9 @@ import { createMemoryHistory, createRouter } from 'vue-router'
 import { networkApi } from '../services/network.api'
 import PageNetworkDetail from '../views/PageNetworkDetail.vue'
 import { network } from './fixtures'
+import { user } from '@/modules/auth/__tests__/fixtures'
+import { useAuthStore } from '@/modules/auth/store'
+import type { AuthMeDto } from '@/modules/auth/types/AuthMeDto'
 
 vi.mock('../services/network.api', () => ({
   PAGE_SIZE: 10,
@@ -29,8 +32,9 @@ afterAll(() => {
   delete proto.close
 })
 
-async function mountPage() {
+async function mountPage(me: AuthMeDto | null = user('NATIONAL_ADMIN')) {
   setActivePinia(createPinia())
+  useAuthStore().user = me
   vi.mocked(networkApi.getOne).mockResolvedValue(network(3))
   vi.mocked(networkApi.delete).mockReset().mockResolvedValue(undefined)
   const router = createRouter({
@@ -51,6 +55,17 @@ async function mountPage() {
 }
 
 describe('PageNetworkDetail', () => {
+  it('shows Modifier and Supprimer by role (ADR 0005, section 7)', async () => {
+    const labels = async (me: AuthMeDto | null) =>
+      (await mountPage(me)).wrapper.findAll('.button a, .button button').map((b) => b.text())
+    expect(await labels(null)).toEqual([])
+    expect(await labels(user('NONE', [{ networkId: 3, roles: ['BUYER'] }]))).toEqual([])
+    expect(await labels(user('NONE', [{ networkId: 3, roles: ['REFERENT'] }]))).toEqual([
+      'Modifier',
+    ])
+    expect(await labels(user('REGIONAL_ADMIN'))).toEqual(['Modifier', 'Supprimer'])
+  })
+
   it('asks for confirmation and deletes nothing on cancel, then gives the focus back', async () => {
     const { button, dialog } = await mountPage()
     const del = button('Supprimer')
