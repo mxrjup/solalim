@@ -4,6 +4,7 @@ import request from 'supertest';
 import { App } from 'supertest/types';
 import { png } from 'test/images';
 import { setupApp } from '../app.setup';
+import { IS_PUBLIC } from '../auth/public.decorator';
 import { MAX_IMAGE_BYTES, NetworkController } from './network.controller';
 import { NetworkService } from './network.service';
 
@@ -11,6 +12,7 @@ describe('NetworkController (HTTP)', () => {
   let app: INestApplication<App>;
   const service = {
     list: jest.fn().mockResolvedValue({ items: [], total: 0, pageSize: 10 }),
+    map: jest.fn().mockResolvedValue([]),
     get: jest.fn().mockResolvedValue({ id: 1 }),
     create: jest.fn().mockResolvedValue({ id: 1 }),
     update: jest.fn().mockResolvedValue({ id: 1 }),
@@ -53,6 +55,18 @@ describe('NetworkController (HTTP)', () => {
       await http().get('/network/page/abc').expect(400);
       await http().get('/network/page/214748365').expect(400);
       expect(service.list).not.toHaveBeenCalled();
+    });
+
+    it('serves the map before the id route', async () => {
+      await http().get('/network/map').expect(200).expect([]);
+      expect(service.map).toHaveBeenCalledTimes(1);
+      expect(service.get).not.toHaveBeenCalled();
+      // This module has no session guard: check the mark that opens the route to visitors.
+      const handler = Object.getOwnPropertyDescriptor(
+        NetworkController.prototype,
+        'map',
+      )?.value as object;
+      expect(Reflect.getMetadata(IS_PUBLIC, handler)).toBe(true);
     });
 
     it('gets one network by numeric id', async () => {

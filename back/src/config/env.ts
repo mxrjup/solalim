@@ -8,7 +8,9 @@ import {
   IsString,
   Matches,
   Max,
+  MaxLength,
   Min,
+  MinLength,
   validateSync,
 } from 'class-validator';
 
@@ -116,6 +118,16 @@ export class Env {
   )
   @IsBoolean()
   FEATURE_PARITE = false;
+
+  /** Password of the test accounts of npm run seed. Development and end-to-end tests only: production refuses it. */
+  @IsOptional()
+  @Transform(({ obj }: { obj: Record<string, unknown> }) =>
+    obj.SEED_PASSWORD === '' ? undefined : obj.SEED_PASSWORD,
+  )
+  @IsString()
+  @MinLength(12)
+  @MaxLength(128)
+  SEED_PASSWORD?: string;
 }
 
 export function validateEnv(config: Record<string, unknown>): Env {
@@ -125,5 +137,7 @@ export function validateEnv(config: Record<string, unknown>): Env {
   env.COOKIE_SECURE ??= env.NODE_ENV !== Environment.Development;
   if (env.NODE_ENV === Environment.Production && !env.COOKIE_SECURE)
     throw new Error('COOKIE_SECURE=false is refused when NODE_ENV=production');
+  if (env.NODE_ENV === Environment.Production && env.SEED_PASSWORD)
+    throw new Error('SEED_PASSWORD is refused when NODE_ENV=production');
   return env;
 }
