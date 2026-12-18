@@ -65,6 +65,10 @@ describe('CommunesController (HTTP)', () => {
   it('refuses a malformed region list', async () => {
     await http().get('/communes?q=sa&region=76,').expect(400);
     await http().get('/communes?q=sa&region=abc').expect(400);
+    await http().get('/communes?q=sa&region=76&region=75').expect(400);
+    await http()
+      .get(`/communes?q=sa&region=${Array(19).fill('76').join(',')}`)
+      .expect(400);
     expect(prisma.commune.findMany).not.toHaveBeenCalled();
   });
 
