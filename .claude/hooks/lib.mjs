@@ -26,6 +26,23 @@ export function tail(text, lines = 80) {
   return cut.join('\n')
 }
 
+/**
+ * Variables d'environnement pour lancer une partie avec la version de Node de son `.nvmrc`.
+ * Une VM cloud peut avoir Node 22 en tête du PATH et Node 24 dans /opt/node24 (#227).
+ * Rend {} si le Node courant suffit, ou si la bonne version n'est pas installée (rien de mieux à faire).
+ */
+export function nodeEnv(dir, { current = process.versions.node, exists = existsSync, pathVar = process.env.PATH ?? '' } = {}) {
+  let wanted
+  try {
+    wanted = Number.parseInt(readFileSync(path.join(dir, '.nvmrc'), 'utf8').trim().replace(/^v/, ''), 10)
+  } catch {
+    return {}
+  }
+  if (!Number.isInteger(wanted) || Number.parseInt(current, 10) >= wanted) return {}
+  const bin = `/opt/node${wanted}/bin`
+  return exists(path.join(bin, 'node')) ? { PATH: `${bin}${path.delimiter}${pathVar}` } : {}
+}
+
 /** Lance une commande. Rend { code, out, timedOut }. Ne lève jamais d'erreur. */
 export function run(cmd, args, { cwd, timeoutMs = 300_000, env = {}, input } = {}) {
   return new Promise((resolve) => {

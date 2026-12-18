@@ -30,4 +30,5 @@ Plateforme web Solalim (PFE Polytech Montpellier, client Groupe ISIA / CIVAM). M
 - Les images sont stockées par clé (`Network.imageKey`). L'URL publique vient de `MINIO_PUBLIC_URL`. Pas d'URL en dur.
 - Le front est une SPA Vite (pas de SSR) : la base de l'API vient de `VITE_API_BASE_URL`, lue au build.
 - NestJS 12 est en ESM : le back se teste avec `npm test` (Node 24 et `--experimental-vm-modules`). `npx jest` seul échoue.
+- Parité (P00) : avant la release v1.0.0, toute route back de parité porte `@Parity()` (`config/parity.guard.ts`, 404 drapeau éteint) et toute page front `meta: { parity: true }` ; un lien utilise `parityEnabled` (`config/features.ts`). Drapeaux : `FEATURE_PARITE`, `VITE_FEATURE_PARITE`.
 - Docker Hub n'a plus d'image MinIO : `docker/minio/Dockerfile` la construit depuis les sources (ADR 0004).

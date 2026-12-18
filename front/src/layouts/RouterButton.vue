@@ -1,7 +1,7 @@
 <script setup lang="ts">
   defineProps<{
     to: string
-    img: string
+    img?: string
   }>()
 </script>
 

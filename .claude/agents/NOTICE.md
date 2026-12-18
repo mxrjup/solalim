@@ -1,6 +1,6 @@
 # Subagents de tiers
 
-Les fichiers de ce dossier viennent de https://github.com/VoltAgent/awesome-claude-code-subagents (dossier categories/04-quality-security/), copiés le 10 déc 2026. Seul changement : le champ `tools` est réduit (sans Write ni Edit ; `code-reviewer` garde Bash pour lancer git diff). Texte de la licence :
+Les fichiers de ce dossier viennent de https://github.com/VoltAgent/awesome-claude-code-subagents (dossier categories/04-quality-security/), copiés le 10 déc 2026. Seul changement : le champ `tools` est réduit (sans Write ni Edit ; `code-reviewer` n'a pas non plus Bash depuis #221 : le diff lui est donné dans un fichier). Texte de la licence :
 
     MIT License
     

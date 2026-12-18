@@ -1,7 +1,9 @@
-import { createRouter as _createRouter, createWebHistory } from 'vue-router'
+import { createRouter as _createRouter, createWebHistory, type RouteRecordRaw } from 'vue-router'
+import { parityEnabled } from '../config/features'
 import { useAuthStore } from '@/modules/auth/store'
 
-const routes = [
+// A parity page carries `meta: { parity: true }`: hidden until the parity release (P00).
+const routes: RouteRecordRaw[] = [
   {
     path: '/',
     component: () => import('../views/PageHome.vue'),
@@ -9,6 +11,10 @@ const routes = [
   {
     path: '/privacy',
     component: () => import('../views/PagePrivacy.vue'),
+  },
+  {
+    path: '/aide',
+    component: () => import('../views/PageHelp.vue'),
   },
   {
     path: '/network',
@@ -40,10 +46,19 @@ const routes = [
   },
 ]
 
+/** Without the flag, parity pages are not registered: their URL falls back to the home page. */
+export function visibleRoutes(all: RouteRecordRaw[], parity: boolean): RouteRecordRaw[] {
+  return all
+    .filter((route) => parity || !route.meta?.parity)
+    .map((route) =>
+      route.children ? { ...route, children: visibleRoutes(route.children, parity) } : route,
+    )
+}
+
 export function createRouter() {
   const router = _createRouter({
     history: createWebHistory(),
-    routes,
+    routes: visibleRoutes(routes, parityEnabled),
   })
 
   // shortcut: only the forced password change is guarded here; T19 (#110) adds the guards by role.

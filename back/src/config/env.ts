@@ -4,6 +4,7 @@ import {
   IsEnum,
   IsInt,
   IsNotEmpty,
+  IsOptional,
   IsString,
   Max,
   Min,
@@ -83,6 +84,18 @@ export class Env {
   @IsString()
   @IsNotEmpty()
   MINIO_PUBLIC_URL: string;
+
+  /** Parity routes answer 404 until the parity release. Off when missing. */
+  @IsOptional()
+  @Transform(({ obj }: { obj: Record<string, unknown> }) =>
+    obj.FEATURE_PARITE === 'true'
+      ? true
+      : obj.FEATURE_PARITE === 'false'
+        ? false
+        : obj.FEATURE_PARITE,
+  )
+  @IsBoolean()
+  FEATURE_PARITE = false;
 }
 
 export function validateEnv(config: Record<string, unknown>): Env {

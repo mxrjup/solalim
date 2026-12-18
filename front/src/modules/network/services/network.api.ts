@@ -3,9 +3,6 @@ import type { NetworkPageDto, NetworkResponseDto } from '../types/NetworkRespons
 
 const URL = '/network'
 
-// shortcut: copy of PAGE_SIZE in back/src/network/network.service.ts; return a total from the API if pages get complex.
-export const PAGE_SIZE = 10
-
 /** The FormData holds name, description, location and the image in "file". */
 export const networkApi = {
   async getPage(page: number): Promise<NetworkPageDto> {

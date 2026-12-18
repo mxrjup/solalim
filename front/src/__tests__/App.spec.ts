@@ -31,4 +31,32 @@ describe('App', () => {
     expect(wrapper.find('footer').exists()).toBe(true)
     expect(wrapper.find('a[href="/connexion"]').text()).toBe('Connexion')
   })
+
+  it.each(['/', '/network', '/privacy'])(
+    'shows the help button on %s, outside the menu',
+    async (path) => {
+      const router = createRouter()
+      await router.push(path)
+      await router.isReady()
+      const wrapper = mount(App, { global: { plugins: [router, createPinia()] } })
+      await flushPromises()
+
+      const help = wrapper.find('header > a[href="/aide"]')
+      expect(help.text()).toBe('Aide')
+    },
+  )
+
+  it('opens the help page with its guided tour link', async () => {
+    const router = createRouter()
+    await router.push('/')
+    await router.isReady()
+    const wrapper = mount(App, { global: { plugins: [router, createPinia()] } })
+    await wrapper.find('header > a[href="/aide"]').trigger('click')
+    await vi.dynamicImportSettled()
+    await flushPromises()
+
+    expect(router.currentRoute.value.path).toBe('/aide')
+    expect(wrapper.find('h1').text()).toBe('Aide')
+    expect(wrapper.find('a[href="#decouvrir"]').text()).toBe("Découvrir l'application")
+  })
 })

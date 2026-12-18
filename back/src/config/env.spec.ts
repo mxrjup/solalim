@@ -28,6 +28,16 @@ describe('validateEnv', () => {
     );
   });
 
+  it('turns the parity flag off when missing and reads "true"', () => {
+    expect(validateEnv(valid).FEATURE_PARITE).toBe(false);
+    expect(
+      validateEnv({ ...valid, FEATURE_PARITE: 'true' }).FEATURE_PARITE,
+    ).toBe(true);
+    expect(() => validateEnv({ ...valid, FEATURE_PARITE: 'yes' })).toThrow(
+      /FEATURE_PARITE/,
+    );
+  });
+
   it('fails when a variable is missing', () => {
     const missing: Record<string, string> = { ...valid };
     delete missing.MINIO_BUCKET;

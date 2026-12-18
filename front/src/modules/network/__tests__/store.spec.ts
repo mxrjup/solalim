@@ -5,7 +5,6 @@ import { useNetworkStore } from '../store'
 import { axiosError, network } from './fixtures'
 
 vi.mock('../services/network.api', () => ({
-  PAGE_SIZE: 10,
   networkApi: {
     getPage: vi.fn(),
     getOne: vi.fn(),
@@ -34,6 +33,41 @@ describe('useNetworkStore', () => {
       expect(store.currentPage).toBe(2)
       expect(store.isLoading).toBe(false)
       expect(store.error).toBeNull()
+    })
+
+    it('has a next page only before the last one', async () => {
+      const store = useNetworkStore()
+      mockedApi.getPage.mockResolvedValue({ items: [network(1)], total: 20, pageSize: 10 })
+      await store.fetchNetworks(1)
+      expect(store.hasNextPage).toBe(true)
+
+      await store.fetchNetworks(2)
+      expect(store.hasNextPage).toBe(false)
+    })
+
+    it('shows the last page when the asked page is past the end', async () => {
+      const store = useNetworkStore()
+      mockedApi.getPage
+        .mockResolvedValueOnce({ items: [], total: 10, pageSize: 10 })
+        .mockResolvedValueOnce({ items: [network(10)], total: 10, pageSize: 10 })
+
+      await store.fetchNetworks(2)
+
+      expect(mockedApi.getPage).toHaveBeenLastCalledWith(1)
+      expect(store.currentPage).toBe(1)
+      expect(store.networks).toEqual([network(10)])
+      expect(store.hasNextPage).toBe(false)
+    })
+
+    it('keeps page 1 when there is no network at all', async () => {
+      const store = useNetworkStore()
+      mockedApi.getPage.mockResolvedValue({ items: [], total: 0, pageSize: 10 })
+
+      await store.fetchNetworks(1)
+
+      expect(mockedApi.getPage).toHaveBeenCalledTimes(1)
+      expect(store.currentPage).toBe(1)
+      expect(store.hasNextPage).toBe(false)
     })
 
     it('keeps the current page and shows an error when the call fails', async () => {
@@ -121,6 +155,7 @@ describe('useNetworkStore', () => {
       mockedApi.delete.mockResolvedValue()
       const store = useNetworkStore()
       store.networks = [network(1), network(2)]
+      store.total = 11
       store.currentNetwork = network(1)
 
       await store.deleteNetwork(1)
@@ -128,6 +163,7 @@ describe('useNetworkStore', () => {
       expect(mockedApi.delete).toHaveBeenCalledWith(1)
       expect(store.networks).toEqual([network(2)])
       expect(store.currentNetwork).toBeNull()
+      expect(store.total).toBe(10)
     })
 
     it('keeps the list when the API refuses', async () => {

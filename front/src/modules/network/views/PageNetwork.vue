@@ -4,11 +4,10 @@
   import CustomButton from '@/modules/basic/CustomButton.vue'
   import NetworkList from '../components/NetworkList.vue'
   import PageSelector from '../components/PageSelector.vue'
-  import { PAGE_SIZE } from '../services/network.api'
   import { useNetworkStore } from '../store'
 
   const store = useNetworkStore()
-  const { currentPage, networks } = storeToRefs(store)
+  const { currentPage, hasNextPage } = storeToRefs(store)
 
   onMounted(() => store.fetchNetworks(currentPage.value))
 </script>
@@ -21,7 +20,7 @@
     <PageSelector
       class="pagination"
       :page="currentPage"
-      :has-next="networks.length === PAGE_SIZE"
+      :has-next="hasNextPage"
       @prev="store.fetchNetworks(currentPage - 1)"
       @next="store.fetchNetworks(currentPage + 1)"
     />
