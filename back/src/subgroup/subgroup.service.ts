@@ -1,4 +1,8 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import {
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { Prisma } from '../../generated/prisma/client';
 import type { AuthUser } from '../auth/auth.types';
 import { PermissionService } from '../auth/permission.service';
@@ -22,6 +26,7 @@ export class SubgroupService {
     try {
       await this.permissions.assertNetwork(user, 'edit', network);
     } catch (manager) {
+      if (!(manager instanceof ForbiddenException)) throw manager;
       const member = await this.prisma.networkMembership.count({
         where: { userId: user.id, networkId, validUntil: null },
       });
@@ -80,6 +85,9 @@ export class SubgroupService {
     await this.managed(user, id);
     await this.write(() =>
       this.prisma.$transaction(async (tx) => {
+        // Lock the row first: a membership added meanwhile waits, then fails on the foreign key,
+        // so the delete never sets subgroupId to NULL on a current membership.
+        await tx.$queryRaw`SELECT id FROM "NetworkSubgroup" WHERE id = ${id} FOR UPDATE`;
         if (
           await tx.networkMembership.count({
             where: { subgroupId: id, validUntil: null },
@@ -114,11 +122,15 @@ export class SubgroupService {
       select: { id: true, networkId: true },
     });
     if (!subgroup) throw new NotFoundException('Subgroup not found');
-    await this.permissions.assertNetwork(
-      user,
-      'edit',
-      await this.network(user, subgroup.networkId),
+    // The same 404 text as an unknown subgroup: no hint that a hidden network exists.
+    const network = await this.network(user, subgroup.networkId).catch(
+      (error: unknown) => {
+        throw error instanceof NotFoundException
+          ? new NotFoundException('Subgroup not found')
+          : error;
+      },
     );
+    await this.permissions.assertNetwork(user, 'edit', network);
     return subgroup;
   }
 
@@ -135,8 +147,11 @@ export class SubgroupService {
             'Conflict',
             'SUBGROUP_NAME_TAKEN',
           );
-        if (error.code === 'P2025' || error.code === 'P2003')
+        if (error.code === 'P2025')
           throw new NotFoundException('Subgroup not found');
+        // The network was deleted between the check and the write.
+        if (error.code === 'P2003')
+          throw new NotFoundException('Network not found');
       }
       throw error;
     }

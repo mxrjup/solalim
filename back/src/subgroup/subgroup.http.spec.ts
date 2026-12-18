@@ -29,6 +29,7 @@ describe('Subgroup routes (HTTP, real guards)', () => {
     networkMembership: { count: jest.fn() },
     commune: { count: jest.fn() },
     journalEntry: { create: jest.fn() },
+    $queryRaw: jest.fn(),
     $transaction: jest.fn(),
   };
   const subgroup = { id: 4, networkId: 2, name: 'Marché du jeudi' };
@@ -170,6 +171,13 @@ describe('Subgroup routes (HTTP, real guards)', () => {
     await call('post', '/network/2/subgroup', 'NATIONAL_ADMIN', {
       name: 'a',
     }).expect(404);
+    // Same text as an unknown subgroup: the answer does not tell a hidden network.
+    const hidden = await call('put', '/subgroup/4', 'NATIONAL_ADMIN', {
+      name: 'a',
+    }).expect(404);
+    expect((hidden.body as { message: string }).message).toBe(
+      'Subgroup not found',
+    );
     await call('delete', '/subgroup/4', 'NATIONAL_ADMIN').expect(404);
     prisma.networkSubgroup.findUnique.mockResolvedValue(null);
     await call('put', '/subgroup/4', 'NATIONAL_ADMIN', { name: 'a' }).expect(
@@ -201,6 +209,8 @@ describe('Subgroup routes (HTTP, real guards)', () => {
     });
     expect(prisma.networkSubgroup.delete).not.toHaveBeenCalled();
     expect(prisma.journalEntry.create).not.toHaveBeenCalled();
+    // The row is locked before the count.
+    expect(prisma.$queryRaw).toHaveBeenCalled();
   });
 
   it('lists the subgroups for a manager or a member, and refuses a stranger', async () => {
