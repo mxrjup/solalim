@@ -4,9 +4,12 @@
   import { storeToRefs } from 'pinia'
   import CustomButton from '@/modules/basic/CustomButton.vue'
   import { useNetworkStore } from '../store'
+  import { useAuthStore } from '@/modules/auth/store'
+  import { can } from '@/modules/auth/permissions'
 
   const store = useNetworkStore()
   const router = useRouter()
+  const auth = useAuthStore()
   const { currentNetwork, isLoading, error } = storeToRefs(store)
   const id = Number(useRoute().params.id)
   const deleteError = ref('')
@@ -63,10 +66,19 @@
       </section>
 
       <div class="button">
-        <CustomButton variant="white" :to="`/network/${currentNetwork.id}/edit`">
+        <CustomButton
+          v-if="can(auth.user, 'editNetwork', id)"
+          variant="white"
+          :to="`/network/${currentNetwork.id}/edit`"
+        >
           Modifier
         </CustomButton>
-        <CustomButton variant="red" :disabled="isDeleting" @click="askDelete">
+        <CustomButton
+          v-if="can(auth.user, 'deleteNetwork')"
+          variant="red"
+          :disabled="isDeleting"
+          @click="askDelete"
+        >
           Supprimer
         </CustomButton>
       </div>

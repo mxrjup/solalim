@@ -5,6 +5,7 @@ import { createPinia, setActivePinia } from 'pinia'
 import App from '../App.vue'
 import { createRouter } from '../router/router'
 import { authApi } from '../modules/auth/services/auth.api'
+import { user } from '../modules/auth/__tests__/fixtures'
 
 vi.mock('../modules/auth/services/auth.api', () => ({
   authApi: { me: vi.fn(), logout: vi.fn() },
@@ -30,6 +31,21 @@ describe('App', () => {
     expect(wrapper.find('main').exists()).toBe(true)
     expect(wrapper.find('footer').exists()).toBe(true)
     expect(wrapper.find('a[href="/connexion"]').text()).toBe('Connexion')
+  })
+
+  it('shows the password link and the logout button to a logged-in account', async () => {
+    vi.mocked(authApi.me).mockResolvedValue(user())
+    const pinia = createPinia()
+    setActivePinia(pinia)
+    const router = createRouter()
+    await router.push('/')
+    await router.isReady()
+    const wrapper = mount(App, { global: { plugins: [router, pinia] } })
+    await flushPromises()
+
+    expect(wrapper.find('a[href="/connexion"]').exists()).toBe(false)
+    expect(wrapper.find('nav a[href="/mot-de-passe"]').text()).toBe('Mon mot de passe')
+    expect(wrapper.find('nav button.logout').text()).toBe('Déconnexion')
   })
 
   it.each(['/', '/network', '/privacy'])(
@@ -58,6 +74,7 @@ describe('App', () => {
     expect(router.currentRoute.value.path).toBe('/aide')
     expect(wrapper.find('h1').text()).toBe('Aide')
     expect(wrapper.find('a[href="#decouvrir"]').text()).toBe("Découvrir l'application")
+    expect(wrapper.find('#compte-titre').text()).toBe('Se connecter, changer son mot de passe')
   })
 
   it('marks the current page in the menu and shows the partner logos', async () => {

@@ -1,6 +1,14 @@
-import { createRouter as _createRouter, createWebHistory, type RouteRecordRaw } from 'vue-router'
+import {
+  createRouter as _createRouter,
+  createWebHistory,
+  type RouteLocationNormalized,
+  type RouteLocationRaw,
+  type RouteRecordRaw,
+} from 'vue-router'
 import { parityEnabled } from '../config/features'
 import { useAuthStore } from '@/modules/auth/store'
+import { can } from '@/modules/auth/permissions'
+import type { AuthMeDto } from '@/modules/auth/types/AuthMeDto'
 
 // A parity page carries `meta: { parity: true }`: hidden until the parity release (P00).
 const routes: RouteRecordRaw[] = [
@@ -27,10 +35,12 @@ const routes: RouteRecordRaw[] = [
   {
     path: '/network/:id/edit',
     component: () => import('../modules/network/views/PageNetworkUpdate.vue'),
+    meta: { permission: 'editNetwork' },
   },
   {
     path: '/network/create',
     component: () => import('../modules/network/views/PageNetworkCreate.vue'),
+    meta: { permission: 'createNetwork' },
   },
   {
     path: '/connexion',
@@ -39,6 +49,11 @@ const routes: RouteRecordRaw[] = [
   {
     path: '/mot-de-passe',
     component: () => import('../modules/auth/views/PagePassword.vue'),
+    meta: { permission: 'session' },
+  },
+  {
+    path: '/interdit',
+    component: () => import('../views/PageForbidden.vue'),
   },
   {
     path: '/:pathMatch(.*)*',
@@ -55,21 +70,32 @@ export function visibleRoutes(all: RouteRecordRaw[], parity: boolean): RouteReco
     )
 }
 
+/** Where to send a visitor who may not open `to`; undefined when the page opens. */
+export function checkAccess(
+  to: RouteLocationNormalized,
+  user: AuthMeDto | null,
+): RouteLocationRaw | undefined {
+  // A temporary password must be changed before anything else.
+  if (user?.mustChangePassword && !['/mot-de-passe', '/connexion'].includes(to.path))
+    return '/mot-de-passe'
+  const permission = to.meta.permission
+  if (!permission) return undefined
+  // After the login, the login page sends back to the page asked for.
+  if (!user) return { path: '/connexion', query: { redirect: to.fullPath } }
+  if (!can(user, permission, Number(to.params.id))) return '/interdit'
+  return undefined
+}
+
 export function createRouter() {
   const router = _createRouter({
     history: createWebHistory(),
     routes: visibleRoutes(routes, parityEnabled),
   })
 
-  // shortcut: only the forced password change is guarded here; T19 (#110) adds the guards by role.
   router.beforeEach(async (to) => {
     const auth = useAuthStore()
     if (!auth.isLoaded) await auth.fetchMe()
-    if (to.path === '/mot-de-passe' && !auth.user)
-      return { path: '/connexion', query: { redirect: to.fullPath } }
-    // A temporary password must be changed before anything else.
-    if (auth.user?.mustChangePassword && !['/mot-de-passe', '/connexion'].includes(to.path))
-      return '/mot-de-passe'
+    return checkAccess(to, auth.user)
   })
 
   return router

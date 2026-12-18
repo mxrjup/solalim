@@ -5,9 +5,12 @@
   import NetworkList from '../components/NetworkList.vue'
   import PageSelector from '../components/PageSelector.vue'
   import { useNetworkStore } from '../store'
+  import { useAuthStore } from '@/modules/auth/store'
+  import { can } from '@/modules/auth/permissions'
 
   const store = useNetworkStore()
   const { currentPage, hasNextPage } = storeToRefs(store)
+  const auth = useAuthStore()
 
   onMounted(() => store.fetchNetworks(currentPage.value))
 </script>
@@ -15,7 +18,9 @@
 <template>
   <div class="page-network">
     <h1>Liste des réseaux</h1>
-    <CustomButton variant="white" to="/network/create">Créer un réseau</CustomButton>
+    <CustomButton v-if="can(auth.user, 'createNetwork')" variant="white" to="/network/create"
+      >Créer un réseau</CustomButton
+    >
     <NetworkList />
     <PageSelector
       class="pagination"
