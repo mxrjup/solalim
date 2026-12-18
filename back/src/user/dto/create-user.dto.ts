@@ -6,11 +6,11 @@ import {
   IsEnum,
   IsInt,
   IsNotEmpty,
-  IsOptional,
   IsString,
   Max,
   MaxLength,
   Min,
+  ValidateIf,
 } from 'class-validator';
 import { MAX_INT } from '../../common/positive-int.pipe';
 import { normalizeEmail } from '../../auth/password';
@@ -23,6 +23,9 @@ const GLOBAL_ROLES = {
 
 const trim = ({ value }: { value: unknown }) =>
   typeof value === 'string' ? value.trim() : value;
+
+/** A field that may be left out, but not sent as null. */
+export const given = (_: unknown, value: unknown) => value !== undefined;
 
 /** Body of POST /user (ADR 0005, "Routes des comptes"). */
 export class CreateUserDto {
@@ -45,11 +48,11 @@ export class CreateUserDto {
   @MaxLength(100)
   lastName: string;
 
-  @IsOptional()
+  @ValidateIf(given)
   @IsEnum(GLOBAL_ROLES)
   globalRole?: keyof typeof GLOBAL_ROLES;
 
-  @IsOptional()
+  @ValidateIf(given)
   @IsArray()
   @ArrayMaxSize(18)
   @IsInt({ each: true })
@@ -57,7 +60,7 @@ export class CreateUserDto {
   @Max(MAX_INT, { each: true })
   regionIds?: number[];
 
-  @IsOptional()
+  @ValidateIf(given)
   @IsArray()
   @ArrayMaxSize(200)
   @IsInt({ each: true })

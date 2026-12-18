@@ -182,9 +182,9 @@ export class UserService {
     }
 
     const managed = this.permissions.managedNetworks(caller);
-    try {
-      return await this.prisma.$transaction(async (tx) => {
-        await tx.user.update({
+    return this.prisma.$transaction(async (tx) => {
+      await tx.user
+        .update({
           where: { id },
           data: {
             email: dto.email,
@@ -192,35 +192,37 @@ export class UserService {
             lastName: dto.lastName,
             globalRole,
           },
+        })
+        // The only unique column written here is the address.
+        .catch((error: unknown) => {
+          throw emailTaken(error) ?? error;
         });
-        if (roleChanged || regionsChanged) {
-          await tx.regionAdmin.deleteMany({ where: { userId: id } });
-          await tx.regionAdmin.createMany({
-            data: regionIds.map((regionId) => ({ userId: id, regionId })),
-          });
-        }
-        if (networkIds) await this.setReferents(tx, id, managed, networkIds);
-        // A new address ends the sessions: the old one may not be the owner's any more.
-        if (dto.email !== undefined && dto.email !== target.email)
-          await tx.session.deleteMany({ where: { userId: id } });
-        await tx.journalEntry.create({
-          data: {
-            action: 'USER_UPDATED',
-            authorId: caller.id,
-            targetType: 'User',
-            targetId: id,
-          },
+      if (roleChanged || regionsChanged) {
+        await tx.regionAdmin.deleteMany({ where: { userId: id } });
+        await tx.regionAdmin.createMany({
+          data: regionIds.map((regionId) => ({ userId: id, regionId })),
         });
-        return toUserDto(
-          await tx.user.findUniqueOrThrow({
-            where: { id },
-            include: include(managed),
-          }),
-        );
+      }
+      if (networkIds) await this.setReferents(tx, id, managed, networkIds);
+      // A new address ends the sessions: the old one may not be the owner's any more.
+      if (dto.email !== undefined && dto.email !== target.email)
+        await tx.session.deleteMany({ where: { userId: id } });
+      await tx.journalEntry.create({
+        data: {
+          action: 'USER_UPDATED',
+          authorId: caller.id,
+          targetType: 'User',
+          targetId: id,
+          details: roleChanged ? { globalRole } : undefined,
+        },
       });
-    } catch (error) {
-      throw emailTaken(error) ?? error;
-    }
+      return toUserDto(
+        await tx.user.findUniqueOrThrow({
+          where: { id },
+          include: include(managed),
+        }),
+      );
+    });
   }
 
   /** Regions of a regional admin: 400 when they do not fit the role or do not exist. */

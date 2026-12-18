@@ -278,7 +278,38 @@ describe('User routes (HTTP, real guards)', () => {
     const put = (role: string, body: object, id = 12) =>
       http().put(`/user/${id}`).set('x-role', role).send(body);
     const target = { ...row, regions: [{ regionId: 3 }] };
-    beforeEach(() => prisma.user.findFirst.mockResolvedValue(target));
+    beforeEach(() => {
+      prisma.user.findFirst.mockResolvedValue(target);
+      prisma.user.update.mockResolvedValue(row);
+    });
+
+    it('looks for the account in the perimeter and touches only the networks of the perimeter', async () => {
+      await put('REGIONAL_ADMIN', { referentNetworkIds: [1] }).expect(200);
+      const managed = {
+        commune: { region: { admins: { some: { userId: 7 } } } },
+      };
+      expect(
+        arg<{ where: { AND: unknown[] } }>(prisma.user.findFirst).where.AND[0],
+      ).toEqual({ id: 12 });
+      expect(
+        arg<{ where: { AND: { globalRole: string }[] } }>(prisma.user.findFirst)
+          .where.AND[1].globalRole,
+      ).toBe('NONE');
+      expect(
+        arg<{ where: { network: unknown } }>(prisma.networkMembership.findMany)
+          .where.network,
+      ).toEqual(managed);
+    });
+
+    it('refuses null and unknown fields with 400', async () => {
+      await put('REGIONAL_ADMIN', { email: null }).expect(400);
+      await put('REGIONAL_ADMIN', { firstName: null }).expect(400);
+      await put('NATIONAL_ADMIN', { regionIds: null }).expect(400);
+      await put('NATIONAL_ADMIN', { globalRole: null }).expect(400);
+      await put('NATIONAL_ADMIN', { referentNetworkIds: null }).expect(400);
+      await put('NATIONAL_ADMIN', { passwordHash: 'x' }).expect(400);
+      expect(prisma.user.update).not.toHaveBeenCalled();
+    });
 
     it('refuses an account without right and answers 404 outside the perimeter', async () => {
       await put('NONE', { firstName: 'X' }).expect(403);
