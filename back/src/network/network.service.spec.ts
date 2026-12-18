@@ -80,6 +80,8 @@ function setup() {
   const permissions = {
     assertNetwork: jest.fn().mockResolvedValue(undefined),
     networkScope: jest.fn().mockReturnValue(scope),
+    assertManagesUsers: jest.fn(),
+    managedNetworks: jest.fn().mockReturnValue({ managed: true }),
   };
   const service = new NetworkService(
     { network, commune } as unknown as PrismaService,
@@ -140,6 +142,61 @@ describe('NetworkService', () => {
         total: 5,
         pageSize: PAGE_SIZE,
       });
+    });
+  });
+
+  describe('options', () => {
+    it('lists the managed networks by start of name, light', async () => {
+      const { service, network, permissions } = setup();
+      network.findMany.mockResolvedValue([]);
+      const user = { id: 2, globalRole: 'REGIONAL_ADMIN' } as AuthUser;
+
+      await service.options(user, 'pan', 5);
+
+      expect(permissions.assertManagesUsers).toHaveBeenCalledWith(user);
+      expect(permissions.managedNetworks).toHaveBeenCalledWith(user);
+      const [args] = (network.findMany.mock.calls as unknown[][])[0] as [
+        { where: object; select: object; take: number },
+      ];
+      expect(args.where).toEqual({
+        managed: true,
+        name: { startsWith: 'pan', mode: 'insensitive' },
+      });
+      expect(Object.keys(args.select).sort()).toEqual([
+        'commune',
+        'id',
+        'name',
+      ]);
+      expect(args.take).toBe(5);
+    });
+
+    it('defaults to every managed network, 20 at most', async () => {
+      const { service, network, permissions } = setup();
+      permissions.managedNetworks.mockReturnValue({});
+      network.findMany.mockResolvedValue([]);
+
+      await service.options({
+        id: 1,
+        globalRole: 'NATIONAL_ADMIN',
+      } as AuthUser);
+
+      expect(network.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { name: { startsWith: '', mode: 'insensitive' } },
+          take: 20,
+        }),
+      );
+    });
+
+    it('refuses an account that manages no account', async () => {
+      const { service, network, permissions } = setup();
+      permissions.assertManagesUsers.mockImplementation(() => {
+        throw new ForbiddenException();
+      });
+      await expect(
+        service.options({ id: 3, globalRole: 'NONE' } as AuthUser),
+      ).rejects.toThrow(ForbiddenException);
+      expect(network.findMany).not.toHaveBeenCalled();
     });
   });
 

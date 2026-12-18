@@ -20,10 +20,12 @@ import { MAX_INT, PositiveIntPipe } from '../common/positive-int.pipe';
 import { ImageTypeValidator } from '../minio/image-type';
 import {
   NetworkListQueryDto,
+  NetworkOptionsQueryDto,
   NetworkRequestDto,
 } from './dto/NetworkRequestDto';
 import type {
   NetworkMapPointDto,
+  NetworkOptionDto,
   NetworkPageDto,
   NetworkResponseDto,
 } from './dto/NetworkResponseDto';
@@ -63,6 +65,15 @@ export class NetworkController {
   @Get('map')
   map(): Promise<NetworkMapPointDto[]> {
     return this.networkService.map();
+  }
+
+  // Before ':id' too. Needs a session (no @Public): the service answers 403 without the right.
+  @Get('options')
+  options(
+    @CurrentUser() user: AuthUser,
+    @Query() query: NetworkOptionsQueryDto,
+  ): Promise<NetworkOptionDto[]> {
+    return this.networkService.options(user, query.q, query.limit);
   }
 
   @Public()

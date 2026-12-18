@@ -13,6 +13,7 @@ describe('NetworkController (HTTP)', () => {
   const service = {
     list: jest.fn().mockResolvedValue({ items: [], total: 0, pageSize: 10 }),
     map: jest.fn().mockResolvedValue([]),
+    options: jest.fn().mockResolvedValue([]),
     get: jest.fn().mockResolvedValue({ id: 1 }),
     create: jest.fn().mockResolvedValue({ id: 1 }),
     update: jest.fn().mockResolvedValue({ id: 1 }),
@@ -55,6 +56,23 @@ describe('NetworkController (HTTP)', () => {
       await http().get('/network/page/abc').expect(400);
       await http().get('/network/page/214748365').expect(400);
       expect(service.list).not.toHaveBeenCalled();
+    });
+
+    it('serves the network options before the id route, with a valid query', async () => {
+      await http().get('/network/options?q=%20Pan%20&limit=5').expect(200);
+      expect(service.options).toHaveBeenCalledWith(undefined, 'Pan', 5);
+      expect(service.get).not.toHaveBeenCalled();
+      // Not public: the global session guard closes it to visitors.
+      const handler = Object.getOwnPropertyDescriptor(
+        NetworkController.prototype,
+        'options',
+      )?.value as object;
+      expect(Reflect.getMetadata(IS_PUBLIC, handler)).toBeUndefined();
+      await http().get('/network/options?limit=0').expect(400);
+      await http().get('/network/options?limit=51').expect(400);
+      await http()
+        .get(`/network/options?q=${'a'.repeat(101)}`)
+        .expect(400);
     });
 
     it('serves the map before the id route', async () => {
