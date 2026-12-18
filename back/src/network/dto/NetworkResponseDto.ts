@@ -28,3 +28,12 @@ export interface NetworkPageDto {
   total: number;
   pageSize: number;
 }
+
+/** One point of the public map: light, no image and no description. */
+export interface NetworkMapPointDto {
+  id: number;
+  name: string;
+  commune: CommuneDto | null;
+  latitude: number;
+  longitude: number;
+}

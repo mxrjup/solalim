@@ -23,6 +23,7 @@ import {
   NetworkRequestDto,
 } from './dto/NetworkRequestDto';
 import type {
+  NetworkMapPointDto,
   NetworkPageDto,
   NetworkResponseDto,
 } from './dto/NetworkResponseDto';
@@ -55,6 +56,13 @@ export class NetworkController {
     @CurrentUser() user: AuthUser | undefined,
   ): Promise<NetworkPageDto> {
     return this.networkService.list(page, user, query.region);
+  }
+
+  // Before ':id', or "map" would go through the id pipe and answer 400.
+  @Public()
+  @Get('map')
+  map(): Promise<NetworkMapPointDto[]> {
+    return this.networkService.map();
   }
 
   @Public()

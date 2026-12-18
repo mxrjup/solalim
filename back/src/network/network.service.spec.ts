@@ -143,6 +143,40 @@ describe('NetworkService', () => {
     });
   });
 
+  describe('map', () => {
+    it('keeps visible and active networks with a position, with no image or description', async () => {
+      const { service, network } = setup();
+      const commune = { code: '34172', name: 'Montpellier' };
+      network.findMany.mockResolvedValue([
+        { id: 1, name: 'A', latitude: 43.6, longitude: 3.9, commune },
+      ]);
+
+      const points = await service.map();
+
+      const [args] = (network.findMany.mock.calls as unknown[][])[0] as [
+        { where: object; select: object; orderBy: object },
+      ];
+      expect(args.where).toEqual({
+        visible: true,
+        active: true,
+        latitude: { not: null },
+        longitude: { not: null },
+      });
+      // Light answer: no image, no description, no dates.
+      expect(args).toMatchObject({ orderBy: { id: 'asc' } });
+      expect(Object.keys(args.select).sort()).toEqual([
+        'commune',
+        'id',
+        'latitude',
+        'longitude',
+        'name',
+      ]);
+      expect(points).toEqual([
+        { id: 1, name: 'A', latitude: 43.6, longitude: 3.9, commune },
+      ]);
+    });
+  });
+
   describe('get', () => {
     it('throws NotFound for an unknown id or a network outside the scope', async () => {
       const { service, network, permissions } = setup();
