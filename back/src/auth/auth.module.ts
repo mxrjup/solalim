@@ -1,14 +1,16 @@
 import { MiddlewareConsumer, Module, NestModule } from '@nestjs/common';
 import { APP_GUARD } from '@nestjs/core';
+import { ThrottlerModule } from '@nestjs/throttler';
 import { JournalModule } from '../journal/journal.module';
 import { AuthController } from './auth.controller';
 import { AuthService } from './auth.service';
+import { THROTTLE_OPTIONS } from './login-throttler.guard';
 import { noStore } from './no-store.middleware';
 import { OriginGuard } from './origin.guard';
 import { SessionGuard } from './session.guard';
 
 @Module({
-  imports: [JournalModule],
+  imports: [JournalModule, ThrottlerModule.forRoot(THROTTLE_OPTIONS)],
   controllers: [AuthController],
   providers: [
     AuthService,
