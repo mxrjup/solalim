@@ -1,0 +1,124 @@
+# Installer et déployer Solalim
+
+Ce guide sert à mettre Solalim sur un serveur (recette ou production). Pour travailler sur le code, lire `README.md`.
+
+## 1. Prérequis
+
+- Un serveur Linux avec Docker et Docker Compose (version 2). Compter 2 Go de mémoire et 10 Go de disque au moins.
+- `make` et `git`.
+- Un nom de domaine qui pointe vers le serveur (enregistrement DNS `A`, et `AAAA` si le serveur a une IPv6).
+- Un accès à Internet depuis le serveur : construction des images, et positions des communes (`geo.api.gouv.fr`).
+
+## 2. HTTPS
+
+Le cookie de session porte l'attribut `Secure` en production. Le site doit donc être servi en HTTPS, sinon la connexion ne marche pas (seul `localhost` fait exception).
+
+La pile Docker sert du HTTP seulement : nginx écoute sur le port `HTTP_PORT` de l'hôte. Il faut un proxy qui gère le certificat devant nginx. Exemple avec Caddy (certificat Let's Encrypt automatique), non testé dans ce dépôt :
+
+```
+solalim.exemple.fr {
+    reverse_proxy localhost:8080
+}
+```
+
+Avec cet exemple, mettre `HTTP_PORT=8080` dans `.env`. Ne jamais publier d'autre port que celui de nginx : le back (3001), la base (5432) et MinIO (9000) restent dans le réseau Docker.
+
+Point ouvert : avec un proxy devant nginx, le back voit l'adresse du proxy pour tous les visiteurs. La limite d'essais de connexion est alors partagée par tous. Le réglage (module `real_ip` de nginx) est suivi dans la tâche de déploiement en recette (#136). Voir l'ADR 0005, section « IP réelle ».
+
+## 3. Fichier `.env`
+
+```bash
+git clone https://github.com/mxrjup/solalim.git
+cd solalim
+cp .env.example .env
+```
+
+Changer au moins ces variables dans `.env` :
+
+| Variable | Valeur |
+| --- | --- |
+| `HTTP_PORT` | Port de l'hôte où nginx écoute (par exemple `8080` derrière un proxy). |
+| `APP_ORIGIN` | L'adresse exacte que le navigateur ouvre, sans `/` final : `https://solalim.exemple.fr`. Une écriture depuis une autre origine reçoit 403. |
+| `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_NAME` | Identifiants de la base. Mettre un mot de passe long et unique. |
+| `MINIO_ROOT_USER`, `MINIO_ROOT_PASSWORD` | Compte de MinIO (images). Mot de passe long et unique. |
+| `VITE_API_BASE_URL` | `/api` (nginx sert l'API). Lue à la construction de l'image du front. |
+| `MINIO_PUBLIC_URL` | `/image` (nginx sert les images). |
+| `FEATURE_PARITE`, `VITE_FEATURE_PARITE` | `false` avant la version 1.0.0. |
+
+Ne pas définir `SEED_PASSWORD` dans `.env` (voir le seed, section 5). Ne jamais committer `.env`. Le back vérifie chaque variable au démarrage et refuse de démarrer si l'une manque.
+
+Si vous changez `VITE_API_BASE_URL` ou `VITE_FEATURE_PARITE`, reconstruire les images (`make build-prod`).
+
+## 4. Premier lancement
+
+```bash
+make build-prod     # construit les images (MinIO est construit depuis les sources : quelques minutes)
+make start-prod     # lance les conteneurs en arrière-plan
+docker compose ps   # tous les services doivent être « healthy » ou « running »
+```
+
+Le back applique les migrations de la base à chaque démarrage. Vérifier que l'API répond :
+
+```bash
+curl -s http://localhost:8080/api/health
+```
+
+Une réponse 200 veut dire que la base et MinIO répondent. Remplacer `8080` par la valeur de `HTTP_PORT`.
+
+## 5. Données de départ
+
+Les commandes s'exécutent dans le conteneur du back, une fois, dans cet ordre.
+
+1. **Communes de France.** Elles servent à placer chaque réseau.
+   ```bash
+   docker compose exec solalim-back npm run import-communes
+   ```
+   On peut relancer la commande sans créer de doublon. Si le serveur n'a pas accès à `geo.api.gouv.fr`, les communes sont chargées sans position.
+
+2. **Premier admin national.**
+   ```bash
+   docker compose exec solalim-back npm run create-admin -- --email nom@exemple.fr
+   ```
+   La commande affiche un mot de passe temporaire, une seule fois. Il vaut 7 jours. L'admin le change à sa première connexion.
+
+3. **Jeu d'essai (seed), recette seulement.** Le seed crée des comptes et des réseaux fictifs avec un mot de passe commun. Le back de production le refuse (`NODE_ENV=production`). Pour une recette, passer les deux variables à la commande, sans les écrire dans `.env` :
+   ```bash
+   docker compose exec -e NODE_ENV=test -e SEED_PASSWORD='<12 caractères au moins>' solalim-back npm run seed
+   ```
+   Ne jamais le faire sur la production : les comptes d'essai ont des rôles d'admin. Relancer le seed remet leur mot de passe à la valeur donnée.
+
+## 6. Mettre à jour
+
+```bash
+make backup                 # avant tout
+git pull
+make build-prod
+make start-prod             # recrée les conteneurs ; le back applique les nouvelles migrations
+```
+
+Puis ouvrir le site et lancer `curl` sur `/api/health`. Si la mise à jour échoue, revenir à la version précédente (`git checkout <tag>`, `make build-prod`, `make start-prod`) et, si une migration a changé la base, restaurer la sauvegarde (section 7).
+
+## 7. Sauvegarde et restauration
+
+- `make backup` copie la base (`pg_dump`) et les images de MinIO dans `backups/`, avec la date dans le nom. Les conteneurs doivent tourner.
+- `make restore DB=backups/db-<date>.dump MINIO=backups/minio-<date>.tar` remet la base et les images.
+- Planifier `make backup` chaque nuit (par exemple avec `cron`) et copier `backups/` hors du serveur.
+- Restaurer une sauvegarde faite au même niveau de migration : une table créée après la sauvegarde reste en place.
+- Faire un essai de restauration sur un autre serveur avant d'en avoir besoin.
+
+Le détail des cas d'échec est dans `README.md`, section « Sauvegarde et restauration ».
+
+## 8. Dépannage
+
+| Symptôme | Cause probable | Action |
+| --- | --- | --- |
+| Le back ne démarre pas, le journal cite une variable | Variable absente ou mal formée dans `.env` | Corriger `.env`, puis `make start-prod`. `docker compose logs solalim-back` montre laquelle. |
+| La connexion semble réussir mais le site me déconnecte | Site ouvert en HTTP : le cookie `Secure` est refusé | Servir le site en HTTPS (section 2). |
+| Toute écriture répond 403 | `APP_ORIGIN` ne vaut pas l'adresse ouverte dans le navigateur (`www.` ou non, port, `https`) | Corriger `APP_ORIGIN`, puis `make start-prod`. |
+| Les images ne s'affichent pas | MinIO arrêté, ou volume d'une ancienne image MinIO | `docker compose logs minIO`. Pour un ancien volume, voir l'ADR 0004. |
+| Les communes n'ont pas de position | `geo.api.gouv.fr` n'était pas joignable pendant l'import | Relancer `npm run import-communes` quand le serveur a Internet. |
+| Une page blanche après une mise à jour | Le navigateur garde l'ancienne version | Recharger sans cache. nginx marque `index.html` en `no-cache`. |
+| 429 à la connexion | Trop d'essais depuis la même adresse | Attendre. Si cela touche tout le monde, voir « Point ouvert » (section 2). |
+| `docker compose ps` montre un service « unhealthy » | Base ou MinIO ne répond pas | `docker compose logs <service>`, puis `make start-prod`. |
+
+Pour voir les journaux en continu : `make logs`. Pour tout arrêter sans perdre les données : `make stop-prod` (ne jamais ajouter `-v` : il efface les volumes).
