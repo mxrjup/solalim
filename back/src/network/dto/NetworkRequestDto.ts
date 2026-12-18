@@ -4,7 +4,10 @@ import {
   IsLatitude,
   IsLongitude,
   IsNotEmpty,
+  IsInt,
   IsOptional,
+  Max,
+  Min,
   IsString,
   Matches,
   MaxLength,
@@ -90,4 +93,21 @@ export class NetworkListQueryDto {
   @IsOptional()
   @Matches(/^\d{2,3}$/)
   region?: string;
+}
+
+/** Query of GET /network/options: the networks the caller manages, to pick a referent's networks. */
+export class NetworkOptionsQueryDto {
+  /** Start of the name, case ignored. Left out: the first networks by name. */
+  @Transform(trim)
+  @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  q?: string;
+
+  @Transform(toNumber)
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(50)
+  limit?: number;
 }
