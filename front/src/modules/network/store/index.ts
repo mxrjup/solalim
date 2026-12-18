@@ -1,5 +1,5 @@
 import { defineStore } from 'pinia'
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import { apiErrorMessage, isNotFound } from '@/config/axios'
 import { networkApi } from '../services/network.api'
 import type { NetworkResponseDto } from '../types/NetworkResponseDto'
@@ -12,13 +12,24 @@ export const useNetworkStore = defineStore('network', () => {
   const isLoading = ref(false)
   const error = ref<string | null>(null)
   const currentPage = ref(1)
+  const total = ref(0)
+  const pageSize = ref(10)
+  const hasNextPage = computed(() => currentPage.value * pageSize.value < total.value)
 
   async function fetchNetworks(page: number) {
     isLoading.value = true
     error.value = null
     try {
-      // shortcut: the total is not used yet; T26 (#117) uses it for the last page.
-      networks.value = (await networkApi.getPage(page)).items
+      let result = await networkApi.getPage(page)
+      // Past the end (the last network of the last page was deleted): show the last page.
+      const lastPage = Math.max(1, Math.ceil(result.total / result.pageSize))
+      if (result.items.length === 0 && page > lastPage) {
+        page = lastPage
+        result = await networkApi.getPage(page)
+      }
+      networks.value = result.items
+      total.value = result.total
+      pageSize.value = result.pageSize
       currentPage.value = page
     } catch {
       error.value = 'Erreur lors du chargement des réseaux.'
@@ -74,6 +85,7 @@ export const useNetworkStore = defineStore('network', () => {
       )
     }
     networks.value = networks.value.filter((n) => n.id !== id)
+    total.value = Math.max(0, total.value - 1)
     currentNetwork.value = null
   }
 
@@ -83,6 +95,8 @@ export const useNetworkStore = defineStore('network', () => {
     isLoading,
     error,
     currentPage,
+    total,
+    hasNextPage,
     fetchNetworks,
     fetchNetwork,
     addNetwork,
