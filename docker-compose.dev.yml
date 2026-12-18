@@ -70,6 +70,13 @@ services:
         condition: service_healthy
       minIO:
         condition: service_healthy
+    # /health answers 200 when the database and the storage answer (T37).
+    healthcheck:
+      test: ["CMD-SHELL", "node -e \"fetch('http://127.0.0.1:' + process.env.BACK_PORT + '/health').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))\""]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 300s
     networks:
       - app-network
 
