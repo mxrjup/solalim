@@ -7,7 +7,9 @@ import {
   Post,
   Req,
   Res,
+  UseGuards,
 } from '@nestjs/common';
+import { SkipThrottle } from '@nestjs/throttler';
 import { ConfigService } from '@nestjs/config';
 import type { Response } from 'express';
 import { Env } from '../config/env';
@@ -17,6 +19,7 @@ import { clearCookie, cookieName, readCookie, sessionCookie } from './cookie';
 import { CurrentUser } from './current-user.decorator';
 import { ChangePasswordDto } from './dto/change-password.dto';
 import { LoginDto } from './dto/login.dto';
+import { LoginThrottlerGuard } from './login-throttler.guard';
 import { AllowPasswordChange, Public } from './public.decorator';
 
 @Controller('auth')
@@ -35,6 +38,8 @@ export class AuthController {
   @Public()
   @Post('login')
   @HttpCode(200)
+  @UseGuards(LoginThrottlerGuard)
+  @SkipThrottle({ account: true })
   async login(
     @Body() dto: LoginDto,
     @Req() req: AuthRequest,
@@ -72,6 +77,8 @@ export class AuthController {
   @Post('password')
   @AllowPasswordChange()
   @HttpCode(204)
+  @UseGuards(LoginThrottlerGuard)
+  @SkipThrottle({ ipEmail: true, ip: true })
   async password(
     @CurrentUser() user: AuthUser,
     @Req() req: AuthRequest,

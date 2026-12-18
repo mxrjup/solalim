@@ -612,6 +612,47 @@ describe('Authentication (HTTP)', () => {
     });
   });
 
+  describe('attempt limits (ADR 0005, section 4)', () => {
+    const login = (email: string, ip = '203.0.113.1') =>
+      post('/auth/login')
+        .set('X-Forwarded-For', ip)
+        .send({ email, password: 'wrong password' });
+
+    it('allows 5 logins per IP and address, then 429 with Retry-After', async () => {
+      prisma.db.users.push(user());
+      for (let i = 0; i < 5; i++) await login('ada@example.fr').expect(401);
+      // Same address after normalization: same counter.
+      const res = await login(' ADA@example.fr').expect(429);
+      expect(res.headers['retry-after']).toMatch(/^\d+$/);
+      expect(res.body).toEqual({
+        statusCode: 429,
+        error: 'Too Many Requests',
+        message: 'Too Many Requests',
+      });
+      // Not per address alone: the real user, from another IP, can still log in.
+      await login('ada@example.fr', '198.51.100.7').expect(401);
+    });
+
+    it('allows 30 logins per IP, whatever the address', async () => {
+      // Bad bodies are counted too (the limit runs before the validation), and cost no hash.
+      for (let i = 0; i < 30; i++) await login(`not-an-email-${i}`).expect(400);
+      await login('other@example.fr').expect(429);
+      await login('other@example.fr', '198.51.100.7').expect(401);
+    });
+
+    it('allows 5 password changes per account', async () => {
+      prisma.db.users.push(user());
+      const cookie = session();
+      const body = {
+        currentPassword: 'not the one!!',
+        newPassword: 'x'.repeat(12),
+      };
+      for (let i = 0; i < 5; i++)
+        await post('/auth/password', cookie).send(body).expect(400);
+      await post('/auth/password', cookie).send(body).expect(429);
+    });
+  });
+
   describe('POST /auth/logout', () => {
     it('deletes the session, clears the cookie and writes the journal', async () => {
       prisma.db.users.push(user());
