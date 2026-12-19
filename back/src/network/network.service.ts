@@ -22,7 +22,12 @@ export const PAGE_SIZE = 10;
 
 /** Lower case, no accents: "Hérault" and "herault" are the same word (T5). */
 const fold = (text: string) =>
-  text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+  text
+    .normalize('NFD')
+    .replace(/\p{M}/gu, '')
+    .toLowerCase()
+    .replace(/œ/g, 'oe')
+    .replace(/æ/g, 'ae');
 
 const withCommune = {
   commune: {

@@ -133,7 +133,7 @@ describe('NetworkService', () => {
       );
     });
 
-    it('searches every word in name, description, commune and department, ignoring accents', async () => {
+    it('searches every word in name, short description, commune and department, ignoring accents', async () => {
       const { service, network } = setup();
       const montpellierRow = {
         ...row,
@@ -148,7 +148,8 @@ describe('NetworkService', () => {
         },
       };
       const other = { ...row, id: 3, name: 'Les Amap de Lyon' };
-      network.findMany.mockResolvedValue([montpellierRow, other]);
+      const coeur = { ...row, id: 4, name: 'Cœur de ville' };
+      network.findMany.mockResolvedValue([montpellierRow, other, coeur]);
 
       const ids = async (q: string) =>
         (await service.list(1, undefined, undefined, q)).items.map((n) => n.id);
@@ -157,11 +158,27 @@ describe('NetworkService', () => {
       await expect(ids('terroir 34')).resolves.toEqual([2]);
       await expect(ids('amap')).resolves.toEqual([3]);
       await expect(ids('legumes lyon')).resolves.toEqual([]);
+      await expect(ids('Légumes')).resolves.toEqual([2]);
+      await expect(ids('COEUR')).resolves.toEqual([4]);
       expect(network.findMany).toHaveBeenCalledWith({
         where: { AND: [scope, {}] },
         include,
         orderBy: { id: 'asc' },
       });
+    });
+
+    it('keeps the account scope and the region when it searches', async () => {
+      const { service, network, permissions } = setup();
+      network.findMany.mockResolvedValue([]);
+
+      await service.list(1, user, '76', 'panier');
+
+      expect(permissions.networkScope).toHaveBeenCalledWith(user);
+      expect(network.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { AND: [scope, { commune: { region: { code: '76' } } }] },
+        }),
+      );
     });
 
     it('pages the search result and counts the networks found', async () => {
