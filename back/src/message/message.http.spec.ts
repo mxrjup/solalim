@@ -178,6 +178,45 @@ describe('Message routes (HTTP, real guards)', () => {
       expect(prisma.message.create).toHaveBeenCalledTimes(2);
     });
 
+    it('lets a regional admin write in the networks of their region only', async () => {
+      prisma.commune.count.mockResolvedValue(1);
+      await call('post', '/message', 'REGIONAL_ADMIN', body).expect(201);
+      await call('post', '/message', 'REGIONAL_ADMIN', {
+        ...body,
+        networkId: null,
+      }).expect(403);
+      prisma.commune.count.mockResolvedValue(0);
+      await call('post', '/message', 'REGIONAL_ADMIN', body).expect(403);
+    });
+
+    it('looks for the network in the scope of the account and counts current memberships only', async () => {
+      is.referent = true;
+      await call('post', '/message', 'NONE', body).expect(201);
+      expect(prisma.network.findFirst).toHaveBeenCalledWith({
+        where: {
+          AND: [
+            { id: 2 },
+            {
+              OR: [
+                { visible: true, active: true },
+                {
+                  memberships: {
+                    some: { userId: 7, isReferent: true, validUntil: null },
+                  },
+                },
+              ],
+            },
+          ],
+        },
+        select: { id: true, communeId: true },
+      });
+      is = { referent: false, producer: true, member: true };
+      await call('post', '/message', 'NONE', body).expect(201);
+      expect(prisma.networkMembership.count).toHaveBeenLastCalledWith({
+        where: { userId: 7, networkId: 2, validUntil: null, isProducer: true },
+      });
+    });
+
     it('answers 404 for a network the caller cannot see, and 404 when it disappears meanwhile', async () => {
       prisma.network.findFirst.mockResolvedValue(null);
       await call('post', '/message', 'NATIONAL_ADMIN', body).expect(404);
@@ -240,9 +279,19 @@ describe('Message routes (HTTP, real guards)', () => {
     it('lets a producer change only their own message', async () => {
       is = { referent: false, producer: true, member: true };
       await call('put', '/message/4', 'NONE', edit).expect(200);
+      expect(prisma.message.update).toHaveBeenCalledWith({
+        where: { id: 4 },
+        data: edit,
+        select: expect.any(Object) as object,
+      });
+      prisma.message.update.mockClear();
+      prisma.journalEntry.create.mockClear();
       prisma.message.findUnique.mockResolvedValue({ ...message, authorId: 99 });
       await call('put', '/message/4', 'NONE', edit).expect(403);
       await call('delete', '/message/4', 'NONE').expect(403);
+      expect(prisma.message.update).not.toHaveBeenCalled();
+      expect(prisma.message.delete).not.toHaveBeenCalled();
+      expect(prisma.journalEntry.create).not.toHaveBeenCalled();
     });
 
     it('takes the right away from an author who is no longer a producer', async () => {
