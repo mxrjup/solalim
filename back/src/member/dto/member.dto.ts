@@ -1,4 +1,11 @@
-import { IsBoolean, IsInt, IsOptional, Max, Min } from 'class-validator';
+import {
+  IsBoolean,
+  IsInt,
+  IsOptional,
+  Max,
+  Min,
+  ValidateIf,
+} from 'class-validator';
 import type { MembershipRole } from '../../auth/auth.types';
 
 /**
@@ -6,23 +13,28 @@ import type { MembershipRole } from '../../auth/auth.types';
  * missing keeps its current value. `subgroupId: null` leaves the sub-group.
  */
 export class MemberRequestDto {
-  @IsOptional()
+  // Absent keeps the value; `null` is refused (it would look like "remove the role" and change nothing).
+  @ValidateIf((o: MemberRequestDto) => o.isBuyer !== undefined)
   @IsBoolean()
   isBuyer?: boolean;
 
-  @IsOptional()
+  // Absent keeps the value; `null` is refused (it would look like "remove the role" and change nothing).
+  @ValidateIf((o: MemberRequestDto) => o.isCandidate !== undefined)
   @IsBoolean()
   isCandidate?: boolean;
 
-  @IsOptional()
+  // Absent keeps the value; `null` is refused (it would look like "remove the role" and change nothing).
+  @ValidateIf((o: MemberRequestDto) => o.isProducer !== undefined)
   @IsBoolean()
   isProducer?: boolean;
 
-  @IsOptional()
+  // Absent keeps the value; `null` is refused (it would look like "remove the role" and change nothing).
+  @ValidateIf((o: MemberRequestDto) => o.isReferent !== undefined)
   @IsBoolean()
   isReferent?: boolean;
 
-  @IsOptional()
+  // Absent keeps the value; `null` is refused (it would look like "remove the role" and change nothing).
+  @ValidateIf((o: MemberRequestDto) => o.isRegulator !== undefined)
   @IsBoolean()
   isRegulator?: boolean;
 
