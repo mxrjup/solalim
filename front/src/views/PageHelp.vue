@@ -16,6 +16,7 @@
         <li><a href="#compte">Se connecter, changer son mot de passe</a></li>
         <li><a href="#gerer">Pour gérer les réseaux</a></li>
         <li v-if="parityEnabled"><a href="#sous-groupes">Gérer les sous-groupes</a></li>
+        <li v-if="parityEnabled"><a href="#membres">Gérer les membres d'un réseau</a></li>
         <li><a href="#comptes">Pour gérer les comptes</a></li>
         <li v-if="parityEnabled"><a href="#journal">Voir le journal des actions</a></li>
         <li><a href="#roles">Qui peut faire quoi ?</a></li>
@@ -208,6 +209,27 @@
           Pour supprimer : cliquez sur « Supprimer », puis sur « Supprimer définitivement ». Un
           sous-groupe qui a encore des membres ne peut pas être supprimé : changez d'abord ses
           membres de sous-groupe.
+        </li>
+      </ol>
+    </section>
+
+    <section v-if="parityEnabled" id="membres" aria-labelledby="membres-titre">
+      <h2 id="membres-titre">Gérer les membres d'un réseau</h2>
+      <p>Pour le référent du réseau, l'admin de sa région et l'admin national.</p>
+      <ol>
+        <li>Ouvrez le réseau, puis cliquez sur « Membres ».</li>
+        <li>
+          Chaque membre a son nom, son e-mail et son téléphone. Cochez ses rôles : acheteur,
+          candidat, producteur, référent du réseau, régulateur du sous-groupe.
+        </li>
+        <li>Choisissez son sous-groupe. Un régulateur doit avoir un sous-groupe.</li>
+        <li>
+          Cliquez sur le bouton « Enregistrer » de ce membre. Chaque changement va dans le journal.
+        </li>
+        <li>Un membre sans aucun rôle quitte le réseau : il n'est plus dans la liste.</li>
+        <li>
+          Vous ne pouvez pas changer vous-même votre rôle acheteur ou candidat. Seul l'admin
+          national change un compte arrêté ou un compte admin.
         </li>
       </ol>
     </section>

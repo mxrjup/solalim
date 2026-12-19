@@ -51,6 +51,11 @@ const routes: RouteRecordRaw[] = [
     meta: { parity: true, permission: 'editNetwork' },
   },
   {
+    path: '/network/:id/membres',
+    component: () => import('../modules/network/views/PageMembers.vue'),
+    meta: { parity: true, permission: 'editNetwork' },
+  },
+  {
     path: '/network/create',
     component: () => import('../modules/network/views/PageNetworkCreate.vue'),
     meta: { permission: 'createNetwork' },
