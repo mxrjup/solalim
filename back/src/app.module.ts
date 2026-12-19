@@ -2,6 +2,7 @@ import { join } from 'node:path';
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { AuthModule } from './auth/auth.module';
+import { CandidacyModule } from './candidacy/candidacy.module';
 import { CommunesModule } from './communes/communes.module';
 import { validateEnv } from './config/env';
 import { HealthModule } from './health/health.module';
@@ -25,6 +26,7 @@ import { UserModule } from './user/user.module';
     NetworkModule,
     SubgroupModule,
     MemberModule,
+    CandidacyModule,
     CommunesModule,
     UserModule,
     JournalApiModule,

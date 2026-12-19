@@ -236,7 +236,7 @@ export class MemberService {
   }
 
   /** 404 for a network the caller cannot see, 403 unless they manage it. */
-  private async managed(caller: AuthUser, id: number) {
+  async managed(caller: AuthUser, id: number) {
     const network = await this.prisma.network.findFirst({
       where: { AND: [{ id }, this.permissions.networkScope(caller)] },
       select: { id: true, communeId: true },
