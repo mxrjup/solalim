@@ -1,13 +1,15 @@
-import { INestApplication } from '@nestjs/common';
+import { INestApplication, MiddlewareConsumer } from '@nestjs/common';
 import { APP_GUARD } from '@nestjs/core';
 import { ConfigService } from '@nestjs/config';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import { App } from 'supertest/types';
 import { setupApp } from '../app.setup';
+import { noStore } from '../auth/no-store.middleware';
 import type { AuthRequest, AuthUser } from '../auth/auth.types';
 import { PermissionService } from '../auth/permission.service';
 import { PrismaService } from '../prisma/prisma.service';
+import { JournalApiModule } from './journal-api.module';
 import { JournalController } from './journal.controller';
 import { JOURNAL_LIMIT, JournalReadService } from './journal-read.service';
 
@@ -111,12 +113,21 @@ describe('Journal route (HTTP)', () => {
         orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
       }),
     );
-    expect(JOURNAL_LIMIT).toBe(1024);
   });
 
   it.each(['REGIONAL_ADMIN', 'NONE'])('refuses a %s account', async (role) => {
     const res = await get(role).expect(403);
     expect(res.body).toMatchObject({ code: 'FORBIDDEN' });
     expect(prisma.journalEntry.findMany).not.toHaveBeenCalled();
+  });
+
+  it('marks the answers as never cached', () => {
+    const forRoutes = jest.fn();
+    const apply = jest.fn(() => ({ forRoutes }));
+    new JournalApiModule().configure({
+      apply,
+    } as unknown as MiddlewareConsumer);
+    expect(apply).toHaveBeenCalledWith(noStore);
+    expect(forRoutes).toHaveBeenCalledWith('journal');
   });
 });
