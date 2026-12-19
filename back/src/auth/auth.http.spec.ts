@@ -131,6 +131,8 @@ function fakePrisma() {
         db.journal.push({ createdAt: new Date(), ...data });
         return Promise.resolve();
       },
+      // Purge of entries older than 12 months (JournalService, at start).
+      deleteMany: () => Promise.resolve({ count: 0 }),
       count: ({ where }: { where: Where }) =>
         Promise.resolve(db.journal.filter((j) => match(j, where)).length),
     },
