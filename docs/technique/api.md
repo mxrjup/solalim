@@ -1,0 +1,42 @@
+# API
+
+Le contrat détaillé (formes JSON, textes d'erreur exacts) est dans `docs/adr/0005-authentication-roles-and-memberships.md`, section « Contrat d'API ». Cette page donne la liste des routes et leur protection. Derrière nginx, toutes les routes sont sous `/api`.
+
+## Règles communes
+
+- Refus par défaut : une route sans `@Public()` demande une session (401 sinon).
+- Écriture (`POST`, `PUT`, `PATCH`, `DELETE`) : l'en-tête `Origin` doit valoir `APP_ORIGIN` (403 sinon).
+- Une route d'écriture porte `@Public()`, `@AllowPasswordChange()` ou `@ChecksRights()` (le service appelle `PermissionService`) : sans l'un des trois, 403.
+- Corps de requête : classes DTO avec `class-validator`, `whitelist` et `forbidNonWhitelisted` (un champ inconnu donne 400).
+- Réponses de `/auth/*` et `/user/*` : `Cache-Control: no-store`.
+
+## Routes
+
+| Route | Accès | Rôle |
+| --- | --- | --- |
+| `GET /health` | public | 200 si la base et MinIO répondent |
+| `POST /auth/login`, `POST /auth/logout` | public | Ouvrir et fermer la session |
+| `GET /auth/me` | session | Compte courant, régions, adhésions |
+| `POST /auth/password` | session (permis avec mot de passe temporaire) | Changer son mot de passe |
+| `GET /network/page/:page` | public | Liste paginée (10), filtre `?region=<code INSEE>` |
+| `GET /network/map` | public | Points de la carte |
+| `GET /network/options` | session, droit de gérer les comptes | Réseaux gérés, pour choisir les réseaux d'un référent |
+| `GET /network/:id` | public | Détail (les réseaux cachés ou inactifs hors périmètre : 404) |
+| `POST /network`, `PUT /network/:id`, `DELETE /network/:id` | droits (matrice ADR 0005, section 7) | Créer, modifier, supprimer un réseau ; image envoyée en `multipart` (5 Mo, type vérifié par signature) |
+| `GET /communes?q=&region=` | public | Recherche de communes (2 caractères au moins, 20 résultats) |
+| `GET /region` | public | Les 18 régions |
+| `GET /user/page/:page`, `GET /user/:id` | admin national ou régional | Comptes du périmètre (hors périmètre : 404) |
+| `POST /user`, `PUT /user/:id` | droits | Créer (mot de passe temporaire rendu une seule fois), modifier |
+| `POST /user/:id/deactivate`, `…/activate`, `…/password-reset` | droits | Arrêter, reprendre, remettre un mot de passe |
+| `DELETE /user/:id` | admin national | Suppression définitive (RGPD) |
+
+## Codes d'erreur
+
+| Code | Sens |
+| --- | --- |
+| 400 | Entrée invalide (message par champ) |
+| 401 | Pas de session, session expirée, compte arrêté, mot de passe temporaire expiré |
+| 403 | Origine refusée, droit absent, changement de mot de passe obligatoire |
+| 404 | Ressource inconnue, **ou hors périmètre** (on ne révèle pas ce qui existe) |
+| 409 | Conflit, avec un champ `code` : `EMAIL_TAKEN`, `SELF_ACTION`, `LAST_NATIONAL_ADMIN`, `CONCURRENT_CHANGE` |
+| 429 | Trop d'essais de connexion |
