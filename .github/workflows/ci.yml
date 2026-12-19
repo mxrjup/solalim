@@ -3,7 +3,8 @@ name: CI
 on:
   pull_request:
     # edited: re-check the PR title (it becomes the squash commit) when it changes.
-    types: [opened, edited, synchronize, reopened]
+    # labeled/unlabeled: the garde-fous job re-reads the humain:ok label.
+    types: [opened, edited, synchronize, reopened, labeled, unlabeled]
   push:
     branches: [development, main]
 
@@ -150,9 +151,47 @@ jobs:
             front/test-results
           retention-days: 7
 
+  # D.5 bis point 2 : rouge si la PR affaiblit une regle ou change un fichier protege sans humain:ok pose a la main.
+  garde-fous:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: read
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # commit de fusion de la PR et son premier parent (la base)
+          fetch-depth: 2
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: back/.nvmrc
+      - name: Verifier les garde-fous de la PR
+        if: github.event_name == 'pull_request'
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          HEAD_REF: ${{ github.event.pull_request.head.ref }}
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        # Lance la version de la base : une PR ne peut pas affaiblir le script qui la controle.
+        # Premiere PR (script absent de la base) : version de la PR.
+        # Ce pas tourne AVANT tout code de la PR (ses tests ne peuvent pas modifier son environnement).
+        run: |
+          if git cat-file -e HEAD^1:scripts/garde-fous.mjs 2>/dev/null; then
+            git show HEAD^1:scripts/garde-fous.mjs > "$RUNNER_TEMP/garde-fous.mjs"
+          else
+            cp scripts/garde-fous.mjs "$RUNNER_TEMP/garde-fous.mjs"
+          fi
+          node "$RUNNER_TEMP/garde-fous.mjs"
+      # Tests du script, apres la verification.
+      - run: node --test scripts/garde-fous.test.mjs
+
   ci-ok:
     if: always()
-    needs: [front, back, docker, e2e]
+    needs: [front, back, docker, e2e, garde-fous]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
