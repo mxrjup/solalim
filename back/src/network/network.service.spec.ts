@@ -25,6 +25,7 @@ const row: Network & { commune: null } = {
   longitude: null,
   visible: true,
   active: true,
+  autoValidate: false,
   createdAt: new Date('2026-01-01'),
   updatedAt: new Date('2026-01-02'),
   imageKey: 'old.png',
