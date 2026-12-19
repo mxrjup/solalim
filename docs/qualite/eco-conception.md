@@ -6,8 +6,8 @@ Tâche T53 (#147), parties 1 et 2b. Mesure du 19 décembre 2026, sur la branche 
 
 |                                                          | Application actuelle (début du PFE 2025)        | Nouvelle application (déc. 2026)                    |
 | -------------------------------------------------------- | ----------------------------------------------- | --------------------------------------------------- |
-| Score NumÉcoDiag                                         | 32 % (19 conformes sur 59 critères applicables) | **59 %** (37 conformes sur 63 critères applicables) |
-| Si l'hébergement final vaut celui d'OVHcloud (section 8) | —                                               | 75 % (47 sur 63)                                    |
+| Score NumÉcoDiag                                         | 32 % (19 conformes sur 59 critères applicables) | **57 %** (36 conformes sur 63 critères applicables) |
+| Si l'hébergement final vaut celui d'OVHcloud (section 8) | —                                               | 73 % (46 sur 63)                                    |
 
 - Formule : celle du fichier `docs/heritage/numecodiag-debut-pfe-2025.xlsx` : conformes / (79 − non applicables). « À évaluer » compte comme non conforme.
 - Écart à noter : `docs/heritage/README.md` et la note de décision citent 37 % pour l'application actuelle. Le fichier calcule 32 %. Le chiffre du fichier fait foi ici.
@@ -34,7 +34,7 @@ Gains de cette PR :
 - Logos du pied de page : PNG (62 Ko) remplacés par des WebP de même taille (23 Ko).
 - Logos des réseaux dans la liste : `loading="lazy"`.
 
-Depuis #274, nginx compresse les réponses (gzip) : le poids transféré est le poids **compressé** (99 à 200 Ko).
+Depuis #274, nginx compresse les fichiers du front (gzip) : le poids transféré est proche du poids **compressé** (99 à 200 Ko). Les réponses de l'API ne sont pas compressées (BREACH).
 
 ## Budget par page
 
@@ -92,7 +92,7 @@ C = conforme, NC = non conforme, NA = non applicable. La colonne « 2025 » repr
 | 3.1 | repose-t-il sur une architecture, des ressources ou des composants conçus pour réduire leurs propres impacts environnementaux ?                       | NC   | C         | Une seule petite machine, Docker Compose, front statique servi par nginx (note de décision sur la pile). |
 | 3.2 | fonctionne-t-il sur une architecture pouvant adapter la quantité de ressources utilisées en fonction de la consommation du service ?                  | NC   | NC        | Pas d'adaptation automatique des ressources (choix voulu : une machine).                                 |
 | 3.3 | a-t-il pris en compte l'évolution technique des protocoles ?                                                                                          | NC   | À évaluer | HTTPS et HTTP/2 dépendent du proxy TLS de l'hébergement (#134, `docs/installation.md`).                  |
-| 3.4 | utilise-t-il un protocole d'échange adapté aux contenus transférés ?                                                                                  | NC   | C         | nginx compresse les fichiers texte et le JSON en gzip (`nginx/default.conf`, #274).                      |
+| 3.4 | utilise-t-il un protocole d'échange adapté aux contenus transférés ?                                                                                  | NC   | C         | nginx compresse les fichiers du front en gzip (`nginx/default.conf`, #274) ; cache long sur `/assets/`.  |
 | 3.5 | garantit-il la mise à disposition de mises à jour correctives pendant toute la durée de vie prévue des équipements et des logiciels liés au service ? | NC   | C         | Dependabot et processus de version (README, skill `release`).                                            |
 | 3.6 | propose-t-il d'installer des mises à jour correctives indépendamment des mises à jour évolutives ?                                                    | NA   | NA        | Service web : pas d'installation chez l'utilisateur.                                                     |
 
@@ -136,26 +136,26 @@ C = conforme, NC = non conforme, NA = non applicable. La colonne « 2025 » repr
 
 ### 6. Frontend
 
-| N°   | Critère                                                                                                                                                 | 2025 | Déc. 2026 | Preuve ou raison                                                                                                              |
-| ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------- | ---- | --------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| 6.1  | s'astreint-il à un poids maximum par écran ?                                                                                                            | NC   | C         | Budget : 250 Ko compressés par page hors tuiles (section « Budget »). Toutes les pages le tiennent.                           |
-| 6.2  | s'astreint-il à une limite de requêtes par écran ?                                                                                                      | NC   | C         | Budget : 30 requêtes par page hors tuiles. Toutes les pages le tiennent.                                                      |
-| 6.3  | utilise-t-il des mécanismes de mises en cache pour la totalité des contenus transférés dont il a le contrôle ?                                          | NC   | C         | `/assets/` en `max-age=31536000, immutable`, `index.html` en `no-cache` (`nginx/default.conf`).                               |
-| 6.4  | a-t-il mis en place des techniques de compression sur la totalité des ressources transférées dont il a le contrôle ?                                    | NC   | C         | gzip dans nginx pour JS, CSS, HTML, JSON et SVG (#274). Images déjà compressées (WebP).                                       |
-| 6.5  | affiche-t-il majoritairement des éléments graphiques et des médias dont les dimensions d'origine correspondent aux dimensions du contexte d'affichage ? | C    | C         | Image d'accueil réduite de 4143 px à 900 px ; icônes d'en-tête de 512 px à 48 et 80 px (cette PR).                            |
-| 6.6  | propose-t-il un mécanisme de chargement progressif pour les éléments graphiques et les médias le nécessitant ?                                          | NC   | C         | `loading="lazy"` sur les logos du pied de page et des réseaux.                                                                |
-| 6.7  | se limite-t-il au chargement des composants utilisés au sein des bibliothèques lorsque cela est possible ?                                              | NA   | C         | Une page = un fichier JS chargé à la demande (routes en `import()`) ; Leaflet seulement sur `/carte`.                         |
-| 6.8  | évite-t-il de déclencher le chargement de ressources et de contenus inutilisés pour chaque fonctionnalité ?                                             | NC   | C         | Même mécanisme : une page ne charge que son code. L'éditeur de texte (parité) sera chargé à la demande (ADR 0008).            |
-| 6.9  | utilise-t-il un stockage côté client de certaines ressources afin d'éviter des échanges réseaux inutiles ?                                              | NC   | C         | Fichiers versionnés gardés un an par le navigateur (cache HTTP, voir 6.3).                                                    |
-| 6.10 | restreint-il l'usage des capteurs des terminaux utilisateur au besoin du service plutôt qu'en permanence ?                                              | NC   | NA        | Aucun capteur utilisé (ni position, ni caméra).                                                                               |
-| 6.11 | héberge-t-il les ressources statiques transférées dont il est l'émetteur sur un même domaine ?                                                          | NC   | C         | Front, API (`/api`) et images (`/image`) sur le même domaine, derrière nginx. Seules les tuiles de carte viennent d'ailleurs. |
+| N°   | Critère                                                                                                                                                 | 2025 | Déc. 2026 | Preuve ou raison                                                                                                                                               |
+| ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------- | ---- | --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 6.1  | s'astreint-il à un poids maximum par écran ?                                                                                                            | NC   | C         | Budget : 250 Ko compressés par page hors tuiles (section « Budget »). Toutes les pages le tiennent.                                                            |
+| 6.2  | s'astreint-il à une limite de requêtes par écran ?                                                                                                      | NC   | C         | Budget : 30 requêtes par page hors tuiles. Toutes les pages le tiennent.                                                                                       |
+| 6.3  | utilise-t-il des mécanismes de mises en cache pour la totalité des contenus transférés dont il a le contrôle ?                                          | NC   | C         | `/assets/` en `max-age=31536000, immutable`, `index.html` en `no-cache` (`nginx/default.conf`).                                                                |
+| 6.4  | a-t-il mis en place des techniques de compression sur la totalité des ressources transférées dont il a le contrôle ?                                    | NC   | NC        | gzip dans nginx pour les fichiers du front (JS, CSS, HTML, SVG, #274). Pas pour l'API (`/api/` : `gzip off`, voulu contre l'attaque BREACH) : pas la totalité. |
+| 6.5  | affiche-t-il majoritairement des éléments graphiques et des médias dont les dimensions d'origine correspondent aux dimensions du contexte d'affichage ? | C    | C         | Image d'accueil réduite de 4143 px à 900 px ; icônes d'en-tête de 512 px à 48 et 80 px (cette PR).                                                             |
+| 6.6  | propose-t-il un mécanisme de chargement progressif pour les éléments graphiques et les médias le nécessitant ?                                          | NC   | C         | `loading="lazy"` sur les logos du pied de page et des réseaux.                                                                                                 |
+| 6.7  | se limite-t-il au chargement des composants utilisés au sein des bibliothèques lorsque cela est possible ?                                              | NA   | C         | Une page = un fichier JS chargé à la demande (routes en `import()`) ; Leaflet seulement sur `/carte`.                                                          |
+| 6.8  | évite-t-il de déclencher le chargement de ressources et de contenus inutilisés pour chaque fonctionnalité ?                                             | NC   | C         | Même mécanisme : une page ne charge que son code. L'éditeur de texte (parité) sera chargé à la demande (ADR 0008).                                             |
+| 6.9  | utilise-t-il un stockage côté client de certaines ressources afin d'éviter des échanges réseaux inutiles ?                                              | NC   | C         | Fichiers versionnés gardés un an par le navigateur (cache HTTP, voir 6.3).                                                                                     |
+| 6.10 | restreint-il l'usage des capteurs des terminaux utilisateur au besoin du service plutôt qu'en permanence ?                                              | NC   | NA        | Aucun capteur utilisé (ni position, ni caméra).                                                                                                                |
+| 6.11 | héberge-t-il les ressources statiques transférées dont il est l'émetteur sur un même domaine ?                                                          | NC   | C         | Front, API (`/api`) et images (`/image`) sur le même domaine, derrière nginx. Seules les tuiles de carte viennent d'ailleurs.                                  |
 
 ### 7. Backend
 
 | N°  | Critère                                                                                                 | 2025 | Déc. 2026 | Preuve ou raison                                                                                                                |
 | --- | ------------------------------------------------------------------------------------------------------- | ---- | --------- | ------------------------------------------------------------------------------------------------------------------------------- |
 | 7.1 | a-t-il recours à un système de cache serveur pour les données les plus utilisées ?                      | NA   | NA        | Peu de données ; pas de cache serveur nécessaire.                                                                               |
-| 7.2 | est-il configuré pour transmettre depuis le serveur des contenus compressés au client qui les accepte ? | NA   | C         | gzip dans nginx, avec `gzip_vary` (#274).                                                                                       |
+| 7.2 | est-il configuré pour transmettre depuis le serveur des contenus compressés au client qui les accepte ? | NA   | C         | gzip dans nginx pour les fichiers du front, avec `gzip_vary` (#274). Pas pour l'API (BREACH, voir 6.4).                         |
 | 7.3 | définit-il des durées de conservation sur les données et documents qui le nécessitent ?                 | NA   | NC        | Sessions : 8 h d'inactivité, 7 jours au plus. Mot de passe temporaire : 7 jours. Mais pas de durée pour le journal des actions. |
 | 7.4 | archive-t-il ou supprime-t-il les données et documents après expiration de leur durée de conservation ? | NA   | NC        | Les sessions expirées sont supprimées à la connexion suivante. Le journal n'est jamais purgé.                                   |
 | 7.5 | informe-t-il l'utilisateur d'un traitement en cours en arrière-plan ?                                   | NA   | NA        | Pas de traitement en arrière-plan.                                                                                              |
@@ -188,7 +188,7 @@ Champs de l'outil de déclaration (`docs/heritage/rgesn-2024-outil-declaration.x
 | Entité qui évalue           | Binôme du PFE Polytech Montpellier, pour le CIVAM Occitanie     |
 | Responsable de l'évaluation | Wassim Ben Nacef                                                |
 | Date                        | 19 décembre 2026                                                |
-| Score NumÉcoDiag            | 59 % (application actuelle : 32 %)                              |
+| Score NumÉcoDiag            | 57 % (application actuelle : 32 %)                              |
 | Prochaine évaluation        | Février 2027, sur la version du MVP en recette                  |
 
 Engagements : budget par page (ci-dessus), pas de police téléchargée, pas de bibliothèque d'interface, code chargé page par page, services tiers seulement sur la page qui en a besoin.

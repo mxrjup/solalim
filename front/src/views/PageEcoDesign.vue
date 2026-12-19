@@ -13,7 +13,7 @@
       <dt>Pages évaluées</dt>
       <dd>Accueil, Réseaux, Fiche réseau, Carte, Connexion, Aide, Comptes</dd>
       <dt>Score NumÉcoDiag</dt>
-      <dd>59 % des critères applicables (ancienne application : 32 %)</dd>
+      <dd>57 % des critères applicables (ancienne application : 32 %)</dd>
       <dt>Prochaine évaluation</dt>
       <dd>Février 2027</dd>
     </dl>
@@ -27,7 +27,9 @@
         Le fond de carte (OpenStreetMap) se charge seulement quand vous cliquez sur « Afficher la
         carte ».
       </li>
-      <li>Images compressées (WebP) et chargées seulement quand elles s'affichent.</li>
+      <li>
+        Images au format WebP, à la taille affichée. Les logos se chargent quand ils s'affichent.
+      </li>
       <li>Aucun outil de mesure d'audience, aucune publicité.</li>
     </ul>
 
