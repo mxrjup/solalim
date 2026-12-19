@@ -7,6 +7,7 @@ import { validateEnv } from './config/env';
 import { HealthModule } from './health/health.module';
 import { NetworkModule } from './network/network.module';
 import { PrismaModule } from './prisma/prisma.module';
+import { SubgroupModule } from './subgroup/subgroup.module';
 import { UserModule } from './user/user.module';
 
 @Module({
@@ -20,6 +21,7 @@ import { UserModule } from './user/user.module';
     PrismaModule,
     AuthModule,
     NetworkModule,
+    SubgroupModule,
     CommunesModule,
     UserModule,
     HealthModule,
