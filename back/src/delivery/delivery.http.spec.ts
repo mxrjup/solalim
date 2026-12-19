@@ -278,6 +278,19 @@ describe('Delivery routes (HTTP, real guards)', () => {
       expect(prisma.delivery.create).not.toHaveBeenCalled();
     });
 
+    it('lets a manager who is also a producer create a delivery with no linked producer', async () => {
+      is = { referent: true, memberships: [{ isProducer: true }] };
+      await call('post', '/network/2/delivery', 'NONE', {}).expect(201);
+      await call('post', '/network/2/delivery', 'NONE', {
+        producerId: null,
+      }).expect(201);
+      const [first, second] = prisma.delivery.create.mock.calls as [
+        { data: { producerId: number | null } },
+      ][];
+      expect(first[0].data.producerId).toBe(7);
+      expect(second[0].data.producerId).toBeNull();
+    });
+
     it('lets a manager link a producer of the network, and refuses another account', async () => {
       await call('post', '/network/2/delivery', 'NATIONAL_ADMIN', {
         producerId: 8,
@@ -327,6 +340,9 @@ describe('Delivery routes (HTTP, real guards)', () => {
         { distributionDate: 'demain' },
         { description: `<p>${'a'.repeat(20_000)}</p>` },
         { producerId: 0 },
+        { description: null },
+        { name: null },
+        { freezeDate: '0000-01-01' },
         { state: 'OPEN' },
         { copyFromId: 3 },
       ];
@@ -350,7 +366,7 @@ describe('Delivery routes (HTTP, real guards)', () => {
       }).expect(200);
       expect(prisma.delivery.update).toHaveBeenCalledWith(
         expect.objectContaining({
-          where: { id: 5, state: 'OPEN' },
+          where: { id: 5, state: 'OPEN', producerId: 7 },
           data: {
             name: 'Nouveau',
             producerId: null,
@@ -371,6 +387,56 @@ describe('Delivery routes (HTTP, real guards)', () => {
         producerId: 8,
       }).expect(403);
       expect((res.body as { code: string }).code).toBe('FIELD_NOT_ALLOWED');
+    });
+
+    it('lets a referent change a delivery of their network', async () => {
+      is = { referent: true, memberships: [] };
+      prisma.delivery.findUnique.mockResolvedValue({ ...row, producerId: 99 });
+      await call('put', '/delivery/5', 'NONE', edit).expect(200);
+      await call('post', '/delivery/5/state', 'NONE', {
+        state: 'ADMINS',
+      }).expect(200);
+      await call('delete', '/delivery/5', 'NONE').expect(204);
+    });
+
+    it('lets the linked producer change it in state A and C, but not once a producer no more', async () => {
+      producer();
+      for (const state of ['PREPARATION', 'ADMINS']) {
+        prisma.delivery.findUnique.mockResolvedValue({ ...row, state });
+        await call('put', '/delivery/5', 'NONE', edit).expect(200);
+      }
+      buyer();
+      await call('put', '/delivery/5', 'NONE', edit).expect(403);
+    });
+
+    it('answers 404, not 403, for a state A delivery of someone else', async () => {
+      prisma.delivery.findUnique.mockResolvedValue({
+        ...row,
+        state: 'PREPARATION',
+        producerId: 99,
+      });
+      for (const kind of ['buyer', 'producer'] as const) {
+        if (kind === 'buyer') buyer();
+        else producer();
+        await call('put', '/delivery/5', 'NONE', edit).expect(404);
+        await call('post', '/delivery/5/state', 'NONE', {
+          state: 'OPEN',
+        }).expect(404);
+        await call('delete', '/delivery/5', 'NONE').expect(404);
+      }
+      expect(prisma.delivery.update).not.toHaveBeenCalled();
+    });
+
+    it('answers 400 when the linked producer account is erased meanwhile', async () => {
+      prisma.delivery.update.mockRejectedValue(
+        new Prisma.PrismaClientKnownRequestError('fk', {
+          code: 'P2003',
+          clientVersion: 'test',
+        }),
+      );
+      await call('put', '/delivery/5', 'NATIONAL_ADMIN', {
+        producerId: 8,
+      }).expect(400);
     });
 
     it('refuses another producer, a buyer and a producer of no delivery (403, nothing written)', async () => {
@@ -424,7 +490,7 @@ describe('Delivery routes (HTTP, real guards)', () => {
       await go('PREPARATION', 'NATIONAL_ADMIN').expect(200);
       expect(update()).toHaveBeenCalledWith(
         expect.objectContaining({
-          where: { id: 5, state: 'TERMINATED' },
+          where: { id: 5, state: 'TERMINATED', producerId: 7 },
           data: { state: 'PREPARATION' },
         }),
       );
@@ -502,7 +568,9 @@ describe('Delivery routes (HTTP, real guards)', () => {
   describe('delete', () => {
     it('lets a manager and the linked producer delete, with a journal line', async () => {
       await call('delete', '/delivery/5', 'NATIONAL_ADMIN').expect(204);
-      expect(prisma.delivery.delete).toHaveBeenCalledWith({ where: { id: 5 } });
+      expect(prisma.delivery.delete).toHaveBeenCalledWith({
+        where: { id: 5, producerId: 7 },
+      });
       logged('DELIVERY_DELETED');
       producer();
       await call('delete', '/delivery/5', 'NONE').expect(204);

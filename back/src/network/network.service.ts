@@ -200,6 +200,17 @@ export class NetworkService {
     try {
       network = await this.prisma.network.delete({ where: { id } });
     } catch (error) {
+      // A delivery refers to it (ADR 0008, section 2): the network is deactivated, not deleted.
+      if (
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === 'P2003'
+      )
+        throw coded(
+          409,
+          'The network still has deliveries',
+          'Conflict',
+          'NETWORK_NOT_EMPTY',
+        );
       throw toHttpError(error);
     }
     await this.removeImage(network.imageKey);
@@ -272,14 +283,6 @@ function toHttpError(error: unknown): unknown {
       return new ConflictException('A network with this name already exists');
     if (error.code === 'P2025')
       return new NotFoundException('Network not found');
-    // A delivery refers to it (ADR 0008, section 2): the network is deactivated, not deleted.
-    if (error.code === 'P2003')
-      return coded(
-        409,
-        'The network still has deliveries',
-        'Conflict',
-        'NETWORK_NOT_EMPTY',
-      );
   }
   return error;
 }

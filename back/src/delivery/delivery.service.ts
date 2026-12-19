@@ -158,7 +158,11 @@ export class DeliveryService {
     const producerId = ctx.manager
       ? await this.checkedProducer(
           networkId,
-          dto.producerId ?? (ctx.producer ? user.id : null),
+          dto.producerId === undefined
+            ? ctx.producer
+              ? user.id
+              : null
+            : dto.producerId,
         )
       : user.id;
     return this.write(() =>
@@ -200,23 +204,30 @@ export class DeliveryService {
       dto.producerId === undefined
         ? undefined
         : await this.checkedProducer(row.networkId, dto.producerId);
-    return this.write(() =>
-      this.prisma.$transaction(async (tx) => {
-        const updated = await tx.delivery.update({
-          // The state is part of the filter: a freeze that happens meanwhile makes this a 409.
-          where: { id, state: row.state },
-          data: {
-            name: dto.name,
-            producerId,
-            description: dto.description,
-            freezeDate: toDate(dto.freezeDate),
-            distributionDate: toDate(dto.distributionDate),
-          },
-          select,
-        });
-        await this.log(tx, 'DELIVERY_UPDATED', user, id);
-        return toDto(updated);
-      }),
+    return this.write(
+      () =>
+        this.prisma.$transaction(async (tx) => {
+          const updated = await tx.delivery.update({
+            // State and producer are part of the filter: a freeze or a new producer meanwhile makes this a 409.
+            where: { id, state: row.state, producerId: row.producerId },
+            data: {
+              name: dto.name,
+              producerId,
+              description: dto.description,
+              freezeDate: toDate(dto.freezeDate),
+              distributionDate: toDate(dto.distributionDate),
+            },
+            select,
+          });
+          await this.log(tx, 'DELIVERY_UPDATED', user, id);
+          return toDto(updated);
+        }),
+      false,
+      // The linked producer account was erased between the check and the write.
+      () =>
+        new BadRequestException([
+          'producerId must be a producer of this network',
+        ]),
     );
   }
 
@@ -234,7 +245,7 @@ export class DeliveryService {
     return this.write(() =>
       this.prisma.$transaction(async (tx) => {
         const updated = await tx.delivery.update({
-          where: { id, state: row.state },
+          where: { id, state: row.state, producerId: row.producerId },
           data: {
             state,
             // Freezing fills an empty freeze date with today (G8).
@@ -264,7 +275,9 @@ export class DeliveryService {
     await this.write(
       () =>
         this.prisma.$transaction(async (tx) => {
-          await tx.delivery.delete({ where: { id } });
+          await tx.delivery.delete({
+            where: { id, producerId: row.producerId },
+          });
           await this.log(tx, 'DELIVERY_DELETED', user, id);
         }),
       true,
@@ -370,8 +383,12 @@ export class DeliveryService {
     return producerId;
   }
 
-  /** Maps the database errors of a write: network gone 404, delivery gone 404 (`gone`) or changed meanwhile 409. */
-  private async write<T>(work: () => Promise<T>, gone = false): Promise<T> {
+  /** Maps the database errors of a write: delivery gone 404 (`gone`) or changed meanwhile 409, a record it refers to gone (`foreign`, by default the network, 404). */
+  private async write<T>(
+    work: () => Promise<T>,
+    gone = false,
+    foreign: () => Error = () => new NotFoundException('Network not found'),
+  ): Promise<T> {
     try {
       return await work();
     } catch (error) {
@@ -385,8 +402,7 @@ export class DeliveryService {
             'Conflict',
             'DELIVERY_STATE',
           );
-        if (error.code === 'P2003')
-          throw new NotFoundException('Network not found');
+        if (error.code === 'P2003') throw foreign();
       }
       throw error;
     }

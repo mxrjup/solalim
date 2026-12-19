@@ -1,5 +1,7 @@
 import { Transform } from 'class-transformer';
 import {
+  ArrayMaxSize,
+  ArrayUnique,
   IsIn,
   IsInt,
   IsISO8601,
@@ -24,8 +26,11 @@ const toNumber = ({ value }: { value: unknown }) =>
 
 const STATES = Object.values(DeliveryState);
 
-/** A calendar date without time, as the contract writes it: AAAA-MM-JJ. */
-const dateOnly = [IsISO8601({ strict: true }), Matches(/^\d{4}-\d{2}-\d{2}$/)];
+/** A calendar date without time, as the contract writes it: AAAA-MM-JJ (years 1900 to 2099). */
+const dateOnly = [
+  IsISO8601({ strict: true }),
+  Matches(/^(19|20)\d{2}-\d{2}-\d{2}$/),
+];
 const applyAll =
   (decorators: PropertyDecorator[]): PropertyDecorator =>
   (target, key) =>
@@ -58,7 +63,7 @@ export class DeliveryRequestDto {
 
   /** Rich text, cleaned before the length is checked (ADR 0008, section 9). */
   @Transform(richText)
-  @IsOptional()
+  @ValidateIf((_, value) => value !== undefined)
   @IsString()
   @MaxLength(RICH_TEXT_MAX)
   description?: string;
@@ -76,6 +81,8 @@ export class DeliveryListQueryDto {
     typeof value === 'string' ? value.split(',') : value,
   )
   @IsOptional()
+  @ArrayMaxSize(STATES.length)
+  @ArrayUnique()
   @IsIn(STATES, { each: true })
   state?: DeliveryState[];
 
