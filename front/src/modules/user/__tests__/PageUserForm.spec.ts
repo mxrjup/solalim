@@ -2,14 +2,21 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { createMemoryHistory, createRouter } from 'vue-router'
+import { AxiosError, type AxiosResponse } from 'axios'
 import { userApi } from '../services/user.api'
-import PageUserCreate from '../views/PageUserCreate.vue'
+import PageUserForm from '../views/PageUserForm.vue'
 import { user } from '@/modules/auth/__tests__/fixtures'
 import { useAuthStore } from '@/modules/auth/store'
 import type { AuthMeDto } from '@/modules/auth/types/AuthMeDto'
 
 vi.mock('../services/user.api', () => ({
-  userApi: { create: vi.fn(), regions: vi.fn(), networkOptions: vi.fn() },
+  userApi: {
+    create: vi.fn(),
+    get: vi.fn(),
+    update: vi.fn(),
+    regions: vi.fn(),
+    networkOptions: vi.fn(),
+  },
 }))
 
 const occitanie = { id: 5, code: '76', name: 'Occitanie', open: true, openedAt: null }
@@ -34,18 +41,19 @@ beforeEach(() => {
 })
 afterEach(() => vi.useRealTimers())
 
-async function mountPage(me: AuthMeDto) {
+async function mountPage(me: AuthMeDto, path = '/comptes/nouveau') {
   setActivePinia(createPinia())
   useAuthStore().user = me
   const router = createRouter({
     history: createMemoryHistory(),
     routes: [
-      { path: '/comptes/nouveau', component: PageUserCreate },
+      { path: '/comptes/nouveau', component: PageUserForm },
+      { path: '/comptes/:id', component: PageUserForm },
       { path: '/comptes', component: { template: '<p>liste</p>' } },
     ],
   })
-  await router.push('/comptes/nouveau')
-  const wrapper = mount(PageUserCreate, { global: { plugins: [router] }, attachTo: document.body })
+  await router.push(path)
+  const wrapper = mount(PageUserForm, { global: { plugins: [router] }, attachTo: document.body })
   await flushPromises()
   return wrapper
 }
@@ -57,7 +65,7 @@ async function fillNames(wrapper: Awaited<ReturnType<typeof mountPage>>) {
   await wrapper.find('input[type=email]').setValue(' lea@example.org ')
 }
 
-describe('PageUserCreate', () => {
+describe('PageUserForm, create', () => {
   it('lets a national admin create a regional admin, then shows the password once', async () => {
     vi.mocked(userApi.create).mockResolvedValue(created('REGIONAL_ADMIN'))
     Object.assign(navigator, { clipboard: { writeText: vi.fn().mockResolvedValue(undefined) } })
@@ -149,7 +157,9 @@ describe('PageUserCreate', () => {
     )
     await wrapper.find('form').trigger('submit')
     await flushPromises()
-    expect(wrapper.find('[role=alert]').text()).toBe('Un compte utilise déjà cette adresse e-mail.')
+    expect(wrapper.find('[role=alert]').text()).toBe(
+      'Adresse e-mail : un compte utilise déjà cette adresse.',
+    )
 
     vi.mocked(userApi.create).mockRejectedValueOnce(
       error(['regionIds should not be empty for a regional admin']),
@@ -176,5 +186,107 @@ describe('PageUserCreate', () => {
     await flushPromises()
     expect(national.find('[role=alert]').text()).toBe('Régions : choisissez au moins une région.')
     expect(userApi.create).not.toHaveBeenCalled()
+  })
+})
+
+describe('PageUserForm, edit', () => {
+  const referent = () => ({
+    ...created().user,
+    id: 7,
+    memberships: [
+      {
+        networkId: 3,
+        networkName: 'Réseau 3',
+        roles: ['REFERENT' as const],
+        validFrom: '2026-01-01T00:00:00.000Z',
+      },
+    ],
+  })
+
+  it('preloads the account and its referent networks, then saves the changes', async () => {
+    vi.mocked(userApi.get).mockResolvedValue(referent())
+    vi.mocked(userApi.update).mockResolvedValue({ ...referent(), firstName: 'Léna' })
+    const wrapper = await mountPage(user('REGIONAL_ADMIN'), '/comptes/7')
+
+    expect(wrapper.find('h1').text()).toBe('Modifier un compte')
+    expect(wrapper.text()).toContain('Réseau 3')
+    expect(wrapper.find('select').exists()).toBe(false)
+    await wrapper.find('input[type=text]').setValue('Léna')
+    await wrapper.find('form').trigger('submit')
+    await flushPromises()
+
+    expect(userApi.update).toHaveBeenCalledWith(7, {
+      firstName: 'Léna',
+      lastName: 'Roux',
+      email: 'a@example.org',
+      globalRole: undefined,
+      regionIds: undefined,
+      referentNetworkIds: [3],
+    })
+    expect(wrapper.find('.saved').text()).toBe('Modifications enregistrées.')
+  })
+
+  it('does not send the own role of a national admin, nor show the account actions', async () => {
+    vi.mocked(userApi.get).mockResolvedValue({ ...created('NATIONAL_ADMIN').user, id: 1 })
+    vi.mocked(userApi.update).mockResolvedValue({ ...created('NATIONAL_ADMIN').user, id: 1 })
+    const wrapper = await mountPage(user('NATIONAL_ADMIN'), '/comptes/1')
+
+    expect(wrapper.find('select').exists()).toBe(false)
+    expect(wrapper.find('#actions-title').exists()).toBe(false)
+    await wrapper.find('form').trigger('submit')
+    await flushPromises()
+    expect(vi.mocked(userApi.update).mock.calls[0]![1]).toMatchObject({ globalRole: undefined })
+  })
+
+  it('says when the account is out of the perimeter', async () => {
+    vi.mocked(userApi.get).mockRejectedValue(
+      new AxiosError('nf', '404', undefined, undefined, {
+        status: 404,
+        data: {},
+      } as AxiosResponse),
+    )
+    const wrapper = await mountPage(user('REGIONAL_ADMIN'), '/comptes/9')
+
+    expect(wrapper.find('[role=alert]').text()).toBe(
+      'Ce compte n’existe pas ou n’est pas dans votre périmètre.',
+    )
+    expect(wrapper.find('form').exists()).toBe(false)
+  })
+
+  it('sends the role of another account only when it changes, with its regions', async () => {
+    const other = { ...created().user, id: 8 }
+    vi.mocked(userApi.get).mockResolvedValue(other)
+    vi.mocked(userApi.update).mockResolvedValue(other)
+    const wrapper = await mountPage(user('NATIONAL_ADMIN'), '/comptes/8')
+
+    await wrapper.find('form').trigger('submit')
+    await flushPromises()
+    expect(vi.mocked(userApi.update).mock.calls[0]![1]).toMatchObject({ globalRole: undefined })
+
+    await wrapper.find('select').setValue('REGIONAL_ADMIN')
+    await wrapper.find('fieldset input[type=checkbox]').setValue(true)
+    await wrapper.find('form').trigger('submit')
+    await flushPromises()
+    expect(vi.mocked(userApi.update).mock.calls[1]![1]).toMatchObject({
+      globalRole: 'REGIONAL_ADMIN',
+      regionIds: [5],
+    })
+  })
+
+  it('shows the error of the back in French', async () => {
+    vi.mocked(userApi.get).mockResolvedValue(referent())
+    vi.mocked(userApi.update).mockRejectedValue(
+      new AxiosError('c', '409', undefined, undefined, {
+        status: 409,
+        data: { code: 'CONCURRENT_CHANGE' },
+      } as AxiosResponse),
+    )
+    const wrapper = await mountPage(user('REGIONAL_ADMIN'), '/comptes/7')
+
+    await wrapper.find('form').trigger('submit')
+    await flushPromises()
+    expect(wrapper.find('form [role=alert]').text()).toBe(
+      'Le compte a changé entre-temps. Rechargez la page, puis réessayez.',
+    )
   })
 })

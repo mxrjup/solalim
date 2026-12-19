@@ -30,6 +30,12 @@ export interface CreatedUserDto {
   temporaryPassword: string
 }
 
+/** Answer of POST /user/:id/password-reset: sent this once only. */
+export interface TemporaryPasswordDto {
+  temporaryPassword: string
+  temporaryPasswordExpiresAt: string
+}
+
 /** One choice of GET /network/options. */
 export interface NetworkOptionDto {
   id: number

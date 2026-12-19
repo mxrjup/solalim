@@ -53,7 +53,12 @@ const routes: RouteRecordRaw[] = [
   },
   {
     path: '/comptes/nouveau',
-    component: () => import('../modules/user/views/PageUserCreate.vue'),
+    component: () => import('../modules/user/views/PageUserForm.vue'),
+    meta: { permission: 'manageUsers' },
+  },
+  {
+    path: '/comptes/:id(\\d+)',
+    component: () => import('../modules/user/views/PageUserForm.vue'),
     meta: { permission: 'manageUsers' },
   },
   {

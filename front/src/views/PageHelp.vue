@@ -211,6 +211,36 @@
         </li>
       </ol>
       <p>Si l'adresse e-mail est déjà utilisée, un message le dit : le compte existe déjà.</p>
+
+      <h3>Modifier un compte</h3>
+      <ol>
+        <li>Dans la liste des comptes, cliquez sur le nom de la personne.</li>
+        <li>Changez les champs, puis cliquez sur « Enregistrer ».</li>
+        <li>Un message confirme : « Modifications enregistrées ».</li>
+      </ol>
+      <p>
+        Seul un admin national change le rôle global et les régions. Personne ne change son propre
+        rôle.
+      </p>
+
+      <h3>Désactiver, remettre un mot de passe, supprimer</h3>
+      <p>Ces boutons sont sous le formulaire du compte. Ils ne s'affichent pas pour votre compte.</p>
+      <ul>
+        <li>
+          <strong>Désactiver le compte</strong> : la personne ne peut plus se connecter. Vous
+          pouvez la réactiver ensuite. Un compte désactivé par un admin national est réactivé par un
+          admin national.
+        </li>
+        <li>
+          <strong>Remettre un mot de passe temporaire</strong> : un nouveau mot de passe s'affiche
+          une seule fois. Copiez-le et donnez-le à la personne.
+        </li>
+        <li>
+          <strong>Supprimer définitivement</strong> (admin national seulement) : une fenêtre
+          explique la conséquence. Cochez « J'ai compris », puis confirmez. On ne peut pas annuler.
+          Pour arrêter un compte sans le perdre, désactivez-le.
+        </li>
+      </ul>
     </section>
 
     <section id="roles" aria-labelledby="roles-titre">
