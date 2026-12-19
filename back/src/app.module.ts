@@ -6,6 +6,7 @@ import { CommunesModule } from './communes/communes.module';
 import { validateEnv } from './config/env';
 import { HealthModule } from './health/health.module';
 import { JournalApiModule } from './journal/journal-api.module';
+import { MemberModule } from './member/member.module';
 import { NetworkModule } from './network/network.module';
 import { PrismaModule } from './prisma/prisma.module';
 import { SubgroupModule } from './subgroup/subgroup.module';
@@ -23,6 +24,7 @@ import { UserModule } from './user/user.module';
     AuthModule,
     NetworkModule,
     SubgroupModule,
+    MemberModule,
     CommunesModule,
     UserModule,
     JournalApiModule,

@@ -174,6 +174,8 @@ interface MessageDto { id: number; networkId: number | null; title: string; text
 |---|---|---|---|
 | `GET /network/:id/subgroup` | P02 | membre, gestionnaire | `SubgroupDto[]` |
 | `POST /network/:id/subgroup`, `PUT /subgroup/:id`, `DELETE /subgroup/:id` | P02 | gestionnaire | `SubgroupDto` / 204 ; 409 `SUBGROUP_NOT_EMPTY` |
+| `GET /network/:id/member` | P08 | gestionnaire | `MemberDto[]` : `userId`, `firstName`, `lastName`, `email`, `phone`, `active`, `roles`, `subgroupId`, `validFrom` (adhésions courantes) |
+| `PUT /network/:id/member/:userId` | P08 | gestionnaire | corps : `isBuyer`, `isCandidate`, `isProducer`, `isReferent`, `isRegulator`, `subgroupId` (tous facultatifs : l'absent garde sa valeur, `subgroupId: null` quitte le sous-groupe). Ferme la ligne courante et en ouvre une autre ; rien n'est écrit sans changement ; tous les rôles à faux = l'adhésion se termine (réponse `roles: []`, `validFrom: null`). 400 si régulateur sans `subgroupId` ou sous-groupe d'un autre réseau ; 409 `CONCURRENT_CHANGE`. Journal `MEMBERSHIP_UPDATED` (`details` : `networkId`, noms des champs changés) |
 | `GET /network/:id/delivery?state=OPEN,ADMINS&page=1` | P10 | selon §8 | page de `DeliveryDto` |
 | `GET /delivery/:id` | P10 | selon §8 | `DeliveryDto` et `products: ProductDto[]` |
 | `POST /network/:id/delivery` `{ name?, producerId?, freezeDate?, distributionDate?, description?, copyFromId? }` | P10, P12 | producteur, gestionnaire | 201 `DeliveryDto` |
@@ -194,7 +196,7 @@ interface MessageDto { id: number; networkId: number | null; title: string; text
 | `GET /message`, `POST /message`, `PUT /message/:id`, `DELETE /message/:id` | P22 | selon §5 | `MessageDto` |
 | Récapitulatifs et exports (`/delivery/:id/summary`…) | P18 | selon §8 | fixés par P18 |
 
-Nouveaux `code` d'erreur : `DELIVERY_STATE`, `DELIVERY_NOT_EMPTY`, `PRODUCT_HAS_PURCHASES`, `SUBGROUP_NOT_EMPTY`, `SUBGROUP_NAME_TAKEN` (409, nom déjà pris dans le réseau), `NETWORK_INACTIVE`, `NETWORK_NOT_EMPTY`. Nouveaux textes 400 (à ajouter aux `RULES` du front) : `quantity must be a multiple of the quantum`, `producerId must be a producer of this network`, `subgroupId is required for a regulator` ; pour la longueur d'un texte riche, le texte par défaut de `@MaxLength`, avec le nom du champ (`description must be shorter than or equal to 20000 characters`), contrôlé après nettoyage.
+Nouveaux `code` d'erreur : `DELIVERY_STATE`, `DELIVERY_NOT_EMPTY`, `PRODUCT_HAS_PURCHASES`, `SUBGROUP_NOT_EMPTY`, `SUBGROUP_NAME_TAKEN` (409, nom déjà pris dans le réseau), `NETWORK_INACTIVE`, `NETWORK_NOT_EMPTY`. Nouveaux textes 400 (à ajouter aux `RULES` du front) : `quantity must be a multiple of the quantum`, `producerId must be a producer of this network`, `subgroupId is required for a regulator`, `subgroupId must be a subgroup of this network` ; pour la longueur d'un texte riche, le texte par défaut de `@MaxLength`, avec le nom du champ (`description must be shorter than or equal to 20000 characters`), contrôlé après nettoyage.
 
 `MembershipDto` (ADR 0005) gagne `subgroupId: number | null` à P02 : changement de contrat, donc une issue pour l'agent W à ce moment (D.3).
 

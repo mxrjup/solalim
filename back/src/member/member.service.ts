@@ -1,0 +1,197 @@
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import { Prisma } from '../../generated/prisma/client';
+import { toRoles } from '../auth/auth.mapping';
+import type { AuthUser } from '../auth/auth.types';
+import { PermissionService } from '../auth/permission.service';
+import { coded } from '../common/coded-error';
+import { PrismaService } from '../prisma/prisma.service';
+import type { MemberDto, MemberRequestDto } from './dto/member.dto';
+
+const FLAGS = [
+  'isBuyer',
+  'isCandidate',
+  'isProducer',
+  'isReferent',
+  'isRegulator',
+] as const;
+
+const userSelect = {
+  select: {
+    id: true,
+    firstName: true,
+    lastName: true,
+    email: true,
+    phone: true,
+    active: true,
+  },
+} as const;
+
+type Row = Prisma.NetworkMembershipGetPayload<{
+  include: { user: typeof userSelect };
+}>;
+
+const toDto = (m: Row): MemberDto => ({
+  userId: m.user.id,
+  firstName: m.user.firstName,
+  lastName: m.user.lastName,
+  email: m.user.email,
+  phone: m.user.phone,
+  active: m.user.active,
+  roles: toRoles(m),
+  subgroupId: m.subgroupId,
+  validFrom: m.validFrom.toISOString(),
+});
+
+/**
+ * Members of a network and their roles (P08, inventory G13 and A4). Managers: referent of the
+ * network, regional admin of its region, national admin. A change closes the current membership
+ * and opens another (history, ADR 0005 section 6).
+ */
+@Injectable()
+export class MemberService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly permissions: PermissionService,
+  ) {}
+
+  /** The people with a current membership. 404 for a network the caller cannot see, 403 for a non-manager. */
+  async list(caller: AuthUser, networkId: number): Promise<MemberDto[]> {
+    await this.managed(caller, networkId);
+    const rows = await this.prisma.networkMembership.findMany({
+      where: { networkId, validUntil: null },
+      include: { user: userSelect },
+      orderBy: [
+        { user: { lastName: 'asc' } },
+        { user: { firstName: 'asc' } },
+        { id: 'asc' },
+      ],
+    });
+    return rows.map(toDto);
+  }
+
+  /** Sets the roles of one account in the network. No change: nothing is written. All roles off: the membership ends. */
+  async update(
+    caller: AuthUser,
+    networkId: number,
+    userId: number,
+    dto: MemberRequestDto,
+  ): Promise<MemberDto> {
+    await this.managed(caller, networkId);
+    try {
+      return await this.prisma.$transaction(async (tx) => {
+        const person = await tx.user.findUnique({
+          where: { id: userId },
+          ...userSelect,
+        });
+        if (!person) throw new NotFoundException('Account not found');
+        const current = await tx.networkMembership.findFirst({
+          where: { networkId, userId, validUntil: null },
+        });
+        const next = {
+          isBuyer: dto.isBuyer ?? current?.isBuyer ?? false,
+          isCandidate: dto.isCandidate ?? current?.isCandidate ?? false,
+          isProducer: dto.isProducer ?? current?.isProducer ?? false,
+          isReferent: dto.isReferent ?? current?.isReferent ?? false,
+          isRegulator: dto.isRegulator ?? current?.isRegulator ?? false,
+          subgroupId:
+            dto.subgroupId === undefined
+              ? (current?.subgroupId ?? null)
+              : dto.subgroupId,
+        };
+        const any = FLAGS.some((f) => next[f]);
+        // Nobody keeps a sub-group without a role: the answer stays the same as an absent row.
+        if (!any) next.subgroupId = null;
+        if (next.isRegulator && next.subgroupId === null)
+          throw new BadRequestException(
+            'subgroupId is required for a regulator',
+          );
+        if (
+          next.subgroupId !== null &&
+          !(await tx.networkSubgroup.count({
+            where: { id: next.subgroupId, networkId },
+          }))
+        )
+          throw new BadRequestException(
+            'subgroupId must be a subgroup of this network',
+          );
+
+        const changed = FLAGS.filter(
+          (f) => next[f] !== (current?.[f] ?? false),
+        );
+        const moved = next.subgroupId !== (current?.subgroupId ?? null);
+        if (changed.length || moved) {
+          const now = new Date();
+          if (current)
+            await tx.networkMembership.update({
+              where: { id: current.id },
+              data: { validUntil: now },
+            });
+          if (any)
+            await tx.networkMembership.create({
+              data: { userId, networkId, ...next, validFrom: now },
+            });
+          // Role names only: the person is `targetId`, never in `details` (ADR 0005, section 8).
+          await tx.journalEntry.create({
+            data: {
+              action: 'MEMBERSHIP_UPDATED',
+              authorId: caller.id,
+              targetType: 'User',
+              targetId: userId,
+              details: {
+                networkId,
+                changed: [...changed, ...(moved ? ['subgroupId'] : [])],
+              },
+            },
+          });
+        }
+        const now = await tx.networkMembership.findFirst({
+          where: { networkId, userId, validUntil: null },
+          include: { user: userSelect },
+        });
+        return now
+          ? toDto(now)
+          : {
+              userId: person.id,
+              firstName: person.firstName,
+              lastName: person.lastName,
+              email: person.email,
+              phone: person.phone,
+              active: person.active,
+              roles: [],
+              subgroupId: null,
+              validFrom: null,
+            };
+      });
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError) {
+        // Two requests at once opened the same membership: the partial unique index refused the second.
+        if (error.code === 'P2002')
+          throw coded(
+            409,
+            'The membership changed meanwhile, try again',
+            'Conflict',
+            'CONCURRENT_CHANGE',
+          );
+        // The network, the account or the sub-group was deleted between the check and the write.
+        if (error.code === 'P2003' || error.code === 'P2025')
+          throw new NotFoundException('Network or account not found');
+      }
+      throw error;
+    }
+  }
+
+  /** 404 for a network the caller cannot see, 403 unless they manage it. */
+  private async managed(caller: AuthUser, id: number) {
+    const network = await this.prisma.network.findFirst({
+      where: { AND: [{ id }, this.permissions.networkScope(caller)] },
+      select: { id: true, communeId: true },
+    });
+    if (!network) throw new NotFoundException('Network not found');
+    await this.permissions.assertNetwork(caller, 'edit', network);
+    return network;
+  }
+}
