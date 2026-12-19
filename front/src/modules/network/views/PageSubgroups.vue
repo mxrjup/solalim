@@ -18,6 +18,8 @@
   const auth = useAuthStore()
 
   const subgroups = ref<SubgroupDto[]>([])
+  // False until the list is read: an empty list after a failed load would be a false answer.
+  const loaded = ref(false)
   const newName = ref('')
   const editedId = ref<number | null>(null)
   const editedName = ref('')
@@ -46,10 +48,20 @@
     await store.fetchNetwork(id)
     if (currentNetwork.value?.id !== id) return
     if (!allowed.value) return router.replace('/interdit')
-    await run('', async () => {
+    await load()
+  })
+
+  async function load() {
+    loaded.value = await run('', async () => {
       subgroups.value = await subgroupApi.list(id)
     })
-  })
+  }
+
+  /** `required` accepts spaces only: the back would refuse the trimmed name with a vague message. */
+  function checkName(name: string): boolean {
+    if (!name) failure.value = 'Nom du sous-groupe : champ obligatoire.'
+    return !!name
+  }
 
   /** Runs one API call: the message goes to the live region on success, to the alert on failure. */
   // Buttons stay enabled: a disabled button would lose the keyboard focus. A second click meanwhile is ignored.
@@ -74,6 +86,7 @@
 
   async function add() {
     const name = newName.value.trim()
+    if (!checkName(name)) return
     await run(`Sous-groupe « ${name} » ajouté.`, async () => {
       subgroups.value = [...subgroups.value, await subgroupApi.create(id, name)].sort(byName)
       newName.value = ''
@@ -95,6 +108,7 @@
 
   async function rename(subgroup: SubgroupDto) {
     const name = editedName.value.trim()
+    if (!checkName(name)) return
     const ok = await run(`Sous-groupe renommé en « ${name} ».`, async () => {
       const updated = await subgroupApi.rename(subgroup.id, name)
       subgroups.value = subgroups.value.map((s) => (s.id === updated.id ? updated : s)).sort(byName)
@@ -139,59 +153,64 @@
       <p class="status" role="status">{{ status }}</p>
       <p v-if="failure" class="error" role="alert">{{ failure }}</p>
 
-      <h2>Liste</h2>
-      <p v-if="!subgroups.length">Ce réseau n'a pas de sous-groupe.</p>
-      <ul v-else class="list">
-        <li v-for="subgroup in subgroups" :key="subgroup.id" class="item">
-          <form v-if="editedId === subgroup.id" class="row" @submit.prevent="rename(subgroup)">
-            <label :for="`nom-${subgroup.id}`">Nouveau nom de « {{ subgroup.name }} »</label>
-            <input
-              :id="`nom-${subgroup.id}`"
-              v-model="editedName"
-              required
-              maxlength="100"
-              autocomplete="off"
-            />
-            <CustomButton variant="green" type="submit"> Enregistrer </CustomButton>
-            <CustomButton variant="white" @click="stopEdit(subgroup.id)">Annuler</CustomButton>
-          </form>
-          <div v-else class="row">
-            <span class="name">{{ subgroup.name }}</span>
-            <CustomButton
-              :id="`renommer-${subgroup.id}`"
-              variant="white"
-              :aria-label="`Renommer ${subgroup.name}`"
-              @click="startEdit(subgroup)"
-            >
-              Renommer
-            </CustomButton>
-            <CustomButton
-              variant="red"
-              :aria-label="`Supprimer ${subgroup.name}`"
-              @click="askDelete(subgroup, $event)"
-            >
-              Supprimer
-            </CustomButton>
-          </div>
-        </li>
-      </ul>
+      <CustomButton v-if="!loaded && !isSaving" variant="white" @click="load">
+        Réessayer
+      </CustomButton>
+      <template v-if="loaded">
+        <h2>Liste</h2>
+        <p v-if="!subgroups.length">Ce réseau n'a pas de sous-groupe.</p>
+        <ul v-else class="list">
+          <li v-for="subgroup in subgroups" :key="subgroup.id" class="item">
+            <form v-if="editedId === subgroup.id" class="row" @submit.prevent="rename(subgroup)">
+              <label :for="`nom-${subgroup.id}`">Nouveau nom de « {{ subgroup.name }} »</label>
+              <input
+                :id="`nom-${subgroup.id}`"
+                v-model="editedName"
+                required
+                maxlength="100"
+                autocomplete="off"
+              />
+              <CustomButton variant="green" type="submit"> Enregistrer </CustomButton>
+              <CustomButton variant="white" @click="stopEdit(subgroup.id)">Annuler</CustomButton>
+            </form>
+            <div v-else class="row">
+              <span class="name">{{ subgroup.name }}</span>
+              <CustomButton
+                :id="`renommer-${subgroup.id}`"
+                variant="white"
+                :aria-label="`Renommer ${subgroup.name}`"
+                @click="startEdit(subgroup)"
+              >
+                Renommer
+              </CustomButton>
+              <CustomButton
+                variant="red"
+                :aria-label="`Supprimer ${subgroup.name}`"
+                @click="askDelete(subgroup, $event)"
+              >
+                Supprimer
+              </CustomButton>
+            </div>
+          </li>
+        </ul>
 
-      <h2>Ajouter un sous-groupe</h2>
-      <form class="row" @submit.prevent="add">
-        <label for="nouveau-nom">Nom du sous-groupe <span aria-hidden="true">*</span></label>
-        <input
-          id="nouveau-nom"
-          v-model="newName"
-          required
-          aria-required="true"
-          maxlength="100"
-          autocomplete="off"
-        />
-        <CustomButton variant="green" type="submit">Ajouter</CustomButton>
-      </form>
-      <p class="hint">
-        100 caractères au plus. Deux sous-groupes d'un réseau ont des noms différents.
-      </p>
+        <h2>Ajouter un sous-groupe</h2>
+        <form class="row" @submit.prevent="add">
+          <label for="nouveau-nom">Nom du sous-groupe <span aria-hidden="true">*</span></label>
+          <input
+            id="nouveau-nom"
+            v-model="newName"
+            required
+            aria-required="true"
+            maxlength="100"
+            autocomplete="off"
+          />
+          <CustomButton variant="green" type="submit">Ajouter</CustomButton>
+        </form>
+        <p class="hint">
+          100 caractères au plus. Deux sous-groupes d'un réseau ont des noms différents.
+        </p>
+      </template>
 
       <dialog
         ref="confirmDialog"

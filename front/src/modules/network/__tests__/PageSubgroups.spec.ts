@@ -1,5 +1,5 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { flushPromises, mount } from '@vue/test-utils'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import { AxiosError, AxiosHeaders } from 'axios'
@@ -26,6 +26,8 @@ const conflict = (code: string) =>
     data: { code },
   })
 
+let mounted: VueWrapper | undefined
+
 async function mountPage(globalRole: 'NATIONAL_ADMIN' | 'REGIONAL_ADMIN' = 'NATIONAL_ADMIN') {
   const pinia = createPinia()
   setActivePinia(pinia)
@@ -45,9 +47,13 @@ async function mountPage(globalRole: 'NATIONAL_ADMIN' | 'REGIONAL_ADMIN' = 'NATI
     global: { plugins: [router, pinia] },
     attachTo: document.body,
   })
+  mounted = wrapper
   await flushPromises()
   return { wrapper, router }
 }
+
+// attachTo: document.body keeps the page in the DOM until it is unmounted.
+afterEach(() => mounted?.unmount())
 
 // jsdom has no <dialog> methods.
 beforeEach(() => {
@@ -107,7 +113,6 @@ describe('PageSubgroups', () => {
     expect(subgroupApi.rename).toHaveBeenCalledWith(1, 'Grande halle')
     expect(wrapper.find('.name').text()).toBe('Grande halle')
     expect(document.activeElement?.id).toBe('renommer-1')
-    wrapper.unmount()
   })
 
   it('deletes after the confirmation, and explains a sub-group that still has members', async () => {
@@ -135,7 +140,53 @@ describe('PageSubgroups', () => {
     expect(subgroupApi.remove).toHaveBeenLastCalledWith(1)
     expect(wrapper.findAll('.name').map((n) => n.text())).toEqual(['Marché'])
     expect(wrapper.find('[role=status]').text()).toBe('Sous-groupe « Halle » supprimé.')
-    wrapper.unmount()
+  })
+
+  it('offers to retry a failed load, never an empty list', async () => {
+    vi.mocked(subgroupApi.list)
+      .mockRejectedValueOnce(new Error('network'))
+      .mockResolvedValueOnce([sg(1, 'Halle')])
+    const { wrapper } = await mountPage()
+
+    expect(wrapper.find('[role=alert]').exists()).toBe(true)
+    expect(wrapper.text()).not.toContain("Ce réseau n'a pas de sous-groupe.")
+    expect(wrapper.find('#nouveau-nom').exists()).toBe(false)
+
+    await wrapper
+      .findAll('button')
+      .find((b) => b.text() === 'Réessayer')!
+      .trigger('click')
+    await flushPromises()
+    expect(wrapper.find('[role=alert]').exists()).toBe(false)
+    expect(wrapper.find('.name').text()).toBe('Halle')
+  })
+
+  it('refuses a name made of spaces without calling the API', async () => {
+    vi.mocked(subgroupApi.list).mockResolvedValue([])
+    const { wrapper } = await mountPage()
+
+    await wrapper.find('#nouveau-nom').setValue('   ')
+    await wrapper.find('form').trigger('submit')
+    await flushPromises()
+
+    expect(subgroupApi.create).not.toHaveBeenCalled()
+    expect(wrapper.find('[role=alert]').text()).toBe('Nom du sous-groupe : champ obligatoire.')
+  })
+
+  it('keeps the rename field open when the name is taken', async () => {
+    vi.mocked(subgroupApi.list).mockResolvedValue([sg(1, 'Halle'), sg(3, 'Marché')])
+    vi.mocked(subgroupApi.rename).mockRejectedValue(conflict('SUBGROUP_NAME_TAKEN'))
+    const { wrapper } = await mountPage()
+
+    await wrapper.find('#renommer-1').trigger('click')
+    await flushPromises()
+    await wrapper.find('#nom-1').setValue('Marché')
+    await wrapper.find('form').trigger('submit')
+    await flushPromises()
+
+    expect(wrapper.find('[role=alert]').text()).toBe('Ce réseau a déjà un sous-groupe de ce nom.')
+    expect(wrapper.find('#nom-1').exists()).toBe(true)
+    expect(wrapper.findAll('.name').map((n) => n.text())).toEqual(['Marché'])
   })
 
   it('sends a regional admin out of the network region to the 403 page', async () => {
