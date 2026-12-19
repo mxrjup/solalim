@@ -32,17 +32,29 @@ type Row = Prisma.NetworkMembershipGetPayload<{
 /** What an ordinary member may learn about another member. */
 const SHOWN: MembershipRole[] = ['REFERENT', 'PRODUCER', 'REGULATOR'];
 
-const toEntry = (m: Row, shown?: MembershipRole[]): DirectoryEntryDto => ({
-  userId: m.user.id,
-  firstName: m.user.firstName,
-  lastName: m.user.lastName,
-  email: m.user.email,
-  phone: m.user.phone,
-  active: m.user.active,
-  roles: toRoles(m).filter((r) => !shown || shown.includes(r)),
-  subgroupId: m.subgroupId,
-  lastPurchaseAt: null,
-});
+/**
+ * `mine`: the viewer's own sub-group, for the member view. There a regulator shows only in the
+ * viewer's sub-group, and no one's sub-group is given away unless it is the viewer's own.
+ */
+const toEntry = (
+  m: Row,
+  mine?: { subgroupId: number | null },
+): DirectoryEntryDto => {
+  const same = !mine || m.subgroupId === mine.subgroupId;
+  return {
+    userId: m.user.id,
+    firstName: m.user.firstName,
+    lastName: m.user.lastName,
+    email: m.user.email,
+    phone: m.user.phone,
+    active: m.user.active,
+    roles: toRoles(m).filter(
+      (r) => !mine || (SHOWN.includes(r) && (r !== 'REGULATOR' || same)),
+    ),
+    subgroupId: same ? m.subgroupId : null,
+    lastPurchaseAt: null,
+  };
+};
 
 /**
  * Directory of a network (P23, inventory C14 and G14). Managers (referent, regional admin of the
@@ -125,6 +137,6 @@ export class DirectoryService {
       include: { user },
       orderBy: [...order],
     });
-    return { scope: 'MEMBER', entries: rows.map((m) => toEntry(m, SHOWN)) };
+    return { scope: 'MEMBER', entries: rows.map((m) => toEntry(m, mine)) };
   }
 }

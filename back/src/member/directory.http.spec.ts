@@ -142,6 +142,24 @@ describe('Directory route (HTTP)', () => {
     prisma.networkMembership.count.mockResolvedValue(1);
     const res = await get('NONE').expect(200);
     expect(res.body).toMatchObject({ scope: 'FULL' });
+    expect(prisma.networkMembership.count).toHaveBeenCalledWith({
+      where: { userId: 7, networkId: 2, isReferent: true, validUntil: null },
+    });
+  });
+
+  it('gives the full view to the regional admin of the region only', async () => {
+    prisma.commune.count.mockResolvedValue(1);
+    await get('REGIONAL_ADMIN').expect(200, { scope: 'FULL', entries: [] });
+    // Another region: back to the member view, and 403 when not a member.
+    prisma.commune.count.mockResolvedValue(0);
+    await get('REGIONAL_ADMIN').expect(403);
+  });
+
+  it('treats a buyer who is also a candidate as a member', async () => {
+    prisma.networkMembership.findFirst.mockResolvedValue(
+      row({ isBuyer: true, isCandidate: true }),
+    );
+    await get('NONE').expect(200);
   });
 
   it('gives an ordinary member only referents, producers and regulators of their sub-group, and hides the other roles', async () => {
@@ -150,11 +168,22 @@ describe('Directory route (HTTP)', () => {
     );
     prisma.networkMembership.findMany.mockResolvedValue([
       row({ isProducer: true, isBuyer: true }),
+      // A producer who regulates another sub-group: the regulator role and that sub-group stay hidden.
+      row({ isProducer: true, isRegulator: true, subgroupId: 8 }),
+      row({ isRegulator: true, subgroupId: 5 }),
     ]);
     const res = await get('NONE', '?subgroupId=9').expect(200);
     expect(res.body).toMatchObject({
       scope: 'MEMBER',
-      entries: [{ userId: 12, roles: ['PRODUCER'], lastPurchaseAt: null }],
+      entries: [
+        { roles: ['PRODUCER'], subgroupId: null },
+        { roles: ['PRODUCER'], subgroupId: null },
+        { roles: ['REGULATOR'], subgroupId: 5 },
+      ],
+    });
+    // Only the viewer's own current membership in this network decides the view.
+    expect(prisma.networkMembership.findFirst).toHaveBeenCalledWith({
+      where: { networkId: 2, userId: 7, validUntil: null },
     });
     // The query cannot widen the view; stopped accounts are left out.
     expect(where()).toEqual({
