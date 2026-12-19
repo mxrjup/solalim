@@ -198,6 +198,7 @@ describe('PageUserForm, edit', () => {
         networkId: 3,
         networkName: 'Réseau 3',
         roles: ['REFERENT' as const],
+        subgroupId: null,
         validFrom: '2026-01-01T00:00:00.000Z',
       },
     ],
