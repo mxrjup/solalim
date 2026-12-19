@@ -8,4 +8,11 @@ describe('UpdateUserDto', () => {
     const errors = await validate(plainToInstance(UpdateUserDto, {}));
     expect(errors).toEqual([]);
   });
+
+  it('accepts a partial valid body and still refuses a wrong value', async () => {
+    const check = (body: object) =>
+      validate(plainToInstance(UpdateUserDto, body));
+    expect(await check({ firstName: 'Ana' })).toEqual([]);
+    expect(await check({ email: 'pas-un-email' })).not.toEqual([]);
+  });
 });
