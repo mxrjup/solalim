@@ -19,7 +19,14 @@
         <p>On espère que vous y serez confortablement installés !</p>
       </div>
     </div>
-    <img src="../assets/basket.jpg" alt="Illustration de panier" class="basket-img" />
+    <!-- 900 px WebP (105 KB) instead of the 4143 px JPEG (884 KB): RGESN 5.1, 5.2 and 6.5. -->
+    <img
+      src="../assets/basket.webp"
+      alt="Illustration de panier"
+      class="basket-img"
+      width="900"
+      height="605"
+    />
   </div>
 </template>
 
@@ -46,6 +53,7 @@
 
   .basket-img {
     width: 45%;
+    height: auto;
     border-radius: 8px;
     box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
   }

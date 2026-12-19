@@ -28,7 +28,7 @@
 <template>
   <header class="header">
     <div class="logo">
-      <img src="/plante.png" alt="Solalim Logo" height="40" />
+      <img src="/plante.webp" alt="Solalim Logo" height="40" />
       <p><strong>Solalim</strong></p>
     </div>
 
@@ -51,8 +51,8 @@
       :class="{ active: isMenuOpen }"
     >
       <div @click="closeMenu" class="nav-wrapper">
-        <RouterButton to="/" img="/home.png">Accueil</RouterButton>
-        <RouterButton to="/network" img="/network.png">Réseaux</RouterButton>
+        <RouterButton to="/" img="/home.webp">Accueil</RouterButton>
+        <RouterButton to="/network" img="/network.webp">Réseaux</RouterButton>
         <RouterButton to="/carte" img="">Carte</RouterButton>
         <RouterButton v-if="!auth.user" to="/connexion" img="">Connexion</RouterButton>
         <template v-else>
