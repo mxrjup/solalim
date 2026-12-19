@@ -138,12 +138,12 @@ describe('User routes (HTTP, real guards)', () => {
     lastName: 'Érent',
   };
 
-  it('sends no-store on every /user route: the answers hold passwords', () => {
+  it('sends no-store on every /user and /account route: the answers hold passwords', () => {
     const forRoutes = jest.fn();
     const consumer = { apply: jest.fn().mockReturnValue({ forRoutes }) };
     new UserModule().configure(consumer);
     expect(consumer.apply).toHaveBeenCalledWith(noStore);
-    expect(forRoutes).toHaveBeenCalledWith('user');
+    expect(forRoutes).toHaveBeenCalledWith('user', 'account');
   });
 
   it('refuses an account that does not manage accounts, on every route', async () => {

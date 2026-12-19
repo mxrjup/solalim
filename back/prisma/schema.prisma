@@ -46,6 +46,8 @@ model User {
   email                      String              @unique @db.VarChar(254)
   firstName                  String              @db.VarChar(100)
   lastName                   String              @db.VarChar(100)
+  /// Facultatif (inventaire C11). Visible seulement par le compte lui-même et ses admins.
+  phone                      String?             @db.VarChar(20)
   /// Forme scrypt$N$r$p$sel$empreinte. Jamais renvoyé par l'API.
   passwordHash               String
   globalRole                 GlobalRole          @default(NONE)
