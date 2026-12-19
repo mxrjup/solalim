@@ -77,15 +77,15 @@ Vert principal et brun (bouton et survol) : écart 14,5 / 8,6 / 16,7 (protan / d
 
 ## 2. Logos
 
-Fichiers dans `front/src/assets/brand/`. Pas de version SVG sur le site : PNG d'origine.
+Fichiers dans `front/src/assets/brand/`. Pas de version SVG sur le site : PNG d'origine converti en WebP (qualité 90, même taille) pour le poids des pages (RGESN 5.1).
 
-| Fichier                  | Contenu                                               | Taille    | Source                                                                          | Usage                                                              |
-| ------------------------ | ----------------------------------------------------- | --------- | ------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
-| `favicon.png`            | Logo « Réseau CIVAM – Campagnes vivantes »            | 135 × 160 | <https://solalim.civam-occitanie.fr/static/images/favicon.png>                  | Icône d'onglet. Petit logo CIVAM (pied de page, page « À propos ») |
-| `region-occitanie.png`   | Logo Région Occitanie (partenaire)                    | 100 × 100 | <https://solalim.civam-occitanie.fr/static/images/logos/region-occitanie.png>   | Pied de page, bloc « Partenaires » seulement                       |
-| `toulouse-metropole.png` | Logo Toulouse Métropole (partenaire)                  | 366 × 100 | <https://solalim.civam-occitanie.fr/static/images/logos/toulouse-metropole.png> | Pied de page, bloc « Partenaires » seulement                       |
-| `banque-populaire.png`   | Logo Fondation Banque Populaire Occitane (partenaire) | 249 × 100 | <https://solalim.civam-occitanie.fr/static/images/logos/banque-populaire.png>   | Pied de page, bloc « Partenaires » seulement                       |
-| logo Solalim (en-tête)   | —                                                     | —         | **[non trouvé]** : le site n'a pas de logo dans l'en-tête                       | Demander un logo au CIVAM                                          |
+| Fichier                   | Contenu                                               | Taille    | Source                                                                          | Usage                                                              |
+| ------------------------- | ----------------------------------------------------- | --------- | ------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
+| `civam.webp`              | Logo « Réseau CIVAM – Campagnes vivantes »            | 135 × 160 | <https://solalim.civam-occitanie.fr/static/images/favicon.png>                  | Icône d'onglet. Petit logo CIVAM (pied de page, page « À propos ») |
+| `region-occitanie.webp`   | Logo Région Occitanie (partenaire)                    | 100 × 100 | <https://solalim.civam-occitanie.fr/static/images/logos/region-occitanie.png>   | Pied de page, bloc « Partenaires » seulement                       |
+| `toulouse-metropole.webp` | Logo Toulouse Métropole (partenaire)                  | 366 × 100 | <https://solalim.civam-occitanie.fr/static/images/logos/toulouse-metropole.png> | Pied de page, bloc « Partenaires » seulement                       |
+| `banque-populaire.webp`   | Logo Fondation Banque Populaire Occitane (partenaire) | 249 × 100 | <https://solalim.civam-occitanie.fr/static/images/logos/banque-populaire.png>   | Pied de page, bloc « Partenaires » seulement                       |
+| logo Solalim (en-tête)    | —                                                     | —         | **[non trouvé]** : le site n'a pas de logo dans l'en-tête                       | Demander un logo au CIVAM                                          |
 
 Règles :
 
@@ -172,4 +172,4 @@ Fait (T31, #122) :
 Reste à faire :
 
 - Couleurs en dur à remplacer : `#ccc`, `#f9f9f9` (BaseForm, ElementForm), `#666` (NetworkElement, PageNetworkDetail), `#222` (PageNetworkDetail), `black` / `white` (PageSelector…), `red` (BaseForm).
-- Logo Solalim de l'en-tête : toujours `plante.png`, en attente d'un logo du CIVAM.
+- Logo Solalim de l'en-tête : toujours `plante.webp`, en attente d'un logo du CIVAM.

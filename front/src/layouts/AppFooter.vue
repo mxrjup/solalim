@@ -1,9 +1,9 @@
 <script setup lang="ts">
   import { RouterLink } from 'vue-router'
-  import civam from '@/assets/brand/favicon.png'
-  import regionOccitanie from '@/assets/brand/region-occitanie.png'
-  import toulouseMetropole from '@/assets/brand/toulouse-metropole.png'
-  import banquePopulaire from '@/assets/brand/banque-populaire.png'
+  import civam from '@/assets/brand/civam.webp'
+  import regionOccitanie from '@/assets/brand/region-occitanie.webp'
+  import toulouseMetropole from '@/assets/brand/toulouse-metropole.webp'
+  import banquePopulaire from '@/assets/brand/banque-populaire.webp'
 
   // Sizes from docs/design-system.md (section 2), shown 48 px high: no layout shift.
   const partners = [

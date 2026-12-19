@@ -10,7 +10,12 @@
 
 <template>
   <div class="network">
-    <img :src="network.imageUrl" :alt="`Logo du réseau ${network.name}`" class="network-logo" />
+    <img
+      :src="network.imageUrl"
+      :alt="`Logo du réseau ${network.name}`"
+      class="network-logo"
+      loading="lazy"
+    />
     <h2>{{ network.name }}</h2>
     <p v-if="statesOf(network).length" class="states">{{ statesOf(network).join(', ') }}</p>
     <div class="lieu">
