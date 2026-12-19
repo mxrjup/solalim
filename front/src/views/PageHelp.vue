@@ -74,6 +74,13 @@
         </li>
         <li>Pour revenir, cliquez sur « Retour à la liste ».</li>
       </ol>
+
+      <h3>Savoir comment le site limite son impact sur l'environnement</h3>
+      <p>
+        En bas de chaque page, cliquez sur « Écoconception ». La page
+        <RouterLink to="/eco-conception">Écoconception</RouterLink> donne le score du site et nos
+        engagements.
+      </p>
     </section>
 
     <section id="compte" aria-labelledby="compte-titre">
@@ -224,12 +231,14 @@
       </p>
 
       <h3>Désactiver, remettre un mot de passe, supprimer</h3>
-      <p>Ces boutons sont sous le formulaire du compte. Ils ne s'affichent pas pour votre compte.</p>
+      <p>
+        Ces boutons sont sous le formulaire du compte. Ils ne s'affichent pas pour votre compte.
+      </p>
       <ul>
         <li>
-          <strong>Désactiver le compte</strong> : la personne ne peut plus se connecter. Vous
-          pouvez la réactiver ensuite. Un compte désactivé par un admin national est réactivé par un
-          admin national.
+          <strong>Désactiver le compte</strong> : la personne ne peut plus se connecter. Vous pouvez
+          la réactiver ensuite. Un compte désactivé par un admin national est réactivé par un admin
+          national.
         </li>
         <li>
           <strong>Remettre un mot de passe temporaire</strong> : un nouveau mot de passe s'affiche

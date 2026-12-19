@@ -21,6 +21,10 @@ const routes: RouteRecordRaw[] = [
     component: () => import('../views/PagePrivacy.vue'),
   },
   {
+    path: '/eco-conception',
+    component: () => import('../views/PageEcoDesign.vue'),
+  },
+  {
     path: '/aide',
     component: () => import('../views/PageHelp.vue'),
   },
