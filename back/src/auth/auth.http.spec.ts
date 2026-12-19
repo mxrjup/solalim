@@ -254,6 +254,7 @@ describe('Authentication (HTTP)', () => {
         isProducer: false,
         isReferent: true,
         isRegulator: false,
+        subgroupId: 3,
         validFrom: new Date('2026-01-01'),
       });
 
@@ -275,6 +276,7 @@ describe('Authentication (HTTP)', () => {
             networkId: 4,
             networkName: 'Réseau',
             roles: ['BUYER', 'REFERENT'],
+            subgroupId: 3,
             validFrom: '2026-01-01T00:00:00.000Z',
           },
         ],

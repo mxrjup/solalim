@@ -62,7 +62,7 @@ Deux niveaux.
 - **historisée** : une modification ferme la ligne en cours (`validUntil = maintenant`) et en crée une nouvelle. L'adhésion courante est celle dont `validUntil` est `NULL`. Une modification sans changement n'ouvre pas de nouvelle ligne ; retirer le dernier rôle ferme la ligne sans en rouvrir. Une contrainte unique partielle garantit au plus une ligne courante par utilisateur et réseau ;
 - `subgroupId` (facultatif) est ajouté avec les sous-groupes, à l'étape parité (P02). Le MVP n'utilise que `isReferent`.
 
-Le MVP crée des admins nationaux, des admins régionaux et des référents (R8). Les rôles acheteur, candidat, producteur et régulateur existent dans le modèle dès T11, mais aucune route ne les donne avant la parité : il n'y aura donc pas de migration cassante.
+Le MVP crée des admins nationaux, des admins régionaux et des référents (R8). Les rôles acheteur, candidat, producteur et régulateur existent dans le modèle dès T11, mais aucune route ne les donne avant la parité (P08, `PUT /network/:id/member/:userId`, ADR 0008) : il n'y aura donc pas de migration cassante.
 
 Alternatives pour le modèle : voir « Alternatives écartées ».
 
@@ -96,7 +96,7 @@ Règles :
 
 ### 8. Journalisation
 
-`JournalEntry` : `id`, `createdAt`, `authorId` (nullable), `action`, `targetType`, `targetId`, `details` (JSON, sans donnée personnelle : **jamais d'identifiant de personne** dans `details`, la personne n'apparaît que dans `authorId` et `targetId`, pour que l'effacement RGPD les retrouve toutes). `details` de `USER_CREATED` : `{ globalRole, regions, referentNetworks }` (nombres) ; de `USER_UPDATED` : `{ changed: [noms des champs] }`, sans les valeurs, et aucune ligne si rien ne change. Deux changements en même temps sur un compte (par exemple deux arrêts) : le second reçoit 409 `CONCURRENT_CHANGE`. Un compte qui disparaît entre la lecture et l'écriture répond 404, un réseau supprimé pendant une création répond 400. Actions écrites par le MVP : `LOGIN_OK`, `LOGIN_FAILED`, `LOGOUT`, `PASSWORD_CHANGED`, `USER_CREATED`, `USER_UPDATED`, `USER_DEACTIVATED`, `USER_ACTIVATED`, `USER_PASSWORD_RESET`, `USER_DELETED`, `NETWORK_CREATED`, `NETWORK_UPDATED`, `NETWORK_DELETED`, et pour l'option A du parcours national `REGION_OPENED`, `REGION_CLOSED`, `REGION_ADMIN_ADDED`, `REGION_ADMIN_REMOVED`, et pour la session de support (section 9) `IMPERSONATION_STARTED`, `IMPERSONATION_ENDED`.
+`JournalEntry` : `id`, `createdAt`, `authorId` (nullable), `action`, `targetType`, `targetId`, `details` (JSON, sans donnée personnelle : **jamais d'identifiant de personne** dans `details`, la personne n'apparaît que dans `authorId` et `targetId`, pour que l'effacement RGPD les retrouve toutes). `details` de `USER_CREATED` : `{ globalRole, regions, referentNetworks }` (nombres) ; de `USER_UPDATED` : `{ changed: [noms des champs] }`, sans les valeurs, et aucune ligne si rien ne change. Deux changements en même temps sur un compte (par exemple deux arrêts) : le second reçoit 409 `CONCURRENT_CHANGE`. Un admin national peut reprendre un compte arrêté par un admin régional : une nouvelle ligne `USER_DEACTIVATED` garde l'auteur de la reprise ; un admin régional ne défait que ce qu'un admin régional a fait. Un compte qui disparaît entre la lecture et l'écriture répond 404, un réseau supprimé pendant une création répond 400. Actions écrites par le MVP : `LOGIN_OK`, `LOGIN_FAILED`, `LOGOUT`, `PASSWORD_CHANGED`, `USER_CREATED`, `USER_UPDATED`, `USER_DEACTIVATED`, `USER_ACTIVATED`, `USER_PASSWORD_RESET`, `USER_DELETED`, `NETWORK_CREATED`, `NETWORK_UPDATED`, `NETWORK_DELETED`, et pour l'option A du parcours national `REGION_OPENED`, `REGION_CLOSED`, `REGION_ADMIN_ADDED`, `REGION_ADMIN_REMOVED`, et pour la session de support (section 9) `IMPERSONATION_STARTED`, `IMPERSONATION_ENDED`.
 - Une connexion refusée écrit seulement l'identifiant du compte quand il existe (`targetId`). Jamais l'adresse saisie (une faute de frappe pourrait être un mot de passe). Les connexions refusées sur comptes existants sont limitées à 100 par compte et par jour pour que la table ne grossisse pas sans fin. Écart voulu avec T14 (« chaque connexion refusée va dans le journal ») : les tentatives sur adresse inconnue ne sont pas écrites.
 - Conservation : 12 mois, puis purge (au démarrage du back, puis une fois par jour avec un `setInterval`).
 - Ni mot de passe, ni jeton, ni **adresse IP** dans la base. Les IP restent dans les logs de nginx (durée réglée avec l'hébergeur).
@@ -125,7 +125,7 @@ type MembershipRole = 'BUYER' | 'CANDIDATE' | 'PRODUCER' | 'REFERENT' | 'REGULAT
 
 interface RegionDto { id: number; code: string; name: string; open: boolean; openedAt: string | null }   // code = code INSEE de la région
 
-interface MembershipDto { networkId: number; networkName: string; roles: MembershipRole[]; validFrom: string }
+interface MembershipDto { networkId: number; networkName: string; roles: MembershipRole[]; subgroupId: number | null; validFrom: string }
 
 interface AuthMeDto {            // GET /auth/me et réponse de POST /auth/login
   id: number
@@ -203,7 +203,7 @@ interface NetworkResponseDto {            // T22 : remplace `location` par la co
 
 | Route | Entrée | Succès | Erreurs |
 |---|---|---|---|
-| `GET /network/page/:page` | requête : `regionId` (facultatif), `scope=manage` (facultatif, réservé aux admins et référents : seulement les réseaux que l'appelant gère, cachés compris) | 200 `{ items: NetworkResponseDto[], total, pageSize }` ; sans `scope`, visiteurs et connectés voient les réseaux `visible` et `active`, plus leurs réseaux cachés si le garde lit une session | 400 `scope` ou `regionId` invalide ; 401 si `scope=manage` sans session ; un compte connecté sans aucun droit de gestion reçoit **200 avec une liste vide** (`total: 0`) |
+| `GET /network/page/:page` | requête : `regionId` (facultatif), `q` (facultatif, 100 caractères au plus : mots cherchés dans le nom, la description courte, la commune et le département, sans tenir compte des majuscules ni des accents ; chaque mot doit être trouvé ; `total` compte les réseaux trouvés), `scope=manage` (facultatif, réservé aux admins et référents : seulement les réseaux que l'appelant gère, cachés compris) | 200 `{ items: NetworkResponseDto[], total, pageSize }` ; sans `scope`, visiteurs et connectés voient les réseaux `visible` et `active`, plus leurs réseaux cachés si le garde lit une session | 400 `scope` ou `regionId` invalide ; 401 si `scope=manage` sans session ; un compte connecté sans aucun droit de gestion reçoit **200 avec une liste vide** (`total: 0`) |
 | `GET /network/:id` | | 200 `NetworkResponseDto` | 404 `Network not found` (inexistant, ou caché hors périmètre) |
 | `GET /network/map` (public, T28) | | 200 `{ id, name, commune, latitude, longitude }[]`, réseaux visibles et actifs avec position | |
 | `GET /network/options?q=&limit=20` (T20, T21) | | 200 `{ id, name, commune }[]` limités au périmètre de l'appelant, pour choisir les réseaux d'un référent | 401, 403 |

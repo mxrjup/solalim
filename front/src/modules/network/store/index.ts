@@ -15,6 +15,8 @@ export const useNetworkStore = defineStore('network', () => {
   const currentPage = ref(1)
   /** INSEE code of the region shown; empty: every region. */
   const region = ref('')
+  /** Words looked for in the networks (P30, T5); empty: no search. */
+  const search = ref('')
   const total = ref(0)
   const pageSize = ref(10)
   const hasNextPage = computed(() => currentPage.value * pageSize.value < total.value)
@@ -27,12 +29,14 @@ export const useNetworkStore = defineStore('network', () => {
     isLoading.value = true
     error.value = null
     try {
-      let result = await networkApi.getPage(page, region.value || undefined)
+      const get = (p: number) =>
+        networkApi.getPage(p, region.value || undefined, search.value.trim() || undefined)
+      let result = await get(page)
       // Past the end (the last network of the last page was deleted): show the last page.
       const lastPage = Math.max(1, Math.ceil(result.total / result.pageSize))
       if (result.items.length === 0 && page > lastPage) {
         page = lastPage
-        result = await networkApi.getPage(page, region.value || undefined)
+        result = await get(page)
       }
       if (call !== lastFetch) return
       networks.value = result.items
@@ -104,6 +108,7 @@ export const useNetworkStore = defineStore('network', () => {
     error,
     currentPage,
     region,
+    search,
     total,
     hasNextPage,
     fetchNetworks,

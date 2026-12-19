@@ -6,6 +6,7 @@
   import { useNetworkStore } from '../store'
   import { useAuthStore } from '@/modules/auth/store'
   import { can } from '@/modules/auth/permissions'
+  import { parityEnabled } from '@/config/features'
   import { placeOf, statesOf } from '../place'
 
   const store = useNetworkStore()
@@ -79,6 +80,26 @@
           :to="`/network/${currentNetwork.id}/edit`"
         >
           Modifier
+        </CustomButton>
+        <CustomButton
+          v-if="
+            parityEnabled &&
+            can(auth.user, 'editNetwork', id, currentNetwork.commune?.region.code ?? null)
+          "
+          variant="white"
+          :to="`/network/${currentNetwork.id}/sous-groupes`"
+        >
+          Sous-groupes
+        </CustomButton>
+        <CustomButton
+          v-if="
+            parityEnabled &&
+            can(auth.user, 'editNetwork', id, currentNetwork.commune?.region.code ?? null)
+          "
+          variant="white"
+          :to="`/network/${currentNetwork.id}/membres`"
+        >
+          Membres
         </CustomButton>
         <CustomButton
           v-if="can(auth.user, 'deleteNetwork', id, currentNetwork.commune?.region.code ?? null)"

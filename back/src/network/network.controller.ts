@@ -57,7 +57,7 @@ export class NetworkController {
     @Query() query: NetworkListQueryDto,
     @CurrentUser() user: AuthUser | undefined,
   ): Promise<NetworkPageDto> {
-    return this.networkService.list(page, user, query.region);
+    return this.networkService.list(page, user, query.region, query.q);
   }
 
   // Before ':id', or "map" would go through the id pipe and answer 400.

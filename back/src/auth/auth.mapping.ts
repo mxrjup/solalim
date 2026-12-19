@@ -14,19 +14,16 @@ export const toRegionDto = (r: {
   openedAt: r.openedAt?.toISOString() ?? null,
 });
 
-export const toMembershipDto = (m: {
-  networkId: number;
-  network: { name: string };
+type RoleFlags = {
   isBuyer: boolean;
   isCandidate: boolean;
   isProducer: boolean;
   isReferent: boolean;
   isRegulator: boolean;
-  validFrom: Date;
-}): MembershipDto => ({
-  networkId: m.networkId,
-  networkName: m.network.name,
-  roles: (
+};
+
+export const toRoles = (m: RoleFlags): MembershipRole[] =>
+  (
     [
       [m.isBuyer, 'BUYER'],
       [m.isCandidate, 'CANDIDATE'],
@@ -36,6 +33,19 @@ export const toMembershipDto = (m: {
     ] as [boolean, MembershipRole][]
   )
     .filter(([on]) => on)
-    .map(([, role]) => role),
+    .map(([, role]) => role);
+
+export const toMembershipDto = (
+  m: RoleFlags & {
+    networkId: number;
+    network: { name: string };
+    subgroupId: number | null;
+    validFrom: Date;
+  },
+): MembershipDto => ({
+  networkId: m.networkId,
+  networkName: m.network.name,
+  roles: toRoles(m),
+  subgroupId: m.subgroupId,
   validFrom: m.validFrom.toISOString(),
 });
