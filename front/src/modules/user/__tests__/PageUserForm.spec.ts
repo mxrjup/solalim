@@ -250,4 +250,41 @@ describe('PageUserForm, edit', () => {
     )
     expect(wrapper.find('form').exists()).toBe(false)
   })
+
+  it('sends the role of another account only when it changes, with its regions', async () => {
+    const other = { ...created().user, id: 8 }
+    vi.mocked(userApi.get).mockResolvedValue(other)
+    vi.mocked(userApi.update).mockResolvedValue(other)
+    const wrapper = await mountPage(user('NATIONAL_ADMIN'), '/comptes/8')
+
+    await wrapper.find('form').trigger('submit')
+    await flushPromises()
+    expect(vi.mocked(userApi.update).mock.calls[0]![1]).toMatchObject({ globalRole: undefined })
+
+    await wrapper.find('select').setValue('REGIONAL_ADMIN')
+    await wrapper.find('fieldset input[type=checkbox]').setValue(true)
+    await wrapper.find('form').trigger('submit')
+    await flushPromises()
+    expect(vi.mocked(userApi.update).mock.calls[1]![1]).toMatchObject({
+      globalRole: 'REGIONAL_ADMIN',
+      regionIds: [5],
+    })
+  })
+
+  it('shows the error of the back in French', async () => {
+    vi.mocked(userApi.get).mockResolvedValue(referent())
+    vi.mocked(userApi.update).mockRejectedValue(
+      new AxiosError('c', '409', undefined, undefined, {
+        status: 409,
+        data: { code: 'CONCURRENT_CHANGE' },
+      } as AxiosResponse),
+    )
+    const wrapper = await mountPage(user('REGIONAL_ADMIN'), '/comptes/7')
+
+    await wrapper.find('form').trigger('submit')
+    await flushPromises()
+    expect(wrapper.find('form [role=alert]').text()).toBe(
+      'Le compte a changé entre-temps. Rechargez la page, puis réessayez.',
+    )
+  })
 })

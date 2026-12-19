@@ -2,7 +2,8 @@
   import { ref } from 'vue'
   import CustomButton from '@/modules/basic/CustomButton.vue'
 
-  defineProps<{ password: string }>()
+  defineProps<{ password: string; expiresAt: string | null }>()
+  const day = (iso: string) => new Date(iso).toLocaleDateString('fr-FR', { dateStyle: 'long' })
   const copied = ref('')
 
   async function copy(password: string) {
@@ -16,7 +17,9 @@
 </script>
 
 <template>
-  <p>Mot de passe temporaire, valable 7 jours :</p>
+  <p>
+    Mot de passe temporaire{{ expiresAt ? `, valable jusqu’au ${day(expiresAt)}` : '' }} :
+  </p>
   <p class="password">{{ password }}</p>
   <p>
     <strong>Ce mot de passe ne sera plus affiché.</strong> Donnez-le à la personne. À sa prochaine

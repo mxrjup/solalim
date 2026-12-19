@@ -24,6 +24,9 @@
   const status = ref('')
   const error = ref('')
   const password = ref('')
+  const expiresAt = ref<string | null>(null)
+  // One request at a time: a second reset would cancel the password just shown.
+  const busy = ref(false)
   const passwordTitle = ref<HTMLElement>()
   // Native modal dialog, like the network deletion (T24): focus stays inside, Escape closes it.
   const confirmDialog = ref<HTMLDialogElement>()
@@ -32,10 +35,13 @@
   async function run(action: () => Promise<void>, fallback: string) {
     status.value = ''
     error.value = ''
+    busy.value = true
     try {
       await action()
     } catch (e) {
       error.value = apiErrorMessage(e, fallback, ERRORS)
+    } finally {
+      busy.value = false
     }
   }
 
@@ -48,8 +54,10 @@
 
   const resetPassword = () =>
     run(async () => {
-      password.value = (await userApi.resetPassword(props.user.id)).temporaryPassword
-      emit('changed', await userApi.get(props.user.id))
+      const reset = await userApi.resetPassword(props.user.id)
+      password.value = reset.temporaryPassword
+      expiresAt.value = reset.temporaryPasswordExpiresAt
+      emit('changed', { ...props.user, temporaryPasswordExpiresAt: expiresAt.value })
       // The new block gets the focus, so a screen reader reads the password (RGAA 12.8).
       await nextTick()
       passwordTitle.value?.focus()
@@ -79,7 +87,11 @@
           : 'Réactiver permet à la personne de se connecter de nouveau.'
       }}
     </p>
-    <CustomButton :variant="user.active ? 'white' : 'green'" @click="toggleActive">
+    <CustomButton
+      :variant="user.active ? 'white' : 'green'"
+      :disabled="busy"
+      @click="toggleActive"
+    >
       {{ user.active ? 'Désactiver le compte' : 'Réactiver le compte' }}
     </CustomButton>
 
@@ -87,12 +99,12 @@
       Remettre un mot de passe temporaire ferme les sessions de la personne. Elle choisit un
       nouveau mot de passe à sa prochaine connexion.
     </p>
-    <CustomButton variant="white" @click="resetPassword">
+    <CustomButton variant="white" :disabled="busy" @click="resetPassword">
       Remettre un mot de passe temporaire
     </CustomButton>
     <div v-if="password" class="password-block">
       <h3 ref="passwordTitle" tabindex="-1">Nouveau mot de passe de {{ name }}</h3>
-      <TemporaryPassword :password="password" />
+      <TemporaryPassword :password="password" :expiresAt="expiresAt" />
     </div>
 
     <template v-if="national">
@@ -122,7 +134,7 @@
       </label>
       <div class="buttons">
         <CustomButton variant="white" @click="confirmDialog?.close()">Annuler</CustomButton>
-        <CustomButton variant="red" :disabled="!understood" @click="remove">
+        <CustomButton variant="red" :disabled="!understood || busy" @click="remove">
           Supprimer définitivement
         </CustomButton>
       </div>

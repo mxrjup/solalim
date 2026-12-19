@@ -11,7 +11,7 @@ import type { AuthMeDto } from '@/modules/auth/types/AuthMeDto'
 import type { UserDto } from '../types'
 
 vi.mock('../services/user.api', () => ({
-  userApi: { get: vi.fn(), setActive: vi.fn(), resetPassword: vi.fn(), remove: vi.fn() },
+  userApi: { setActive: vi.fn(), resetPassword: vi.fn(), remove: vi.fn() },
 }))
 
 const target = (active = true): UserDto => ({
@@ -90,13 +90,16 @@ describe('UserActions', () => {
       temporaryPassword: 'abcdEFGH2345jkmn',
       temporaryPasswordExpiresAt: '2026-12-26T00:00:00.000Z',
     })
-    vi.mocked(userApi.get).mockResolvedValue(target())
     const { wrapper } = await mountActions(user('REGIONAL_ADMIN'))
 
     await button(wrapper, 'Remettre un mot de passe temporaire').trigger('click')
     await flushPromises()
 
     expect(wrapper.find('.password').text()).toBe('abcdEFGH2345jkmn')
+    expect(wrapper.text()).toContain('valable jusqu’au 26 décembre 2026')
+    expect(wrapper.emitted('changed')![0]).toEqual([
+      { ...target(), temporaryPasswordExpiresAt: '2026-12-26T00:00:00.000Z' },
+    ])
     expect(document.activeElement?.textContent).toBe('Nouveau mot de passe de Léa Roux')
   })
 

@@ -82,8 +82,11 @@
       firstName: form.firstName.trim(),
       lastName: form.lastName.trim(),
       email: form.email.trim(),
-      // Own role and regions are not sent: the back refuses to change them (SELF_ACTION).
-      globalRole: national.value && !self.value ? form.globalRole : undefined,
+      // Sent only when it changes: an old value would undo a promotion made meanwhile. Never one's own (SELF_ACTION).
+      globalRole:
+        national.value && !self.value && form.globalRole !== user.value?.globalRole
+          ? form.globalRole
+          : undefined,
       regionIds: regional && !self.value ? regionIds.value : undefined,
       referentNetworkIds: networks.value.map((n) => n.id),
     }
@@ -120,7 +123,10 @@
       <h2 id="result-title" ref="resultTitle" tabindex="-1">
         Compte créé pour {{ created.user.firstName }} {{ created.user.lastName }}
       </h2>
-      <TemporaryPassword :password="created.temporaryPassword" />
+      <TemporaryPassword
+        :password="created.temporaryPassword"
+        :expiresAt="created.user.temporaryPasswordExpiresAt"
+      />
     </section>
 
     <template v-else-if="id === null || user">
@@ -157,7 +163,8 @@
         <NetworkPicker v-model="networks" :required="!national" />
       </BaseForm>
       <p role="status" class="saved">{{ saved }}</p>
-      <UserActions v-if="user && !self" :user="user" @changed="fill" />
+      <!-- Only the account state changes: the fields being typed stay as they are. -->
+      <UserActions v-if="user && !self" :user="user" @changed="(u) => (user = u)" />
     </template>
   </div>
 </template>
