@@ -40,7 +40,8 @@ const toEntry = (
   m: Row,
   mine?: { subgroupId: number | null },
 ): DirectoryEntryDto => {
-  const same = !mine || m.subgroupId === mine.subgroupId;
+  const same =
+    !mine || (mine.subgroupId !== null && m.subgroupId === mine.subgroupId);
   return {
     userId: m.user.id,
     firstName: m.user.firstName,
