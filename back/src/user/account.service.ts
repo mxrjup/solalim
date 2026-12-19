@@ -73,9 +73,14 @@ export class AccountService {
         data: { active: false, deactivatedById: caller.id },
       });
       if (count !== 1) throw refused();
+      const now = new Date();
+      // Also a membership with an end date still to come: it ends now.
       await tx.networkMembership.updateMany({
-        where: { userId: caller.id, validUntil: null },
-        data: { validUntil: new Date() },
+        where: {
+          userId: caller.id,
+          OR: [{ validUntil: null }, { validUntil: { gt: now } }],
+        },
+        data: { validUntil: now },
       });
       await tx.session.deleteMany({ where: { userId: caller.id } });
       await tx.journalEntry.create({

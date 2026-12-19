@@ -35,7 +35,7 @@ export class UpdateAccountDto {
   @ValidateIf((_, value) => value !== undefined && value !== null)
   @IsString()
   @MaxLength(20)
-  @Matches(/^\+?[0-9 .()-]{6,}$/, {
+  @Matches(/^\+?(?:[ .()-]*\d){6,}[ .()-]*$/, {
     message: 'phone must be a phone number',
   })
   phone?: string | null;

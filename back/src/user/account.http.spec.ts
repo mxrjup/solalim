@@ -153,9 +153,15 @@ describe('Account routes (HTTP, real guards)', () => {
     expect(
       (prisma.user.update.mock.calls as [{ data: object }][])[0][0].data,
     ).toMatchObject({ phone: null });
+    prisma.user.update.mockClear();
+    await patch({ phone: null }).expect(200);
+    expect(
+      (prisma.user.update.mock.calls as [{ data: object }][])[0][0].data,
+    ).toMatchObject({ phone: null });
     jest.clearAllMocks();
     prisma.user.findUniqueOrThrow.mockResolvedValue(row);
     await patch({ firstName: 'Ana' }).expect(200);
+    await patch({}).expect(200);
     expect(prisma.journalEntry.create).not.toHaveBeenCalled();
   });
 
@@ -165,6 +171,7 @@ describe('Account routes (HTTP, real guards)', () => {
     [{ firstName: null }],
     [{ lastName: 'x'.repeat(101) }],
     [{ phone: 'call me' }],
+    [{ phone: '(((...)))' }],
     [{ phone: '1'.repeat(21) }],
   ])('refuses %j with 400', async (body) => {
     await patch(body).expect(400);
@@ -182,7 +189,13 @@ describe('Account routes (HTTP, real guards)', () => {
       data: { active: false, deactivatedById: 7 },
     });
     expect(prisma.networkMembership.updateMany).toHaveBeenCalledWith({
-      where: { userId: 7, validUntil: null },
+      where: {
+        userId: 7,
+        OR: [
+          { validUntil: null },
+          { validUntil: { gt: expect.any(Date) as Date } },
+        ],
+      },
       data: { validUntil: expect.any(Date) as Date },
     });
     expect(prisma.session.deleteMany).toHaveBeenCalledWith({
