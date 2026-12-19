@@ -262,6 +262,8 @@ describe('Member routes (HTTP, real guards)', () => {
 
   it.each([
     [{ isBuyer: 'yes' }],
+    [{ isBuyer: null }],
+    [{ isRegulator: null }],
     [{ subgroupId: 0 }],
     [{ subgroupId: 'a' }],
     [{ subgroupId: 2 ** 31 }],
@@ -271,7 +273,7 @@ describe('Member routes (HTTP, real guards)', () => {
     expect(prisma.networkMembership.create).not.toHaveBeenCalled();
   });
 
-  it('lets a referent act only on a stopped-free, non-admin account that is already a member', async () => {
+  it('lets a referent act only on a active, non-admin account that is already a member', async () => {
     prisma.networkMembership.count.mockResolvedValue(1); // the caller is referent of the network
     // Not a member yet: 404, and the answer holds no data about the account.
     await put('NONE', { isBuyer: true }).expect(404);
@@ -311,6 +313,57 @@ describe('Member routes (HTTP, real guards)', () => {
         details: { networkId: 2, changed: ['subgroupId'] },
       }),
     ]);
+  });
+
+  it('moves a member to another sub-group without touching the roles', async () => {
+    prisma.networkMembership.findFirst.mockResolvedValue(
+      row({ isBuyer: true, subgroupId: 5 }),
+    );
+    await put('NATIONAL_ADMIN', { subgroupId: 6 }).expect(200);
+    expect(prisma.networkMembership.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({ isBuyer: true, subgroupId: 6 }) as object,
+    });
+    expect(journaled()).toEqual([
+      expect.objectContaining({
+        details: { networkId: 2, changed: ['subgroupId'] },
+      }),
+    ]);
+  });
+
+  it('refuses a regional admin of another region, on read and write', async () => {
+    // commune.count and networkMembership.count answer 0: the network is not in their region.
+    await call('get', '/network/2/member', 'REGIONAL_ADMIN').expect(403);
+    await put('REGIONAL_ADMIN', { isBuyer: true }).expect(403);
+    expect(prisma.networkMembership.findMany).not.toHaveBeenCalled();
+    expect(prisma.networkMembership.create).not.toHaveBeenCalled();
+  });
+
+  it('lets a referent take the referent role from themselves, as the current app does (G13)', async () => {
+    prisma.networkMembership.count.mockResolvedValue(1); // referent of the network
+    prisma.networkMembership.findFirst.mockResolvedValue(
+      row({ isReferent: true, isBuyer: true }),
+    );
+    await put('NONE', { isReferent: false }).expect(200);
+    expect(prisma.networkMembership.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        isReferent: false,
+        isBuyer: true,
+      }) as object,
+    });
+  });
+
+  it.each([
+    ['P2003', 404],
+    ['P2025', 404],
+    ['P2002', 409],
+  ])('maps the database error %s to %i', async (code, status) => {
+    prisma.networkMembership.create.mockRejectedValueOnce(
+      new Prisma.PrismaClientKnownRequestError('x', {
+        code,
+        clientVersion: 'x',
+      }),
+    );
+    await put('NATIONAL_ADMIN', { isBuyer: true }).expect(status);
   });
 
   it('answers 409 when the row was closed by another request meanwhile', async () => {

@@ -63,7 +63,7 @@ export function membershipWriteError(error: unknown): unknown {
     if (error.code === 'P2002') return concurrent();
     // The network, the account or the sub-group was deleted between the check and the write.
     if (error.code === 'P2003' || error.code === 'P2025')
-      return new NotFoundException('Network or account not found');
+      return new NotFoundException('Network, account or sub-group not found');
   }
   return error;
 }
@@ -152,6 +152,7 @@ export class MemberService {
   /**
    * Writes the new roles of `userId` in the network, in the caller's transaction. No change: nothing
    * is written. All roles off: the membership ends. Shared with the candidacy routes (P04).
+   * Checks no right: the caller (`update`, or the candidacy service for the account's own row) must have done it.
    */
   async setRoles(
     tx: Prisma.TransactionClient,
