@@ -16,6 +16,7 @@
         <li><a href="#compte">Se connecter, changer son mot de passe</a></li>
         <li><a href="#gerer">Pour gérer les réseaux</a></li>
         <li><a href="#comptes">Pour gérer les comptes</a></li>
+        <li v-if="parityEnabled"><a href="#journal">Voir le journal des actions</a></li>
         <li><a href="#roles">Qui peut faire quoi ?</a></li>
       </ul>
     </nav>
@@ -253,7 +254,7 @@
       <h2 id="journal-titre">Voir le journal des actions</h2>
       <p>Pour l'admin national seulement.</p>
       <ol>
-        <li>Cliquez sur « Journal » en haut de l'écran.</li>
+        <li>Cliquez sur « Journal » en haut de l'écran (dans le menu sur téléphone).</li>
         <li>
           Vous voyez les 1024 dernières actions, la plus récente d'abord, groupées par jour : heure,
           action, réseau ou compte concerné, auteur.

@@ -19,6 +19,9 @@
     NETWORK_UPDATED: 'Réseau modifié',
     NETWORK_DELETED: 'Réseau supprimé',
     MEMBERSHIP_UPDATED: 'Adhésion modifiée',
+    SUBGROUP_CREATED: 'Sous-groupe créé',
+    SUBGROUP_UPDATED: 'Sous-groupe modifié',
+    SUBGROUP_DELETED: 'Sous-groupe supprimé',
     REGION_OPENED: 'Région ouverte',
     REGION_CLOSED: 'Région fermée',
     REGION_ADMIN_ADDED: 'Admin régional ajouté',
@@ -35,10 +38,16 @@
       day: 'numeric',
       month: 'long',
       year: 'numeric',
+      timeZone: 'Europe/Paris',
     })
   const time = (iso: string) =>
-    new Date(iso).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })
+    new Date(iso).toLocaleTimeString('fr-FR', {
+      hour: '2-digit',
+      minute: '2-digit',
+      timeZone: 'Europe/Paris',
+    })
 
+  // Days and hours of Paris, whatever the browser's zone: the service is French.
   // Grouped by day, as in the current application (inventory A7). The back sends the newest first.
   const days = computed(() => {
     const groups: { day: string; entries: JournalEntryDto[] }[] = []
@@ -60,7 +69,10 @@
   }
 
   function targetText(entry: JournalEntryDto): string {
-    const kind = { Network: 'réseau', User: 'compte' }[entry.targetType ?? ''] ?? entry.targetType
+    const kind =
+      { Network: 'réseau', User: 'compte', NetworkSubgroup: 'sous-groupe' }[
+        entry.targetType ?? ''
+      ] ?? entry.targetType
     return `${kind} n° ${entry.targetId}`
   }
 
@@ -85,7 +97,9 @@
           ? 'Chargement...'
           : error
             ? ''
-            : `${entries.length} action${entries.length > 1 ? 's' : ''}`
+            : entries.length
+              ? `${entries.length} action${entries.length > 1 ? 's' : ''}`
+              : 'Aucune action'
       }}
     </p>
     <p v-if="error" role="alert" class="error">{{ error }}</p>

@@ -32,16 +32,17 @@ async function mountPage() {
 describe('PageJournal', () => {
   it('groups the actions by day and links the targets and the authors', async () => {
     vi.mocked(journalApi.latest).mockResolvedValue([
-      entry(4, '2026-12-19T15:30:00'),
-      entry(3, '2026-12-19T09:05:00', { action: 'NETWORK_DELETED', targetId: 8 }),
-      entry(2, '2026-12-18T10:00:00', { action: 'USER_CREATED', targetType: 'User', targetId: 9 }),
-      entry(1, '2026-12-18T08:00:00', {
+      entry(4, '2026-12-19T14:30:00Z'),
+      // 23:30 UTC on the 18th is already the 19th in Paris.
+      entry(3, '2026-12-18T23:30:00Z', { action: 'NETWORK_DELETED', targetId: 8 }),
+      entry(2, '2026-12-18T09:00:00Z', { action: 'USER_CREATED', targetType: 'User', targetId: 9 }),
+      entry(1, '2026-12-18T07:00:00Z', {
         action: 'LOGIN_FAILED',
         author: null,
         targetType: 'User',
         targetId: 9,
       }),
-      entry(0, '2026-12-17T08:00:00', { action: 'NEW_ACTION', targetType: null, targetId: null }),
+      entry(0, '2026-12-17T07:00:00Z', { action: 'NEW_ACTION', targetType: null, targetId: null }),
     ])
     const wrapper = await mountPage()
 
@@ -54,7 +55,7 @@ describe('PageJournal', () => {
     const items = wrapper.findAll('li').map((li) => li.text().replace(/\s+/g, ' '))
     expect(items).toEqual([
       '15:30, Réseau modifié : réseau n° 3. Auteur : Ana Martin.',
-      '09:05, Réseau supprimé : réseau n° 8. Auteur : Ana Martin.',
+      '00:30, Réseau supprimé : réseau n° 8. Auteur : Ana Martin.',
       '10:00, Compte créé : compte n° 9. Auteur : Ana Martin.',
       '08:00, Connexion refusée : compte n° 9. Auteur : compte supprimé ou inconnu.',
       '08:00, NEW_ACTION. Auteur : Ana Martin.',
@@ -70,6 +71,13 @@ describe('PageJournal', () => {
       ['compte n° 9', '/comptes/9'],
       ['Ana Martin', '/comptes/7'],
     ])
+  })
+
+  it('says when the log is empty', async () => {
+    vi.mocked(journalApi.latest).mockResolvedValue([])
+    const wrapper = await mountPage()
+    expect(wrapper.find('[role=status]').text()).toBe('Aucune action')
+    expect(wrapper.findAll('h2')).toHaveLength(0)
   })
 
   it('shows an error when the log does not load', async () => {
