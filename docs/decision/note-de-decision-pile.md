@@ -100,7 +100,7 @@ Ce que nous ne faisons pas : nous ne reprenons pas les données de l'application
 | ADR | Fiche qui écrit une décision technique et ses raisons (dossier `docs/adr/`). |
 | RGAA | Référentiel d'accessibilité pour les personnes handicapées. |
 | RGESN, NumÉcoDiag | Référentiel et outil de mesure de l'éco-conception. |
-| `scrypt` | Méthode qui protège les mots de passe de façon lente (on les « hache »), pour freiner les attaques. |
+| `scrypt` | Méthode qui protège les mots de passe de façon lente (on les « hache » : on les change en une suite illisible, impossible à remettre en clair), pour freiner les attaques. |
 
 ## Références
 
