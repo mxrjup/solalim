@@ -1,0 +1,91 @@
+import { afterEach, describe, expect, it } from 'vitest'
+import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
+import { defineComponent, h, ref } from 'vue'
+import BaseForm from '../BaseForm.vue'
+import ElementForm from '../ElementForm.vue'
+import { errorsByField } from '../fieldErrors'
+import PageSelector from '@/modules/network/components/PageSelector.vue'
+
+enableAutoUnmount(afterEach)
+
+describe('errorsByField', () => {
+  it('keeps each sentence "Title : text." by its title', () => {
+    expect([
+      ...errorsByField('Nom : champ obligatoire. Adresse e-mail : format invalide. Autre erreur.'),
+    ]).toEqual([
+      ['Nom', 'Nom : champ obligatoire.'],
+      ['Adresse e-mail', 'Adresse e-mail : format invalide.'],
+    ])
+  })
+})
+
+function mountForm(message: string) {
+  return mount(
+    defineComponent(() => () =>
+      h(
+        BaseForm,
+        {
+          title: 'Réseau',
+          action: async () => {
+            throw new Error(message)
+          },
+        },
+        () => [
+          h(ElementForm, { title: 'Nom', obligatory: true }),
+          h(ElementForm, { title: 'Description' }),
+        ],
+      ),
+    ),
+  )
+}
+
+describe('BaseForm', () => {
+  it('has a real heading and says what the star means', () => {
+    const wrapper = mountForm('')
+    expect(wrapper.find('h2').text()).toBe('Réseau')
+    expect(wrapper.text()).toContain('Les champs marqués d’un astérisque (*) sont obligatoires.')
+    expect(wrapper.find('label span[aria-hidden=true]').text()).toBe('*')
+  })
+
+  it('links an error of the API to its field (RGAA 11.10)', async () => {
+    const wrapper = mountForm('Nom : un réseau porte déjà ce nom.')
+    await wrapper.find('form').trigger('submit')
+    await flushPromises()
+
+    const [name, description] = wrapper.findAll('input')
+    const id = name!.attributes('aria-describedby')!
+    expect(name!.attributes('aria-invalid')).toBe('true')
+    expect(wrapper.find(`#${id}`).text()).toBe('Nom : un réseau porte déjà ce nom.')
+    expect(description!.attributes('aria-invalid')).toBeUndefined()
+    expect(wrapper.find('[role=alert]').text()).toBe('Nom : un réseau porte déjà ce nom.')
+  })
+})
+
+describe('PageSelector', () => {
+  it('keeps the focus in the pager when "Suivant" becomes disabled (RGAA 7.3)', async () => {
+    const hasNext = ref(true)
+    const wrapper = mount(
+      defineComponent(() => () => h(PageSelector, { page: 2, hasNext: hasNext.value })),
+      { attachTo: document.body },
+    )
+    const next = wrapper.findAll('button')[1]!.element
+    next.focus()
+    hasNext.value = false
+    await flushPromises()
+    expect(document.activeElement).toBe(wrapper.findAll('button')[0]!.element)
+  })
+
+  it('does not move a focus that is elsewhere', async () => {
+    const hasNext = ref(true)
+    mount(defineComponent(() => () => h(PageSelector, { page: 2, hasNext: hasNext.value })), {
+      attachTo: document.body,
+    })
+    const outside = document.createElement('input')
+    document.body.append(outside)
+    outside.focus()
+    hasNext.value = false
+    await flushPromises()
+    expect(document.activeElement).toBe(outside)
+    outside.remove()
+  })
+})

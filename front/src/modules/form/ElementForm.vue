@@ -1,7 +1,8 @@
 <script setup lang="ts">
-  import { useId } from 'vue'
+  import { computed, inject, useId } from 'vue'
+  import { FIELD_ERRORS } from './fieldErrors'
 
-  withDefaults(
+  const props = withDefaults(
     defineProps<{
       title: string
       type?: 'text' | 'email' | 'password' | 'file'
@@ -18,6 +19,10 @@
   const emit = defineEmits<{ (e: 'file-change', file: File | null): void }>()
 
   const inputId = useId()
+  const errorId = `${inputId}-error`
+  // The error of this field, sent by BaseForm: shown under the field and linked to it (RGAA 11.10).
+  const errors = inject(FIELD_ERRORS, new Map<string, string>())
+  const error = computed(() => errors.get(props.title))
 
   function onFileChange(event: Event) {
     emit('file-change', (event.target as HTMLInputElement).files?.[0] ?? null)
@@ -26,13 +31,17 @@
 
 <template>
   <div class="form-element">
-    <label :for="inputId">{{ title }}</label>
+    <label :for="inputId">
+      {{ title }}<span v-if="obligatory" aria-hidden="true"> *</span>
+    </label>
     <input
       v-if="type === 'file'"
       :id="inputId"
       type="file"
       :accept="accept"
       :required="obligatory"
+      :aria-invalid="error ? true : undefined"
+      :aria-describedby="error ? errorId : undefined"
       @change="onFileChange"
     />
     <input
@@ -42,7 +51,10 @@
       :type="type"
       :required="obligatory"
       :autocomplete="autocomplete"
+      :aria-invalid="error ? true : undefined"
+      :aria-describedby="error ? errorId : undefined"
     />
+    <p v-if="error" :id="errorId" class="field-error">{{ error }}</p>
   </div>
 </template>
 
@@ -58,6 +70,13 @@
     font-size: 1rem;
     border: 1px solid #ccc;
     border-radius: 12px;
+  }
+
+  .field-error {
+    margin: 0.2rem 0 0;
+    padding-left: 0.3rem;
+    color: #c00000;
+    font-weight: 600;
   }
 
   label {

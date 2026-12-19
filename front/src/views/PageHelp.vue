@@ -163,7 +163,11 @@
       <p>Attention : un réseau supprimé ne revient pas.</p>
 
       <h3>Si un message d'erreur s'affiche</h3>
-      <p>Lisez le message en rouge. Il dit quoi corriger, par exemple un champ obligatoire vide.</p>
+      <p>
+        Lisez le message en rouge. Il dit quoi corriger, par exemple un champ obligatoire vide. Le
+        message s'affiche aussi sous le champ à corriger. Les champs marqués d'un astérisque (*)
+        sont obligatoires.
+      </p>
     </section>
 
     <section id="comptes" aria-labelledby="comptes-titre">

@@ -1,5 +1,6 @@
 <script setup lang="ts">
-  import { ref } from 'vue'
+  import { provide, reactive, ref } from 'vue'
+  import { FIELD_ERRORS, errorsByField } from './fieldErrors'
 
   const props = defineProps<{
     title: string
@@ -11,15 +12,19 @@
 
   const message = ref('')
   const isSubmitting = ref(false)
+  const fieldErrors = reactive(new Map<string, string>())
+  provide(FIELD_ERRORS, fieldErrors)
 
   async function handleSubmit() {
     message.value = ''
+    fieldErrors.clear()
     isSubmitting.value = true
     try {
       await props.action()
     } catch (error: unknown) {
       message.value =
         error instanceof Error ? error.message : 'Une erreur est survenue lors de l’envoi.'
+      for (const [field, text] of errorsByField(message.value)) fieldErrors.set(field, text)
     } finally {
       isSubmitting.value = false
     }
@@ -28,7 +33,8 @@
 
 <template>
   <form @submit.prevent="handleSubmit" class="base-form">
-    <p class="title">{{ title }}</p>
+    <h2 class="title">{{ title }}</h2>
+    <p class="hint">Les champs marqués d’un astérisque (*) sont obligatoires.</p>
 
     <slot></slot>
 
@@ -64,6 +70,12 @@
     font-size: 1.7rem;
     font-weight: bold;
     color: var(--color-4);
+  }
+  .title {
+    margin: 0;
+  }
+  .hint {
+    margin: 0;
   }
   .error-msg {
     color: #c00000;

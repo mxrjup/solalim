@@ -153,7 +153,7 @@ describe('useNetworkStore', () => {
       mockedApi.update.mockRejectedValue(axiosError(400, ['name should not be empty', 'x']))
       const store = useNetworkStore()
 
-      await expect(store.addNetwork(new FormData())).rejects.toThrow('Un réseau porte déjà ce nom.')
+      await expect(store.addNetwork(new FormData())).rejects.toThrow('Nom : un réseau porte déjà ce nom.')
       // One unknown message: no English text, a generic French one.
       await expect(store.updateNetwork(1, new FormData())).rejects.toThrow(
         'Certaines données sont invalides. Vérifiez le formulaire.',
