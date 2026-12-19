@@ -21,6 +21,10 @@ const routes: RouteRecordRaw[] = [
     component: () => import('../views/PagePrivacy.vue'),
   },
   {
+    path: '/eco-conception',
+    component: () => import('../views/PageEcoDesign.vue'),
+  },
+  {
     path: '/aide',
     component: () => import('../views/PageHelp.vue'),
   },
@@ -60,6 +64,11 @@ const routes: RouteRecordRaw[] = [
     path: '/comptes/:id(\\d+)',
     component: () => import('../modules/user/views/PageUserForm.vue'),
     meta: { permission: 'manageUsers' },
+  },
+  {
+    path: '/journal',
+    component: () => import('../modules/journal/views/PageJournal.vue'),
+    meta: { parity: true, permission: 'readJournal' },
   },
   {
     path: '/connexion',
