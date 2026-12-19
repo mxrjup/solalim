@@ -13,14 +13,17 @@
       <dt>Pages évaluées</dt>
       <dd>Accueil, Réseaux, Fiche réseau, Carte, Connexion, Aide, Comptes</dd>
       <dt>Score NumÉcoDiag</dt>
-      <dd>57 % des critères applicables (ancienne application : 32 %)</dd>
+      <dd>59 % des critères applicables (ancienne application : 32 %)</dd>
       <dt>Prochaine évaluation</dt>
       <dd>Février 2027</dd>
     </dl>
 
     <h2>Nos engagements</h2>
     <ul>
-      <li>250 Ko compressés et 30 requêtes au plus par page (hors fond de carte).</li>
+      <li>
+        250 Ko compressés et 30 requêtes au plus par page (hors fond de carte), vérifiés par un test
+        automatique à chaque changement.
+      </li>
       <li>Aucune police téléchargée, aucune bibliothèque d'interface.</li>
       <li>Le code de chaque page est chargé seulement quand la page s'ouvre.</li>
       <li>

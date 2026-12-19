@@ -1,13 +1,13 @@
 # Éco-conception : NumÉcoDiag et déclaration RGESN
 
-Tâche T53 (#147), parties 1 et 2b. Mesure du 19 décembre 2026, sur la branche `development` plus cette PR. À refaire sur la version du MVP (12 février 2027).
+Tâche T53 (#147), parties 1, 2b et 2c. Mesure du 19 décembre 2026, sur la branche `development` plus cette PR. À refaire sur la version du MVP (12 février 2027).
 
 ## Résumé
 
 |                                                          | Application actuelle (début du PFE 2025)        | Nouvelle application (déc. 2026)                    |
 | -------------------------------------------------------- | ----------------------------------------------- | --------------------------------------------------- |
-| Score NumÉcoDiag                                         | 32 % (19 conformes sur 59 critères applicables) | **57 %** (36 conformes sur 63 critères applicables) |
-| Si l'hébergement final vaut celui d'OVHcloud (section 8) | —                                               | 73 % (46 sur 63)                                    |
+| Score NumÉcoDiag                                         | 32 % (19 conformes sur 59 critères applicables) | **59 %** (37 conformes sur 63 critères applicables) |
+| Si l'hébergement final vaut celui d'OVHcloud (section 8) | —                                               | 75 % (47 sur 63)                                    |
 
 - Formule : celle du fichier `docs/heritage/numecodiag-debut-pfe-2025.xlsx` : conformes / (79 − non applicables). « À évaluer » compte comme non conforme.
 - Écart à noter : `docs/heritage/README.md` et la note de décision citent 37 % pour l'application actuelle. Le fichier calcule 32 %. Le chiffre du fichier fait foi ici.
@@ -42,7 +42,7 @@ Depuis #274, nginx compresse les fichiers du front (gzip) : le poids transféré
 - 30 requêtes au plus par page, tuiles de carte non comptées.
 - Le plus gros poste commun : le fichier JS principal (`index-*.js`, 178 Ko brut, 68 Ko compressé). Toute nouvelle dépendance lourde est chargée à la demande (`import()`), comme Leaflet.
 
-La partie 2 de T53 ajoute ces mesures en CI (Playwright) et fait échouer la CI au-delà du budget.
+Contrôle à chaque PR : `front/e2e/page-weight.e2e.ts` (job `e2e` de la CI, aussi avec `npm run e2e:local`) mesure les 7 pages, la carte après le clic, et échoue au-delà du budget. Le poids est calculé par le test (gzip niveau 6 des fichiers texte), donc il ne dépend pas du serveur.
 
 ## Profils de matériel
 
@@ -72,7 +72,7 @@ C = conforme, NC = non conforme, NA = non applicable. La colonne « 2025 » repr
 | 1.8  | a-t-il au moins un référent identifié en écoconception numérique ?                                                                    | NC   | C         | Référent : Wassim Ben Nacef (domaine RGAA et RGESN du plan).                                                                   |
 | 1.9  | a-t-il identifié des indicateurs pour mesurer ses impacts environnementaux ?                                                          | NC   | C         | Indicateurs : poids transféré et nombre de requêtes par page (section « Mesures »).                                            |
 | 1.10 | s'est-il fixé des objectifs en matière de réduction ou de limitation de ses propres impacts environnementaux ?                        | NC   | C         | Objectifs chiffrés : budget par page (section « Budget »).                                                                     |
-| 1.11 | réalise-t-il régulièrement des revues pour s'assurer du respect de la réduction ou de la limitation de ses impacts environnementaux ? | NC   | NC        | Pas encore de revue automatique. Prévu : mesure par Playwright en CI (#147, partie 2).                                         |
+| 1.11 | réalise-t-il régulièrement des revues pour s'assurer du respect de la réduction ou de la limitation de ses impacts environnementaux ? | NC   | C         | Revue automatique à chaque PR : `front/e2e/page-weight.e2e.ts` (job `e2e` de la CI) fait échouer la CI au-delà du budget.      |
 | 1.12 | publie-t-il une déclaration ou une politique d'écoconception ?                                                                        | NC   | C         | Page « Écoconception » du site (`/eco-conception`), liée depuis le pied de page (#147, partie 2b).                             |
 
 ### 2. Spécifications
@@ -188,20 +188,20 @@ Champs de l'outil de déclaration (`docs/heritage/rgesn-2024-outil-declaration.x
 | Entité qui évalue           | Binôme du PFE Polytech Montpellier, pour le CIVAM Occitanie     |
 | Responsable de l'évaluation | Wassim Ben Nacef                                                |
 | Date                        | 19 décembre 2026                                                |
-| Score NumÉcoDiag            | 57 % (application actuelle : 32 %)                              |
+| Score NumÉcoDiag            | 59 % (application actuelle : 32 %)                              |
 | Prochaine évaluation        | Février 2027, sur la version du MVP en recette                  |
 
 Engagements : budget par page (ci-dessus), pas de police téléchargée, pas de bibliothèque d'interface, code chargé page par page, services tiers seulement sur la page qui en a besoin.
 
 ## Plan d'action
 
-| Action                                                   | Critères       | Pour             | Suivi                                            |
-| -------------------------------------------------------- | -------------- | ---------------- | ------------------------------------------------ |
-| Compresser les réponses (gzip) dans nginx                | 3.4, 6.4, 7.2  | Agent M          | Fait (#274)                                      |
-| Mesurer les pages en CI avec un budget                   | 1.11, 6.1, 6.2 | Agent W          | #147, partie 2 (après #263 ; `humain:ok` requis) |
-| Bouton « Afficher la carte » avant de charger les tuiles | 4.5            | Agent W          | Fait (#281)                                      |
-| Lier cette déclaration depuis le site (pied de page)     | 1.12           | Agent W          | Fait (#147, partie 2b)                           |
-| Réduire les images envoyées dans le navigateur           | 5.1, 5.2       | Agent W          | ADR 0008 (parité)                                |
-| Donner une durée au journal des actions                  | 7.3, 7.4       | Agent M          | À décider avec Sabine (RGPD)                     |
-| Tester sur un terminal de 5 ans                          | 1.5            | Wassim et Marius | Test humain du MVP (#151)                        |
-| Choisir l'hébergement et remplir la section 8            | 8.x, 3.3       | Marius           | #134                                             |
+| Action                                                   | Critères       | Pour             | Suivi                        |
+| -------------------------------------------------------- | -------------- | ---------------- | ---------------------------- |
+| Compresser les réponses (gzip) dans nginx                | 3.4, 6.4, 7.2  | Agent M          | Fait (#274)                  |
+| Mesurer les pages en CI avec un budget                   | 1.11, 6.1, 6.2 | Agent W          | Fait (#147, partie 2c)       |
+| Bouton « Afficher la carte » avant de charger les tuiles | 4.5            | Agent W          | Fait (#281)                  |
+| Lier cette déclaration depuis le site (pied de page)     | 1.12           | Agent W          | Fait (#147, partie 2b)       |
+| Réduire les images envoyées dans le navigateur           | 5.1, 5.2       | Agent W          | ADR 0008 (parité)            |
+| Donner une durée au journal des actions                  | 7.3, 7.4       | Agent M          | À décider avec Sabine (RGPD) |
+| Tester sur un terminal de 5 ans                          | 1.5            | Wassim et Marius | Test humain du MVP (#151)    |
+| Choisir l'hébergement et remplir la section 8            | 8.x, 3.3       | Marius           | #134                         |
