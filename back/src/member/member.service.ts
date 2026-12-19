@@ -114,6 +114,21 @@ export class MemberService {
           where: { networkId, userId, validUntil: null },
         });
         if (caller.globalRole !== 'NATIONAL_ADMIN') {
+          // Nobody gives themselves the buyer or candidate role: it would skip the answer of a manager
+          // and open the automatic validation (P04) to accomplices.
+          if (
+            userId === caller.id &&
+            ((dto.isBuyer ?? current?.isBuyer ?? false) !==
+              (current?.isBuyer ?? false) ||
+              (dto.isCandidate ?? current?.isCandidate ?? false) !==
+                (current?.isCandidate ?? false))
+          )
+            throw coded(
+              403,
+              'You cannot change your own buyer or candidate role',
+              'Forbidden',
+              'SELF_ACTION',
+            );
           // Only the national admin adds an account that is not yet a member (the others join by
           // candidacy, P04) and touches an admin or a stopped account: the answer holds personal data.
           if (!current) throw new NotFoundException('Account not found');

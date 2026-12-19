@@ -352,6 +352,27 @@ describe('Member routes (HTTP, real guards)', () => {
     });
   });
 
+  it.each([[{ isBuyer: true }], [{ isCandidate: true }]])(
+    'refuses that a non-national account gives itself %j (SELF_ACTION)',
+    async (body) => {
+      prisma.networkMembership.count.mockResolvedValue(1); // referent of the network
+      prisma.networkMembership.findFirst.mockResolvedValue(
+        row({ isReferent: true, isBuyer: false, isCandidate: false }),
+      );
+      const res = await call('put', '/network/2/member/7', 'NONE', body).expect(
+        403,
+      );
+      expect(res.body).toMatchObject({ code: 'SELF_ACTION' });
+      expect(prisma.networkMembership.create).not.toHaveBeenCalled();
+    },
+  );
+
+  it('lets the national admin change their own roles', async () => {
+    await call('put', '/network/2/member/7', 'NATIONAL_ADMIN', {
+      isBuyer: true,
+    }).expect(200);
+  });
+
   it.each([
     ['P2003', 404],
     ['P2025', 404],
