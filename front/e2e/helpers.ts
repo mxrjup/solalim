@@ -3,6 +3,8 @@ import { expect, type Page, type Route } from '@playwright/test'
 
 /** Password of the seeded accounts: SEED_PASSWORD of the e2e job in ci.yml and of local.mjs. */
 export const SEED_PASSWORD = process.env.SEED_PASSWORD ?? 'ci-seed-password-12'
+/** The login password field. Its label ends with a star once the field is required (ElementForm), and the regex accepts it with or without the star, and "Mot de passe actuel" must not match. */
+export const PASSWORD_FIELD = /^Mot de passe( \*)?$/
 export const NATIONAL_ADMIN = 'admin.national@example.org'
 
 /** Fails on any "serious" or "critical" axe violation (WCAG 2.1 A and AA rules, the base of the RGAA). */
@@ -19,7 +21,7 @@ export async function expectAccessible(page: Page) {
 export async function login(page: Page, email: string, password: string) {
   await page.goto('/connexion')
   await page.getByLabel('Adresse e-mail').fill(email)
-  await page.getByLabel('Mot de passe', { exact: true }).fill(password)
+  await page.getByLabel(PASSWORD_FIELD).fill(password)
   await page.getByRole('button', { name: 'Se connecter' }).click()
 }
 
