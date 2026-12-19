@@ -133,7 +133,7 @@ export class UserService {
           },
         });
         return created;
-      });
+      }, TRANSACTION_OPTIONS);
     } catch (error) {
       // P2003: a network was deleted between the check and the write.
       throw (
@@ -271,6 +271,14 @@ export class UserService {
         );
         // Up to 400 membership writes: more than the default 5 s.
       }, TRANSACTION_OPTIONS)
+      .catch((error: unknown) => {
+        // P2003: a region or a network was deleted between the check and the write.
+        throw prismaCode(error) === 'P2003'
+          ? new BadRequestException([
+              'regionIds and referentNetworkIds must only contain existing items',
+            ])
+          : error;
+      })
       .catch(notFoundIfGone);
   }
 

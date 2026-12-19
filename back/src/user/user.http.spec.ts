@@ -177,6 +177,15 @@ describe('User routes (HTTP, real guards)', () => {
     });
   });
 
+  it('gives a regional admin an account of their perimeter, looked up with their scope', async () => {
+    const res = await get('/user/12', 'REGIONAL_ADMIN').expect(200);
+    expect((res.body as { id: number }).id).toBe(12);
+    const where = arg<{ where: { AND: unknown[] } }>(prisma.user.findFirst)
+      .where.AND;
+    expect(where[0]).toEqual({ id: 12 });
+    expect(where).toHaveLength(2);
+  });
+
   it('answers 404 for an account outside the perimeter', async () => {
     prisma.user.findFirst.mockResolvedValue(null);
     await get('/user/12', 'REGIONAL_ADMIN').expect(404);
@@ -376,6 +385,16 @@ describe('User routes (HTTP, real guards)', () => {
         409,
       );
       expect((res.body as Body).code).toBe('SELF_ACTION');
+    });
+
+    it('answers 400 when a region or a network is deleted during the write', async () => {
+      prisma.user.update.mockRejectedValueOnce(
+        new Prisma.PrismaClientKnownRequestError('fk', {
+          code: 'P2003',
+          clientVersion: 'test',
+        }),
+      );
+      await put('NATIONAL_ADMIN', { firstName: 'Zoé' }).expect(400);
     });
 
     it('answers 400 for unknown regions or networks, 404 if the account vanishes, never 500', async () => {
