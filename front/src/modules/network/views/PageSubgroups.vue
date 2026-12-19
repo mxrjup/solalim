@@ -157,7 +157,7 @@
         Réessayer
       </CustomButton>
       <template v-if="loaded">
-        <h2>Liste</h2>
+        <h2>Sous-groupes existants</h2>
         <p v-if="!subgroups.length">Ce réseau n'a pas de sous-groupe.</p>
         <ul v-else class="list">
           <li v-for="subgroup in subgroups" :key="subgroup.id" class="item">
@@ -202,13 +202,15 @@
             v-model="newName"
             required
             aria-required="true"
+            aria-describedby="nouveau-nom-aide"
             maxlength="100"
             autocomplete="off"
           />
           <CustomButton variant="green" type="submit">Ajouter</CustomButton>
         </form>
-        <p class="hint">
-          100 caractères au plus. Deux sous-groupes d'un réseau ont des noms différents.
+        <p id="nouveau-nom-aide" class="hint">
+          * : champ obligatoire. 100 caractères au plus. Deux sous-groupes d'un réseau ont des noms
+          différents.
         </p>
       </template>
 
