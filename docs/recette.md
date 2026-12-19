@@ -8,7 +8,7 @@ But : mettre une version de Solalim sur le serveur de recette et vérifier qu'el
 - [ ] Le nom de domaine pointe vers le serveur.
 - [ ] HTTPS marche devant nginx (`installation.md`, section 2).
 - [ ] Le dépôt est cloné sur le serveur.
-- [ ] `.env` est rempli à partir de `.env.example` (`installation.md`, section 3). `APP_ORIGIN` vaut l'adresse exacte, en `https`. `COOKIE_SECURE=true`. `FEATURE_PARITE=false` et `VITE_FEATURE_PARITE=false` avant la version 1.0.0. `SEED_PASSWORD` est absent.
+- [ ] `.env` est rempli à partir de `.env.example` (`installation.md`, section 3). `APP_ORIGIN` vaut l'adresse exacte, en `https`. `COOKIE_SECURE=true` (la ligne est en commentaire dans le modèle : l'activer). `FEATURE_PARITE=false` et `VITE_FEATURE_PARITE=false` avant la version 1.0.0. `SEED_PASSWORD` est absent.
 - [ ] Les mots de passe de `.env` sont longs et uniques. `.env` n'est lisible que par son propriétaire (`chmod 600 .env`).
 - [ ] La sauvegarde de nuit est planifiée (`make backup` dans `cron`) et `backups/` est copié hors du serveur.
 
@@ -26,7 +26,7 @@ La commande fait, dans l'ordre :
 4. Construire les images, lancer les conteneurs, attendre leurs contrôles de santé.
 5. Vérifier que `http://localhost:<HTTP_PORT>/api/health` répond 200.
 
-En cas d'échec, elle affiche le retour arrière : revenir à la version d'avant (`git checkout <commit affiché>`, puis `make build-prod start-prod`). Si une migration a tourné, restaurer aussi la sauvegarde (`make restore`, `installation.md`, section 7).
+En cas d'échec, elle affiche le retour arrière : revenir à la version d'avant (`git checkout <commit affiché>`, puis `make build-prod start-prod`). Si une migration a tourné, restaurer aussi la sauvegarde faite au début du déploiement : `make restore DB=backups/db-<date>.dump MINIO=backups/minio-<date>.tar` (`installation.md`, section 7).
 
 Premier déploiement seulement : charger les communes, créer le premier admin national, et si besoin le jeu d'essai (`installation.md`, section 5).
 

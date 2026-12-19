@@ -86,8 +86,9 @@ deploy:
 	@test -n "$(REF)" || { echo "Usage : make deploy REF=v1.0.0"; exit 1; }
 	@test -f .env || { echo "Fichier .env absent (modèle : .env.example)."; exit 1; }
 	@test -z "$$(git status --porcelain --untracked-files=no)" || { echo "Des fichiers suivis sont modifiés : déploiement refusé."; exit 1; }
-	@if [ -n "$$($(COMPOSE) ps -q solalim-db)" ]; then $(MAKE) --no-print-directory backup; else echo "Pile arrêtée : pas de sauvegarde (premier déploiement)."; fi
+	@if [ -n "$$($(COMPOSE) ps -q --status running solalim-db)" ]; then $(MAKE) --no-print-directory backup; else echo "Pile arrêtée : pas de sauvegarde (premier déploiement)."; fi
 	@git fetch --tags origin
+	@git rev-parse -q --verify "$(REF)^{commit}" >/dev/null || { echo "Version inconnue : $(REF). Rien n'a changé."; exit 1; }
 	@prev=$$(git rev-parse HEAD) && git checkout -q --detach "$(REF)" && echo "Version : $(REF) (avant : $$prev)" && \
 	port=$$(sed -n 's/^HTTP_PORT=//p' .env | tr -d '"\r') && \
 	{ $(COMPOSE) build && $(COMPOSE) up -d --wait && curl -fsS --retry 5 --retry-delay 2 --retry-all-errors "http://localhost:$$port/api/health" >/dev/null; } || \
