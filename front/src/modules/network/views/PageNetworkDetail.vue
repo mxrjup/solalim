@@ -1,5 +1,5 @@
 <script setup lang="ts">
-  import { onMounted, ref } from 'vue'
+  import { computed, onMounted, ref } from 'vue'
   import { useRoute, useRouter } from 'vue-router'
   import { storeToRefs } from 'pinia'
   import CustomButton from '@/modules/basic/CustomButton.vue'
@@ -14,6 +14,14 @@
   const auth = useAuthStore()
   const { currentNetwork, isLoading, error } = storeToRefs(store)
   const id = Number(useRoute().params.id)
+  // Directory (P23): managers, and members with a role other than candidate. The back checks it again.
+  const seesDirectory = computed(
+    () =>
+      can(auth.user, 'editNetwork', id, currentNetwork.value?.commune?.region.code ?? null) ||
+      !!auth.user?.memberships.some(
+        (m) => m.networkId === id && m.roles.some((r) => r !== 'CANDIDATE'),
+      ),
+  )
   const deleteError = ref('')
   const isDeleting = ref(false)
   // Native modal dialog: the browser makes the rest of the page inert (focus stays inside) and Escape closes it.
@@ -100,6 +108,13 @@
           :to="`/network/${currentNetwork.id}/membres`"
         >
           Membres
+        </CustomButton>
+        <CustomButton
+          v-if="parityEnabled && seesDirectory"
+          variant="white"
+          :to="`/network/${currentNetwork.id}/annuaire`"
+        >
+          Annuaire
         </CustomButton>
         <CustomButton
           v-if="can(auth.user, 'deleteNetwork', id, currentNetwork.commune?.region.code ?? null)"

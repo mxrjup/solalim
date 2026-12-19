@@ -17,6 +17,7 @@
         <li><a href="#gerer">Pour gérer les réseaux</a></li>
         <li v-if="parityEnabled"><a href="#sous-groupes">Gérer les sous-groupes</a></li>
         <li v-if="parityEnabled"><a href="#membres">Gérer les membres d'un réseau</a></li>
+        <li v-if="parityEnabled"><a href="#annuaire">Voir l'annuaire d'un réseau</a></li>
         <li><a href="#comptes">Pour gérer les comptes</a></li>
         <li v-if="parityEnabled"><a href="#journal">Voir le journal des actions</a></li>
         <li><a href="#roles">Qui peut faire quoi ?</a></li>
@@ -237,6 +238,24 @@
           Vous ne pouvez pas changer vous-même votre rôle acheteur ou candidat. Seul l'admin
           national change un compte arrêté ou un compte admin.
         </li>
+      </ol>
+    </section>
+
+    <section v-if="parityEnabled" id="annuaire" aria-labelledby="annuaire-titre">
+      <h2 id="annuaire-titre">Voir l'annuaire d'un réseau</h2>
+      <p>Pour les membres du réseau et pour ceux qui le gèrent.</p>
+      <ol>
+        <li>Ouvrez le réseau, puis cliquez sur « Annuaire ».</li>
+        <li>
+          Un membre voit les référents et les producteurs du réseau, et les régulateurs de son
+          sous-groupe. Il ne voit pas les autres acheteurs.
+        </li>
+        <li>
+          Le référent, l'admin de la région et l'admin national voient tous les membres. Ils peuvent
+          choisir un sous-groupe, puis cliquer sur « Afficher ».
+        </li>
+        <li>Cliquez sur une adresse e-mail ou un numéro pour écrire ou appeler.</li>
+        <li>Un candidat voit l'annuaire quand le réseau l'a accepté.</li>
       </ol>
     </section>
 
