@@ -7,5 +7,6 @@ import { MemberService } from './member.service';
   imports: [AuthModule],
   controllers: [MemberController],
   providers: [MemberService],
+  exports: [MemberService],
 })
 export class MemberModule {}

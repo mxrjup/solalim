@@ -56,6 +56,18 @@ const concurrent = () =>
     'CONCURRENT_CHANGE',
   );
 
+/** Maps the database errors of a membership write: a concurrent change 409, something deleted meanwhile 404. */
+export function membershipWriteError(error: unknown): unknown {
+  if (error instanceof Prisma.PrismaClientKnownRequestError) {
+    // Two requests at once opened the same membership: the partial unique index refused the second.
+    if (error.code === 'P2002') return concurrent();
+    // The network, the account or the sub-group was deleted between the check and the write.
+    if (error.code === 'P2003' || error.code === 'P2025')
+      return new NotFoundException('Network or account not found');
+  }
+  return error;
+}
+
 /**
  * Members of a network and their roles (P08, inventory G13 and A4). Managers: referent of the
  * network, regional admin of its region, national admin. A change closes the current membership
@@ -113,66 +125,7 @@ export class MemberService {
               code: 'FORBIDDEN',
             });
         }
-        const next = {
-          isBuyer: dto.isBuyer ?? current?.isBuyer ?? false,
-          isCandidate: dto.isCandidate ?? current?.isCandidate ?? false,
-          isProducer: dto.isProducer ?? current?.isProducer ?? false,
-          isReferent: dto.isReferent ?? current?.isReferent ?? false,
-          isRegulator: dto.isRegulator ?? current?.isRegulator ?? false,
-          subgroupId:
-            dto.subgroupId === undefined
-              ? (current?.subgroupId ?? null)
-              : dto.subgroupId,
-        };
-        const any = FLAGS.some((f) => next[f]);
-        // Nobody keeps a sub-group without a role: the answer stays the same as an absent row.
-        if (!any) next.subgroupId = null;
-        if (next.isRegulator && next.subgroupId === null)
-          throw new BadRequestException(
-            'subgroupId is required for a regulator',
-          );
-        if (
-          next.subgroupId !== null &&
-          !(await tx.networkSubgroup.count({
-            where: { id: next.subgroupId, networkId },
-          }))
-        )
-          throw new BadRequestException(
-            'subgroupId must be a subgroup of this network',
-          );
-
-        const changed = FLAGS.filter(
-          (f) => next[f] !== (current?.[f] ?? false),
-        );
-        const moved = next.subgroupId !== (current?.subgroupId ?? null);
-        if (changed.length || moved) {
-          const now = new Date();
-          if (current) {
-            // Only if still current: a request that closed it meanwhile must not be overwritten.
-            const { count } = await tx.networkMembership.updateMany({
-              where: { id: current.id, validUntil: null },
-              data: { validUntil: now },
-            });
-            if (count !== 1) throw concurrent();
-          }
-          if (any)
-            await tx.networkMembership.create({
-              data: { userId, networkId, ...next, validFrom: now },
-            });
-          // Role names only: the person is `targetId`, never in `details` (ADR 0005, section 8).
-          await tx.journalEntry.create({
-            data: {
-              action: 'MEMBERSHIP_UPDATED',
-              authorId: caller.id,
-              targetType: 'User',
-              targetId: userId,
-              details: {
-                networkId,
-                changed: [...changed, ...(moved ? ['subgroupId'] : [])],
-              },
-            },
-          });
-        }
+        await this.setRoles(tx, caller.id, networkId, userId, dto, current);
         const after = await tx.networkMembership.findFirst({
           where: { networkId, userId, validUntil: null },
           include: { user: userSelect },
@@ -192,14 +145,77 @@ export class MemberService {
             };
       });
     } catch (error) {
-      if (error instanceof Prisma.PrismaClientKnownRequestError) {
-        // Two requests at once opened the same membership: the partial unique index refused the second.
-        if (error.code === 'P2002') throw concurrent();
-        // The network, the account or the sub-group was deleted between the check and the write.
-        if (error.code === 'P2003' || error.code === 'P2025')
-          throw new NotFoundException('Network or account not found');
+      throw membershipWriteError(error);
+    }
+  }
+
+  /**
+   * Writes the new roles of `userId` in the network, in the caller's transaction. No change: nothing
+   * is written. All roles off: the membership ends. Shared with the candidacy routes (P04).
+   */
+  async setRoles(
+    tx: Prisma.TransactionClient,
+    authorId: number,
+    networkId: number,
+    userId: number,
+    dto: MemberRequestDto,
+    current: Prisma.NetworkMembershipGetPayload<object> | null,
+  ): Promise<void> {
+    const next = {
+      isBuyer: dto.isBuyer ?? current?.isBuyer ?? false,
+      isCandidate: dto.isCandidate ?? current?.isCandidate ?? false,
+      isProducer: dto.isProducer ?? current?.isProducer ?? false,
+      isReferent: dto.isReferent ?? current?.isReferent ?? false,
+      isRegulator: dto.isRegulator ?? current?.isRegulator ?? false,
+      subgroupId:
+        dto.subgroupId === undefined
+          ? (current?.subgroupId ?? null)
+          : dto.subgroupId,
+    };
+    const any = FLAGS.some((f) => next[f]);
+    // Nobody keeps a sub-group without a role: the answer stays the same as an absent row.
+    if (!any) next.subgroupId = null;
+    if (next.isRegulator && next.subgroupId === null)
+      throw new BadRequestException('subgroupId is required for a regulator');
+    if (
+      next.subgroupId !== null &&
+      !(await tx.networkSubgroup.count({
+        where: { id: next.subgroupId, networkId },
+      }))
+    )
+      throw new BadRequestException(
+        'subgroupId must be a subgroup of this network',
+      );
+
+    const changed = FLAGS.filter((f) => next[f] !== (current?.[f] ?? false));
+    const moved = next.subgroupId !== (current?.subgroupId ?? null);
+    if (changed.length || moved) {
+      const now = new Date();
+      if (current) {
+        // Only if still current: a request that closed it meanwhile must not be overwritten.
+        const { count } = await tx.networkMembership.updateMany({
+          where: { id: current.id, validUntil: null },
+          data: { validUntil: now },
+        });
+        if (count !== 1) throw concurrent();
       }
-      throw error;
+      if (any)
+        await tx.networkMembership.create({
+          data: { userId, networkId, ...next, validFrom: now },
+        });
+      // Role names only: the person is `targetId`, never in `details` (ADR 0005, section 8).
+      await tx.journalEntry.create({
+        data: {
+          action: 'MEMBERSHIP_UPDATED',
+          authorId,
+          targetType: 'User',
+          targetId: userId,
+          details: {
+            networkId,
+            changed: [...changed, ...(moved ? ['subgroupId'] : [])],
+          },
+        },
+      });
     }
   }
 
