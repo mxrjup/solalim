@@ -18,7 +18,11 @@ describe('Candidacy routes (HTTP, real guards)', () => {
   let app: INestApplication<App>;
   let parity = true;
   const prisma = {
-    network: { findFirst: jest.fn(), updateMany: jest.fn() },
+    network: {
+      findFirst: jest.fn(),
+      findUnique: jest.fn(),
+      updateMany: jest.fn(),
+    },
     commune: { count: jest.fn() },
     user: { count: jest.fn() },
     networkSubgroup: { count: jest.fn() },
@@ -91,6 +95,7 @@ describe('Candidacy routes (HTTP, real guards)', () => {
       communeId: 9,
       autoValidate: false,
     });
+    prisma.network.findUnique.mockResolvedValue({ autoValidate: false });
     prisma.commune.count.mockResolvedValue(0);
     prisma.user.count.mockResolvedValue(1);
     prisma.networkSubgroup.count.mockResolvedValue(1);
@@ -152,11 +157,7 @@ describe('Candidacy routes (HTTP, real guards)', () => {
     });
 
     it('makes a buyer at once when the network validates by itself and the account was accepted elsewhere', async () => {
-      prisma.network.findFirst.mockResolvedValue({
-        id: 2,
-        communeId: 9,
-        autoValidate: true,
-      });
+      prisma.network.findUnique.mockResolvedValue({ autoValidate: true });
       prisma.networkMembership.count.mockResolvedValue(1);
       const res = await call('post', '/network/2/candidacy', 'NONE').expect(
         200,
@@ -176,11 +177,20 @@ describe('Candidacy routes (HTTP, real guards)', () => {
     });
 
     it('keeps a candidacy when the account was never accepted elsewhere', async () => {
+      prisma.network.findUnique.mockResolvedValue({ autoValidate: true });
+      const res = await call('post', '/network/2/candidacy', 'NONE').expect(
+        200,
+      );
+      expect(res.body).toEqual({ status: 'CANDIDATE' });
+    });
+
+    it('reads the automatic validation inside the transaction: switched off meanwhile, a candidate only', async () => {
       prisma.network.findFirst.mockResolvedValue({
         id: 2,
         communeId: 9,
         autoValidate: true,
       });
+      prisma.networkMembership.count.mockResolvedValue(1);
       const res = await call('post', '/network/2/candidacy', 'NONE').expect(
         200,
       );
@@ -310,6 +320,19 @@ describe('Candidacy routes (HTTP, real guards)', () => {
       );
     });
 
+    it('adds the networks of the regions of a regional admin', async () => {
+      prisma.networkMembership.findMany.mockResolvedValue([]);
+      await call('get', '/candidacy', 'REGIONAL_ADMIN').expect(200);
+      const { where } = (
+        prisma.networkMembership.findMany.mock.calls as [
+          { where: { network: { OR: object[] } } },
+        ][]
+      )[0][0];
+      expect(where.network.OR).toContainEqual({
+        commune: { region: { admins: { some: { userId: 7 } } } },
+      });
+    });
+
     it('adds the whole scope of an admin', async () => {
       prisma.networkMembership.findMany.mockResolvedValue([]);
       await call('get', '/candidacy', 'NATIONAL_ADMIN').expect(200);
@@ -364,6 +387,27 @@ describe('Candidacy routes (HTTP, real guards)', () => {
       expect(prisma.networkMembership.create).not.toHaveBeenCalled();
     });
 
+    it('lets the referent of this network and the admin of its region answer, not others', async () => {
+      prisma.networkMembership.findFirst.mockResolvedValue(
+        row({ userId: 12, isCandidate: true }),
+      );
+      // Referent of another network, or admin of another region: the right check finds nothing.
+      await answer('NONE', true).expect(403);
+      await answer('REGIONAL_ADMIN', true).expect(403);
+      expect(prisma.networkMembership.create).not.toHaveBeenCalled();
+      prisma.networkMembership.count.mockResolvedValue(1);
+      await answer('NONE', true).expect(204);
+      prisma.networkMembership.count.mockResolvedValue(0);
+      prisma.commune.count.mockResolvedValue(1);
+      await answer('REGIONAL_ADMIN', true).expect(204);
+      expect(prisma.commune.count).toHaveBeenCalledWith({
+        where: {
+          id: 9,
+          region: { admins: { some: { userId: 7 } } },
+        },
+      });
+    });
+
     it('answers 404 when the account has no pending candidacy, 400 for a bad body', async () => {
       await answer('NATIONAL_ADMIN', true).expect(404);
       await call('put', '/network/2/candidacy/12', 'NATIONAL_ADMIN', {
@@ -394,6 +438,19 @@ describe('Candidacy routes (HTTP, real guards)', () => {
       prisma.network.updateMany.mockResolvedValue({ count: 0 });
       await set('NATIONAL_ADMIN', { autoValidate: true }).expect(204);
       expect(prisma.journalEntry.create).not.toHaveBeenCalled();
+    });
+
+    it('lets the referent of this network and the admin of its region set it, not others', async () => {
+      prisma.network.updateMany.mockResolvedValue({ count: 1 });
+      await set('NONE', { autoValidate: true }).expect(403);
+      await set('REGIONAL_ADMIN', { autoValidate: true }).expect(403);
+      expect(prisma.network.updateMany).not.toHaveBeenCalled();
+      prisma.networkMembership.count.mockResolvedValue(1);
+      await set('NONE', { autoValidate: true }).expect(204);
+      prisma.networkMembership.count.mockResolvedValue(0);
+      prisma.commune.count.mockResolvedValue(1);
+      await set('REGIONAL_ADMIN', { autoValidate: true }).expect(204);
+      expect(prisma.network.updateMany).toHaveBeenCalledTimes(2);
     });
 
     it('is for managers only and needs a boolean', async () => {

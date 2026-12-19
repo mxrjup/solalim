@@ -29,7 +29,7 @@ export class CandidacyService {
     caller: AuthUser,
     networkId: number,
   ): Promise<CandidacyStatusDto> {
-    const network = await this.visible(caller, networkId);
+    await this.visible(caller, networkId);
     return this.write(() =>
       this.prisma.$transaction(async (tx) => {
         const current = await this.current(tx, networkId, caller.id);
@@ -41,8 +41,13 @@ export class CandidacyService {
             'ALREADY_MEMBER',
           );
         if (current?.isCandidate) return { status: 'CANDIDATE' as const };
+        // Read in the transaction: an immediate membership must not slip in just after the option was switched off.
+        const fresh = await tx.network.findUnique({
+          where: { id: networkId },
+          select: { autoValidate: true },
+        });
         const acceptedElsewhere =
-          network.autoValidate &&
+          !!fresh?.autoValidate &&
           (await tx.networkMembership.count({
             where: {
               userId: caller.id,
