@@ -41,7 +41,7 @@ export class JournalService implements OnModuleInit, OnModuleDestroy {
   /** Deletes the entries older than 12 months. A failure is logged and never stops the back. */
   async purge(now = new Date()): Promise<void> {
     const limit = new Date(now);
-    limit.setMonth(limit.getMonth() - RETENTION_MONTHS);
+    limit.setUTCMonth(limit.getUTCMonth() - RETENTION_MONTHS);
     try {
       const { count } = await this.prisma.journalEntry.deleteMany({
         where: { createdAt: { lt: limit } },
