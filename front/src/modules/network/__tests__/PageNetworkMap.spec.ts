@@ -53,6 +53,10 @@ describe('PageNetworkMap', () => {
     expect(L.tileLayer).toHaveBeenCalledOnce()
     expect(wrapper.find('button').exists()).toBe(false)
     expect(document.activeElement).toBe(wrapper.find('.map').element)
+
+    const map = vi.mocked(L.map).mock.results[0]!.value as { remove: () => void }
+    wrapper.unmount()
+    expect(map.remove).toHaveBeenCalledOnce()
   })
 
   it('lists the same networks as the map and escapes names in popups', async () => {
