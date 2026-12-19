@@ -16,6 +16,9 @@ describe('errorsByField', () => {
       ['Nom', 'Nom : champ obligatoire.'],
       ['Adresse e-mail', 'Adresse e-mail : format invalide.'],
     ])
+    expect(errorsByField('Image : trop lourde : 5 Mo au plus.').get('Image')).toBe(
+      'Image : trop lourde : 5 Mo au plus.',
+    )
   })
 })
 
@@ -33,6 +36,7 @@ function mountForm(message: string) {
         () => [
           h(ElementForm, { title: 'Nom', obligatory: true }),
           h(ElementForm, { title: 'Description' }),
+          h(ElementForm, { title: 'Image (JPEG, PNG ou WebP, 5 Mo au plus)', type: 'file' }),
         ],
       ),
     ),
@@ -58,6 +62,13 @@ describe('BaseForm', () => {
     expect(wrapper.find(`#${id}`).text()).toBe('Nom : un réseau porte déjà ce nom.')
     expect(description!.attributes('aria-invalid')).toBeUndefined()
     expect(wrapper.find('[role=alert]').text()).toBe('Nom : un réseau porte déjà ce nom.')
+  })
+
+  it('finds the field of a title with a hint in brackets', async () => {
+    const wrapper = mountForm('Image : champ obligatoire.')
+    await wrapper.find('form').trigger('submit')
+    await flushPromises()
+    expect(wrapper.find('input[type=file]').attributes('aria-invalid')).toBe('true')
   })
 })
 

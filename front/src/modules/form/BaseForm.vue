@@ -70,8 +70,6 @@
     font-size: 1.7rem;
     font-weight: bold;
     color: var(--color-4);
-  }
-  .title {
     margin: 0;
   }
   .hint {

@@ -22,7 +22,8 @@
   const errorId = `${inputId}-error`
   // The error of this field, sent by BaseForm: shown under the field and linked to it (RGAA 11.10).
   const errors = inject(FIELD_ERRORS, new Map<string, string>())
-  const error = computed(() => errors.get(props.title))
+  // A title may add a hint in brackets: « Image (JPEG, PNG ou WebP, 5 Mo au plus) ».
+  const error = computed(() => errors.get(props.title.split(' (')[0]!))
 
   function onFileChange(event: Event) {
     emit('file-change', (event.target as HTMLInputElement).files?.[0] ?? null)
