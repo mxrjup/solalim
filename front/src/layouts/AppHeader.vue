@@ -3,6 +3,7 @@
   import { useRouter } from 'vue-router'
   import { useAuthStore } from '@/modules/auth/store'
   import { can } from '@/modules/auth/permissions'
+  import { parityEnabled } from '@/config/features'
   import RouterButton from './RouterButton.vue'
 
   const isMenuOpen = ref(false)
@@ -58,6 +59,9 @@
         <template v-else>
           <RouterButton v-if="can(auth.user, 'manageUsers')" to="/comptes" img=""
             >Comptes</RouterButton
+          >
+          <RouterButton v-if="parityEnabled && can(auth.user, 'readJournal')" to="/journal" img=""
+            >Journal</RouterButton
           >
           <RouterButton to="/mot-de-passe" img="">Mon mot de passe</RouterButton>
           <button type="button" class="logout" @click="logout">Déconnexion</button>

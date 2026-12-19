@@ -1,3 +1,7 @@
+<script setup lang="ts">
+  import { parityEnabled } from '@/config/features'
+</script>
+
 <template>
   <div class="help">
     <h1>Aide</h1>
@@ -12,6 +16,7 @@
         <li><a href="#compte">Se connecter, changer son mot de passe</a></li>
         <li><a href="#gerer">Pour gérer les réseaux</a></li>
         <li><a href="#comptes">Pour gérer les comptes</a></li>
+        <li v-if="parityEnabled"><a href="#journal">Voir le journal des actions</a></li>
         <li><a href="#roles">Qui peut faire quoi ?</a></li>
       </ul>
     </nav>
@@ -74,6 +79,13 @@
         </li>
         <li>Pour revenir, cliquez sur « Retour à la liste ».</li>
       </ol>
+
+      <h3>Savoir comment le site limite son impact sur l'environnement</h3>
+      <p>
+        En bas de chaque page, cliquez sur « Écoconception ». La page
+        <RouterLink to="/eco-conception">Écoconception</RouterLink> donne le score du site et nos
+        engagements.
+      </p>
     </section>
 
     <section id="compte" aria-labelledby="compte-titre">
@@ -224,12 +236,14 @@
       </p>
 
       <h3>Désactiver, remettre un mot de passe, supprimer</h3>
-      <p>Ces boutons sont sous le formulaire du compte. Ils ne s'affichent pas pour votre compte.</p>
+      <p>
+        Ces boutons sont sous le formulaire du compte. Ils ne s'affichent pas pour votre compte.
+      </p>
       <ul>
         <li>
-          <strong>Désactiver le compte</strong> : la personne ne peut plus se connecter. Vous
-          pouvez la réactiver ensuite. Un compte désactivé par un admin national est réactivé par un
-          admin national.
+          <strong>Désactiver le compte</strong> : la personne ne peut plus se connecter. Vous pouvez
+          la réactiver ensuite. Un compte désactivé par un admin national est réactivé par un admin
+          national.
         </li>
         <li>
           <strong>Remettre un mot de passe temporaire</strong> : un nouveau mot de passe s'affiche
@@ -241,6 +255,19 @@
           Pour arrêter un compte sans le perdre, désactivez-le.
         </li>
       </ul>
+    </section>
+
+    <section v-if="parityEnabled" id="journal" aria-labelledby="journal-titre">
+      <h2 id="journal-titre">Voir le journal des actions</h2>
+      <p>Pour l'admin national seulement.</p>
+      <ol>
+        <li>Cliquez sur « Journal » en haut de l'écran (dans le menu sur téléphone).</li>
+        <li>
+          Vous voyez les 1024 dernières actions, la plus récente d'abord, groupées par jour : heure,
+          action, réseau ou compte concerné, auteur.
+        </li>
+        <li>Cliquez sur un réseau ou un compte pour l'ouvrir.</li>
+      </ol>
     </section>
 
     <section id="roles" aria-labelledby="roles-titre">

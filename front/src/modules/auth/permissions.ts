@@ -2,7 +2,7 @@ import type { AuthMeDto } from './types/AuthMeDto'
 
 /** What a page or a button needs (ADR 0005, section 7). The back checks it again on each call. */
 export type Permission =
-  'session' | 'createNetwork' | 'editNetwork' | 'deleteNetwork' | 'manageUsers'
+  'session' | 'createNetwork' | 'editNetwork' | 'deleteNetwork' | 'manageUsers' | 'readJournal'
 
 declare module 'vue-router' {
   interface RouteMeta {
@@ -25,6 +25,8 @@ export function can(
   if (!user) return false
   if (permission === 'session') return true
   if (user.globalRole === 'NATIONAL_ADMIN') return true
+  // The action log is national only (ADR 0005, section 8).
+  if (permission === 'readJournal') return false
   const referent =
     permission === 'editNetwork' &&
     user.memberships.some((m) => m.networkId === networkId && m.roles.includes('REFERENT'))
