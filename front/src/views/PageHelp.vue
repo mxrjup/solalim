@@ -15,6 +15,7 @@
         <li><a href="#tout-le-monde">Pour tout le monde</a></li>
         <li><a href="#compte">Se connecter, changer son mot de passe</a></li>
         <li><a href="#gerer">Pour gérer les réseaux</a></li>
+        <li v-if="parityEnabled"><a href="#sous-groupes">Gérer les sous-groupes</a></li>
         <li><a href="#comptes">Pour gérer les comptes</a></li>
         <li v-if="parityEnabled"><a href="#journal">Voir le journal des actions</a></li>
         <li><a href="#roles">Qui peut faire quoi ?</a></li>
@@ -185,6 +186,30 @@
         message s'affiche aussi sous le champ à corriger. Les champs marqués d'un astérisque (*)
         sont obligatoires.
       </p>
+    </section>
+
+    <section v-if="parityEnabled" id="sous-groupes" aria-labelledby="sous-groupes-titre">
+      <h2 id="sous-groupes-titre">Gérer les sous-groupes</h2>
+      <p>
+        Un sous-groupe est une partie d'un réseau, souvent un lieu de retrait. Il est facultatif.
+        Pour le référent du réseau, l'admin de sa région et l'admin national.
+      </p>
+      <ol>
+        <li>Ouvrez le réseau, puis cliquez sur « Sous-groupes ».</li>
+        <li>
+          Pour ajouter : tapez le nom (100 caractères au plus), puis cliquez sur « Ajouter ». Deux
+          sous-groupes d'un réseau ont des noms différents.
+        </li>
+        <li>
+          Pour renommer : cliquez sur « Renommer », changez le nom, puis cliquez sur « Enregistrer
+          ».
+        </li>
+        <li>
+          Pour supprimer : cliquez sur « Supprimer », puis sur « Supprimer définitivement ». Un
+          sous-groupe qui a encore des membres ne peut pas être supprimé : changez d'abord ses
+          membres de sous-groupe.
+        </li>
+      </ol>
     </section>
 
     <section id="comptes" aria-labelledby="comptes-titre">
