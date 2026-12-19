@@ -31,7 +31,7 @@ export interface MembershipDto {
   networkId: number;
   networkName: string;
   roles: MembershipRole[];
-  /** Sub-group of the membership (P02, ADR 0008): always set for a regulator. */
+  /** Sub-group of the membership (P02, ADR 0008). Required for a regulator: the check comes with the member routes (P08). */
   subgroupId: number | null;
   validFrom: string;
 }
