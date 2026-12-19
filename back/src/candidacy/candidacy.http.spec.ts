@@ -20,6 +20,7 @@ describe('Candidacy routes (HTTP, real guards)', () => {
   const prisma = {
     network: { findFirst: jest.fn(), updateMany: jest.fn() },
     commune: { count: jest.fn() },
+    user: { count: jest.fn() },
     networkSubgroup: { count: jest.fn() },
     networkMembership: {
       count: jest.fn(),
@@ -91,6 +92,7 @@ describe('Candidacy routes (HTTP, real guards)', () => {
       autoValidate: false,
     });
     prisma.commune.count.mockResolvedValue(0);
+    prisma.user.count.mockResolvedValue(1);
     prisma.networkSubgroup.count.mockResolvedValue(1);
     prisma.networkMembership.count.mockResolvedValue(0);
     prisma.networkMembership.findFirst.mockResolvedValue(null);
@@ -164,7 +166,12 @@ describe('Candidacy routes (HTTP, real guards)', () => {
         expect.objectContaining({ isBuyer: true, isCandidate: false }),
       ]);
       expect(prisma.networkMembership.count).toHaveBeenCalledWith({
-        where: { userId: 7, isBuyer: true, networkId: { not: 2 } },
+        where: {
+          userId: 7,
+          isBuyer: true,
+          validUntil: null,
+          networkId: { not: 2 },
+        },
       });
     });
 
@@ -201,6 +208,14 @@ describe('Candidacy routes (HTTP, real guards)', () => {
     it('answers 404 for a network the account cannot see', async () => {
       prisma.network.findFirst.mockResolvedValue(null);
       await call('post', '/network/2/candidacy', 'NONE').expect(404);
+    });
+
+    it('can still withdraw from a network that became hidden', async () => {
+      prisma.network.findFirst.mockResolvedValue(null);
+      prisma.networkMembership.findFirst.mockResolvedValue(
+        row({ isCandidate: true }),
+      );
+      await call('delete', '/network/2/candidacy', 'NONE').expect(204);
     });
   });
 
@@ -325,6 +340,21 @@ describe('Candidacy routes (HTTP, real guards)', () => {
       ]);
       prisma.networkMembership.create.mockClear();
       await answer('NATIONAL_ADMIN', false).expect(204);
+      expect(prisma.networkMembership.create).not.toHaveBeenCalled();
+    });
+
+    it("refuses to answer one's own candidacy and a stopped account", async () => {
+      const own = await call(
+        'put',
+        '/network/2/candidacy/7',
+        'NATIONAL_ADMIN',
+        {
+          accept: true,
+        },
+      ).expect(403);
+      expect(own.body).toMatchObject({ code: 'SELF_ACTION' });
+      prisma.user.count.mockResolvedValue(0);
+      await answer('NATIONAL_ADMIN', true).expect(404);
       expect(prisma.networkMembership.create).not.toHaveBeenCalled();
     });
 

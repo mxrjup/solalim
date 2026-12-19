@@ -47,6 +47,8 @@ export class CandidacyService {
             where: {
               userId: caller.id,
               isBuyer: true,
+              // Current memberships only: someone who left or was removed goes through a manager again.
+              validUntil: null,
               networkId: { not: networkId },
             },
           })) > 0;
@@ -67,9 +69,8 @@ export class CandidacyService {
     );
   }
 
-  /** C3. Withdraws a pending candidacy: 404 if there is none. */
+  /** C3. Withdraws a pending candidacy: 404 if there is none. Allowed on a network that became hidden: one can always take back one's own data. */
   async cancel(caller: AuthUser, networkId: number): Promise<void> {
-    await this.visible(caller, networkId);
     await this.change(
       caller.id,
       networkId,
@@ -82,12 +83,17 @@ export class CandidacyService {
 
   /** C4. Stops being a buyer, a candidate or a regulator of the network. A referent or producer role stays. */
   async leave(caller: AuthUser, networkId: number): Promise<void> {
-    await this.visible(caller, networkId);
     await this.change(
       caller.id,
       networkId,
       caller.id,
-      { isBuyer: false, isCandidate: false, isRegulator: false },
+      {
+        isBuyer: false,
+        isCandidate: false,
+        isRegulator: false,
+        // No ghost sub-group on a row that stays for a referent or producer role.
+        subgroupId: null,
+      },
       (c) => !!c && (c.isBuyer || c.isCandidate || c.isRegulator),
       'You are not a member of this network',
     );
@@ -140,6 +146,19 @@ export class CandidacyService {
     accept: boolean,
   ): Promise<void> {
     await this.members.managed(caller, networkId);
+    // Nobody validates their own candidacy: it would let a manager open the automatic validation to accomplices.
+    if (userId === caller.id)
+      throw coded(
+        403,
+        'You cannot answer your own candidacy',
+        'Forbidden',
+        'SELF_ACTION',
+      );
+    // A stopped account is not in the list (pending) and cannot be accepted either.
+    if (
+      !(await this.prisma.user.count({ where: { id: userId, active: true } }))
+    )
+      throw new NotFoundException('No pending candidacy');
     await this.change(
       caller.id,
       networkId,
