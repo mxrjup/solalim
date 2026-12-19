@@ -48,7 +48,7 @@ describe('App', () => {
     expect(wrapper.find('nav button.logout').text()).toBe('Déconnexion')
   })
 
-  it.each(['/', '/network', '/privacy'])(
+  it.each(['/', '/network', '/privacy', '/eco-conception'])(
     'shows the help button on %s, outside the menu',
     async (path) => {
       const router = createRouter()

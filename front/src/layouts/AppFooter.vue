@@ -29,6 +29,7 @@
     </div>
     <nav class="right-footer-content" aria-label="Pied de page">
       <RouterLink to="/privacy"><p>Politique de Confidentialité</p></RouterLink>
+      <RouterLink to="/eco-conception"><p>Écoconception</p></RouterLink>
     </nav>
   </footer>
 </template>
@@ -72,6 +73,7 @@
 
   .right-footer-content {
     display: flex;
+    flex-wrap: wrap;
     gap: 1.5rem;
   }
 
