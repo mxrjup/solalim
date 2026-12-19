@@ -1,4 +1,4 @@
-import { IsBoolean, IsInt, IsOptional, Min } from 'class-validator';
+import { IsBoolean, IsInt, IsOptional, Max, Min } from 'class-validator';
 import type { MembershipRole } from '../../auth/auth.types';
 
 /**
@@ -29,6 +29,7 @@ export class MemberRequestDto {
   @IsOptional()
   @IsInt()
   @Min(1)
+  @Max(2147483647)
   subgroupId?: number | null;
 }
 

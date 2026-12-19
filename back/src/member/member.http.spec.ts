@@ -26,7 +26,7 @@ describe('Member routes (HTTP, real guards)', () => {
       count: jest.fn(),
       findMany: jest.fn(),
       findFirst: jest.fn(),
-      update: jest.fn(),
+      updateMany: jest.fn(),
       create: jest.fn(),
     },
     journalEntry: { create: jest.fn() },
@@ -40,6 +40,7 @@ describe('Member routes (HTTP, real guards)', () => {
     email: 'lea@example.org',
     phone: null,
     active: true,
+    globalRole: 'NONE',
   };
   const row = (roles: object = {}) => ({
     id: 40,
@@ -103,6 +104,7 @@ describe('Member routes (HTTP, real guards)', () => {
       row({ isBuyer: true }),
     ]);
     prisma.networkMembership.findFirst.mockResolvedValue(null);
+    prisma.networkMembership.updateMany.mockResolvedValue({ count: 1 });
   });
 
   const call = (
@@ -174,8 +176,8 @@ describe('Member routes (HTTP, real guards)', () => {
       userId: 12,
       roles: ['BUYER', 'PRODUCER'],
     });
-    expect(prisma.networkMembership.update).toHaveBeenCalledWith({
-      where: { id: 40 },
+    expect(prisma.networkMembership.updateMany).toHaveBeenCalledWith({
+      where: { id: 40, validUntil: null },
       data: { validUntil: expect.any(Date) as Date },
     });
     expect(prisma.networkMembership.create).toHaveBeenCalledWith({
@@ -204,7 +206,7 @@ describe('Member routes (HTTP, real guards)', () => {
       row({ isBuyer: true }),
     );
     await put('NATIONAL_ADMIN', { isBuyer: true }).expect(200);
-    expect(prisma.networkMembership.update).not.toHaveBeenCalled();
+    expect(prisma.networkMembership.updateMany).not.toHaveBeenCalled();
     expect(prisma.networkMembership.create).not.toHaveBeenCalled();
     expect(prisma.journalEntry.create).not.toHaveBeenCalled();
   });
@@ -219,7 +221,7 @@ describe('Member routes (HTTP, real guards)', () => {
       subgroupId: null,
       validFrom: null,
     });
-    expect(prisma.networkMembership.update).toHaveBeenCalledTimes(1);
+    expect(prisma.networkMembership.updateMany).toHaveBeenCalledTimes(1);
     expect(prisma.networkMembership.create).not.toHaveBeenCalled();
   });
 
@@ -262,9 +264,62 @@ describe('Member routes (HTTP, real guards)', () => {
     [{ isBuyer: 'yes' }],
     [{ subgroupId: 0 }],
     [{ subgroupId: 'a' }],
+    [{ subgroupId: 2 ** 31 }],
     [{ userId: 3 }],
   ])('refuses %j with 400', async (body) => {
     await put('NATIONAL_ADMIN', body).expect(400);
+    expect(prisma.networkMembership.create).not.toHaveBeenCalled();
+  });
+
+  it('lets a referent act only on a stopped-free, non-admin account that is already a member', async () => {
+    prisma.networkMembership.count.mockResolvedValue(1); // the caller is referent of the network
+    // Not a member yet: 404, and the answer holds no data about the account.
+    await put('NONE', { isBuyer: true }).expect(404);
+    // An admin account or a stopped one: 403.
+    prisma.networkMembership.findFirst.mockResolvedValue(
+      row({ isBuyer: true }),
+    );
+    prisma.user.findUnique.mockResolvedValue({
+      ...person,
+      globalRole: 'NATIONAL_ADMIN',
+    });
+    await put('NONE', { isProducer: true }).expect(403);
+    prisma.user.findUnique.mockResolvedValue({ ...person, active: false });
+    await put('NONE', { isProducer: true }).expect(403);
+    expect(prisma.networkMembership.create).not.toHaveBeenCalled();
+    // A plain member: allowed.
+    prisma.user.findUnique.mockResolvedValue(person);
+    prisma.networkMembership.findFirst.mockResolvedValue(
+      row({ isBuyer: true }),
+    );
+    await put('NONE', { isProducer: true }).expect(200);
+    expect(prisma.networkMembership.create).toHaveBeenCalledTimes(1);
+  });
+
+  it('lets a regional admin of the region manage a member, and leave a sub-group with null', async () => {
+    prisma.commune.count.mockResolvedValue(1); // the network is in their region
+    prisma.networkMembership.findFirst
+      .mockResolvedValueOnce(row({ isBuyer: true, subgroupId: 5 }))
+      .mockResolvedValueOnce(row({ isBuyer: true }));
+    const res = await put('REGIONAL_ADMIN', { subgroupId: null }).expect(200);
+    expect(res.body).toMatchObject({ roles: ['BUYER'], subgroupId: null });
+    expect(prisma.networkMembership.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({ subgroupId: null }) as object,
+    });
+    expect(journaled()).toEqual([
+      expect.objectContaining({
+        details: { networkId: 2, changed: ['subgroupId'] },
+      }),
+    ]);
+  });
+
+  it('answers 409 when the row was closed by another request meanwhile', async () => {
+    prisma.networkMembership.findFirst.mockResolvedValue(
+      row({ isBuyer: true }),
+    );
+    prisma.networkMembership.updateMany.mockResolvedValue({ count: 0 });
+    const res = await put('NATIONAL_ADMIN', { isBuyer: false }).expect(409);
+    expect(res.body).toMatchObject({ code: 'CONCURRENT_CHANGE' });
     expect(prisma.networkMembership.create).not.toHaveBeenCalled();
   });
 

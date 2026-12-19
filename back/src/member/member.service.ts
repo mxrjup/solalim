@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ForbiddenException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
@@ -27,6 +28,7 @@ const userSelect = {
     email: true,
     phone: true,
     active: true,
+    globalRole: true,
   },
 } as const;
 
@@ -45,6 +47,14 @@ const toDto = (m: Row): MemberDto => ({
   subgroupId: m.subgroupId,
   validFrom: m.validFrom.toISOString(),
 });
+
+const concurrent = () =>
+  coded(
+    409,
+    'The membership changed meanwhile, try again',
+    'Conflict',
+    'CONCURRENT_CHANGE',
+  );
 
 /**
  * Members of a network and their roles (P08, inventory G13 and A4). Managers: referent of the
@@ -91,6 +101,18 @@ export class MemberService {
         const current = await tx.networkMembership.findFirst({
           where: { networkId, userId, validUntil: null },
         });
+        if (caller.globalRole !== 'NATIONAL_ADMIN') {
+          // Only the national admin adds an account that is not yet a member (the others join by
+          // candidacy, P04) and touches an admin or a stopped account: the answer holds personal data.
+          if (!current) throw new NotFoundException('Account not found');
+          if (person.globalRole !== 'NONE' || !person.active)
+            throw new ForbiddenException({
+              statusCode: 403,
+              error: 'Forbidden',
+              message: 'Forbidden',
+              code: 'FORBIDDEN',
+            });
+        }
         const next = {
           isBuyer: dto.isBuyer ?? current?.isBuyer ?? false,
           isCandidate: dto.isCandidate ?? current?.isCandidate ?? false,
@@ -125,11 +147,14 @@ export class MemberService {
         const moved = next.subgroupId !== (current?.subgroupId ?? null);
         if (changed.length || moved) {
           const now = new Date();
-          if (current)
-            await tx.networkMembership.update({
-              where: { id: current.id },
+          if (current) {
+            // Only if still current: a request that closed it meanwhile must not be overwritten.
+            const { count } = await tx.networkMembership.updateMany({
+              where: { id: current.id, validUntil: null },
               data: { validUntil: now },
             });
+            if (count !== 1) throw concurrent();
+          }
           if (any)
             await tx.networkMembership.create({
               data: { userId, networkId, ...next, validFrom: now },
@@ -148,12 +173,12 @@ export class MemberService {
             },
           });
         }
-        const now = await tx.networkMembership.findFirst({
+        const after = await tx.networkMembership.findFirst({
           where: { networkId, userId, validUntil: null },
           include: { user: userSelect },
         });
-        return now
-          ? toDto(now)
+        return after
+          ? toDto(after)
           : {
               userId: person.id,
               firstName: person.firstName,
@@ -169,13 +194,7 @@ export class MemberService {
     } catch (error) {
       if (error instanceof Prisma.PrismaClientKnownRequestError) {
         // Two requests at once opened the same membership: the partial unique index refused the second.
-        if (error.code === 'P2002')
-          throw coded(
-            409,
-            'The membership changed meanwhile, try again',
-            'Conflict',
-            'CONCURRENT_CHANGE',
-          );
+        if (error.code === 'P2002') throw concurrent();
         // The network, the account or the sub-group was deleted between the check and the write.
         if (error.code === 'P2003' || error.code === 'P2025')
           throw new NotFoundException('Network or account not found');

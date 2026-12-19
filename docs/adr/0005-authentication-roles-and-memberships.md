@@ -62,7 +62,7 @@ Deux niveaux.
 - **historisée** : une modification ferme la ligne en cours (`validUntil = maintenant`) et en crée une nouvelle. L'adhésion courante est celle dont `validUntil` est `NULL`. Une modification sans changement n'ouvre pas de nouvelle ligne ; retirer le dernier rôle ferme la ligne sans en rouvrir. Une contrainte unique partielle garantit au plus une ligne courante par utilisateur et réseau ;
 - `subgroupId` (facultatif) est ajouté avec les sous-groupes, à l'étape parité (P02). Le MVP n'utilise que `isReferent`.
 
-Le MVP crée des admins nationaux, des admins régionaux et des référents (R8). Les rôles acheteur, candidat, producteur et régulateur existent dans le modèle dès T11, mais aucune route ne les donne avant la parité : il n'y aura donc pas de migration cassante.
+Le MVP crée des admins nationaux, des admins régionaux et des référents (R8). Les rôles acheteur, candidat, producteur et régulateur existent dans le modèle dès T11, mais aucune route ne les donne avant la parité (P08, `PUT /network/:id/member/:userId`, ADR 0008) : il n'y aura donc pas de migration cassante.
 
 Alternatives pour le modèle : voir « Alternatives écartées ».
 
