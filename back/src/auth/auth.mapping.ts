@@ -22,6 +22,7 @@ export const toMembershipDto = (m: {
   isProducer: boolean;
   isReferent: boolean;
   isRegulator: boolean;
+  subgroupId: number | null;
   validFrom: Date;
 }): MembershipDto => ({
   networkId: m.networkId,
@@ -37,5 +38,6 @@ export const toMembershipDto = (m: {
   )
     .filter(([on]) => on)
     .map(([, role]) => role),
+  subgroupId: m.subgroupId,
   validFrom: m.validFrom.toISOString(),
 });

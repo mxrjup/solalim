@@ -31,6 +31,8 @@ export interface MembershipDto {
   networkId: number;
   networkName: string;
   roles: MembershipRole[];
+  /** Sub-group of the membership (P02, ADR 0008): always set for a regulator. */
+  subgroupId: number | null;
   validFrom: string;
 }
 

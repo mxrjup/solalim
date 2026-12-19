@@ -536,6 +536,35 @@ describe('User routes (HTTP, real guards)', () => {
       ]);
     });
 
+    it('keeps the sub-group of a regulator when the row is reopened', async () => {
+      const at = new Date('2027-01-01T00:00:00Z');
+      prisma.networkMembership.findMany.mockResolvedValue([
+        {
+          id: 1,
+          networkId: 2,
+          isBuyer: false,
+          isCandidate: false,
+          isProducer: false,
+          isReferent: false,
+          isRegulator: true,
+          subgroupId: 5,
+          validFrom: at,
+        },
+      ]);
+      prisma.network.count.mockResolvedValueOnce(1);
+      await put('NATIONAL_ADMIN', { referentNetworkIds: [2] }).expect(200);
+      const opened = (
+        prisma.networkMembership.create.mock.calls as unknown[][]
+      ).map(([call]) => (call as { data: object }).data);
+      expect(opened).toEqual([
+        expect.objectContaining({
+          isReferent: true,
+          isRegulator: true,
+          subgroupId: 5,
+        }),
+      ]);
+    });
+
     it('asks a regional admin for referent networks of their regions, never an empty list', async () => {
       expect(
         (
