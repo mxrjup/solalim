@@ -807,6 +807,26 @@ describe('Authentication (HTTP)', () => {
       ]);
     });
 
+    it('writes the end of the support under the admin name on logout', async () => {
+      prisma.db.users.push(admin(), target());
+      await post('/auth/logout', support()).expect(204);
+      expect(prisma.db.sessions).toEqual([]);
+      expect(prisma.db.journal).toMatchObject([
+        { action: 'IMPERSONATION_ENDED', authorId: 1, targetId: 2 },
+      ]);
+    });
+
+    it('lets the admin leave even if the account got a temporary password', async () => {
+      prisma.db.users.push(
+        admin(),
+        target({
+          mustChangePassword: true,
+          temporaryPasswordExpiresAt: hoursAhead(24),
+        }),
+      );
+      await post('/auth/impersonate/stop', support()).expect(200);
+    });
+
     it('has nothing to stop in a normal session', async () => {
       prisma.db.users.push(admin());
       const res = await post('/auth/impersonate/stop', session()).expect(409);
