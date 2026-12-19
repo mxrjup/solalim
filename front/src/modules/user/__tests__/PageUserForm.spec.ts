@@ -157,7 +157,9 @@ describe('PageUserForm, create', () => {
     )
     await wrapper.find('form').trigger('submit')
     await flushPromises()
-    expect(wrapper.find('[role=alert]').text()).toBe('Un compte utilise déjà cette adresse e-mail.')
+    expect(wrapper.find('[role=alert]').text()).toBe(
+      'Adresse e-mail : un compte utilise déjà cette adresse.',
+    )
 
     vi.mocked(userApi.create).mockRejectedValueOnce(
       error(['regionIds should not be empty for a regional admin']),

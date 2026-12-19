@@ -100,7 +100,8 @@
     } catch (e) {
       throw new Error(
         apiErrorMessage(e, 'Impossible d’enregistrer le compte.', {
-          EMAIL_TAKEN: 'Un compte utilise déjà cette adresse e-mail.',
+          // "Adresse e-mail : …" links the message to the field (BaseForm, #268).
+          EMAIL_TAKEN: 'Adresse e-mail : un compte utilise déjà cette adresse.',
           LAST_NATIONAL_ADMIN: 'C’est le dernier admin national : son rôle ne peut pas changer.',
           CONCURRENT_CHANGE: 'Le compte a changé entre-temps. Rechargez la page, puis réessayez.',
         }),
