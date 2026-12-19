@@ -243,6 +243,15 @@ export class AuthService {
     const session = await this.prisma.session.findUnique({ where: { id } });
     if (!session) return;
     await this.prisma.session.deleteMany({ where: { id } });
+    // Leaving a support session is the end of the support, written under the admin's name.
+    if (session.impersonatorId) {
+      await this.journal.write('IMPERSONATION_ENDED', {
+        authorId: session.impersonatorId,
+        targetType: 'User',
+        targetId: session.userId,
+      });
+      return;
+    }
     await this.journal.write('LOGOUT', { authorId: session.userId });
   }
 

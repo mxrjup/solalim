@@ -8,7 +8,6 @@ import { Reflector } from '@nestjs/core';
 import type { Request } from 'express';
 import {
   ALLOW_PASSWORD_CHANGE,
-  ALLOW_WHEN_IMPERSONATING,
   CHECKS_RIGHTS,
   IS_PUBLIC,
 } from './public.decorator';
@@ -28,12 +27,9 @@ export class WriteRightsGuard implements CanActivate {
     const { method } = context.switchToHttp().getRequest<Request>();
     if (!WRITE_METHODS.has(method)) return true;
     const targets = [context.getHandler(), context.getClass()];
-    const marked = [
-      IS_PUBLIC,
-      ALLOW_PASSWORD_CHANGE,
-      CHECKS_RIGHTS,
-      ALLOW_WHEN_IMPERSONATING,
-    ].some((key) => this.reflector.getAllAndOverride<boolean>(key, targets));
+    const marked = [IS_PUBLIC, ALLOW_PASSWORD_CHANGE, CHECKS_RIGHTS].some(
+      (key) => this.reflector.getAllAndOverride<boolean>(key, targets),
+    );
     if (!marked)
       throw new ForbiddenException({
         statusCode: 403,

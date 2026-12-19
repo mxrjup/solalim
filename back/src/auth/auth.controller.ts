@@ -107,7 +107,9 @@ export class AuthController {
   /** Support (ADR 0005, section 9): national admin only, read only, one hour. Hidden until the parity release. */
   @Parity()
   @Post('impersonate/stop')
+  @ChecksRights()
   @AllowWhenImpersonating()
+  @AllowPasswordChange()
   @HttpCode(200)
   async stopImpersonation(
     @CurrentUser() user: AuthUser,
