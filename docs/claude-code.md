@@ -71,6 +71,8 @@ npm run e2e:local                                       # Node 24 ; environ 15 s
 
 Le script `front/e2e/local.mjs` : démarre un PostgreSQL jetable (binaires `initdb` et `pg_ctl`, version 16 ou plus ; `PG_BIN` donne leur dossier si besoin ; en `root` il utilise l'utilisateur `postgres`), construit et lance le back avec migrations, communes et seed, construit le front, le sert avec un petit proxy (le rôle de nginx), lance Playwright, puis arrête tout. On peut passer des options à Playwright : `npm run e2e:local -- --grep "carte"`.
 
+Retour plus rapide, sans back ni base : `npm run e2e:mock` lance seulement les tests `*.mock.e2e.ts`, contre une API simulée (`page.route`). Choix et règles (axe-core, comptes du seed) : ADR 0006.
+
 Le stockage des images est remplacé par un dossier (`E2E_FAKE_STORAGE_DIR`, défini par le script). Cette variable est **refusée si `NODE_ENV=production`** et n'est dans aucun fichier compose : elle ne sert jamais en recette. Les tests écrits pour la CI (`front/e2e/*.e2e.ts`) tournent donc sans changement dans les deux modes. Limites : pas d'image de départ (le seed ne peut pas l'envoyer à MinIO), pas de HTTPS, pas d'en-têtes nginx.
 
 ## Subagents de revue (`.claude/agents/`)

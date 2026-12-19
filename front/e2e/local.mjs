@@ -129,7 +129,7 @@ try {
     MINIO_BUCKET: 'network',
     MINIO_PUBLIC_URL: '/image',
     E2E_FAKE_STORAGE_DIR: images,
-    SEED_PASSWORD: 'e2e-seed-password-12',
+    SEED_PASSWORD: 'ci-seed-password-12',
     UV_THREADPOOL_SIZE: '8',
   }
   const back = { cwd: join(root, 'back'), env }
