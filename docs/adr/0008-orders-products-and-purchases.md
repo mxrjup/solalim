@@ -75,6 +75,7 @@ Champs : `id`, `networkId` (nullable : `NULL` = message à tout le monde), `auth
 - Message d'un réseau : référent, producteur du réseau, admin régional du périmètre, admin national. Message à tout le monde : admin national seulement.
 - Modifier ou supprimer : l'auteur s'il a encore le droit d'écrire dans ce réseau, un gestionnaire du réseau, ou l'admin national.
 - Les messages s'affichent avec les commandes ouvertes (C5) : messages généraux et messages de mes réseaux.
+- Contrat de `GET /message` (P22, fixé par la PR) : session obligatoire. Sans filtre : messages à tout le monde et messages des réseaux où le compte a une adhésion en cours. Avec `?networkId=N` : messages de ce réseau et messages à tout le monde, réservé aux membres et aux gestionnaires du réseau (404 si le réseau n'est pas visible, 403 sinon). Les plus récents d'abord (`createdAt`, puis `id`), 100 au plus (pas de pagination). `POST /message` prend `{ networkId: number | null, title, text }` ; `PUT /message/:id` prend `{ title, text }` (le réseau d'un message ne change jamais). Réponses : `MessageDto` (dates ISO 8601) ; `DELETE` répond 204.
 
 ### 6. Journal
 
