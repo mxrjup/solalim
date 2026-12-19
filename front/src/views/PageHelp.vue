@@ -51,6 +51,10 @@
       <ol>
         <li>Cliquez sur « Carte » en haut de l'écran.</li>
         <li>
+          Cliquez sur « Afficher la carte ». Les fonds de plan viennent d'OpenStreetMap, un service
+          externe : ils ne se chargent qu'après ce clic.
+        </li>
+        <li>
           Chaque point est un réseau. Cliquez sur un point pour voir son nom et ouvrir sa fiche.
         </li>
         <li>
