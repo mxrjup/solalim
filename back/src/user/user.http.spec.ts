@@ -536,6 +536,76 @@ describe('User routes (HTTP, real guards)', () => {
       ]);
     });
 
+    it('keeps the sub-group of a regulator when the row is reopened', async () => {
+      const at = new Date('2027-01-01T00:00:00Z');
+      prisma.networkMembership.findMany.mockResolvedValue([
+        {
+          id: 1,
+          networkId: 2,
+          isBuyer: false,
+          isCandidate: false,
+          isProducer: false,
+          isReferent: false,
+          isRegulator: true,
+          subgroupId: 5,
+          validFrom: at,
+        },
+      ]);
+      prisma.network.count.mockResolvedValueOnce(1);
+      await put('NATIONAL_ADMIN', { referentNetworkIds: [2] }).expect(200);
+      const opened = (
+        prisma.networkMembership.create.mock.calls as unknown[][]
+      ).map(([call]) => (call as { data: object }).data);
+      expect(opened).toEqual([
+        expect.objectContaining({
+          isReferent: true,
+          isRegulator: true,
+          subgroupId: 5,
+        }),
+      ]);
+    });
+
+    it('keeps the sub-group of a regulator who stops being referent, and null stays null', async () => {
+      const at = new Date('2027-01-01T00:00:00Z');
+      const row = (
+        id: number,
+        networkId: number,
+        subgroupId: number | null,
+      ) => ({
+        id,
+        networkId,
+        isBuyer: false,
+        isCandidate: false,
+        isProducer: false,
+        isReferent: true,
+        isRegulator: true,
+        subgroupId,
+        validFrom: at,
+      });
+      prisma.networkMembership.findMany.mockResolvedValue([
+        row(1, 2, 5),
+        row(2, 3, null),
+      ]);
+      prisma.network.count.mockResolvedValueOnce(1);
+      await put('NATIONAL_ADMIN', { referentNetworkIds: [4] }).expect(200);
+      const opened = (
+        prisma.networkMembership.create.mock.calls as unknown[][]
+      ).map(([call]) => (call as { data: object }).data);
+      expect(opened).toEqual([
+        expect.objectContaining({ networkId: 4, subgroupId: null }),
+        expect.objectContaining({
+          networkId: 2,
+          isReferent: false,
+          subgroupId: 5,
+        }),
+        expect.objectContaining({
+          networkId: 3,
+          isReferent: false,
+          subgroupId: null,
+        }),
+      ]);
+    });
+
     it('asks a regional admin for referent networks of their regions, never an empty list', async () => {
       expect(
         (

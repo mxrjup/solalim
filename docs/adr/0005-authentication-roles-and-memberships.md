@@ -114,7 +114,7 @@ type MembershipRole = 'BUYER' | 'CANDIDATE' | 'PRODUCER' | 'REFERENT' | 'REGULAT
 
 interface RegionDto { id: number; code: string; name: string; open: boolean; openedAt: string | null }   // code = code INSEE de la région
 
-interface MembershipDto { networkId: number; networkName: string; roles: MembershipRole[]; validFrom: string }
+interface MembershipDto { networkId: number; networkName: string; roles: MembershipRole[]; subgroupId: number | null; validFrom: string }
 
 interface AuthMeDto {            // GET /auth/me et réponse de POST /auth/login
   id: number

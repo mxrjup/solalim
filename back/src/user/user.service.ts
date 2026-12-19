@@ -525,6 +525,8 @@ export class UserService {
             isProducer: next.isProducer ?? false,
             isReferent,
             isRegulator: next.isRegulator ?? false,
+            // A regulator keeps their sub-group when a referent change reopens the row (ADR 0008, section 1).
+            subgroupId: next.subgroupId ?? null,
             validFrom: now,
           },
         });
