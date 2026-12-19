@@ -2,7 +2,8 @@ name: Claude
 
 # Repond aux commentaires "@claude" (issues et PR).
 # Necessite : le secret CLAUDE_CODE_OAUTH_TOKEN (claude setup-token) et l'App GitHub Claude sur ce depot.
-# Seuls les utilisateurs avec acces Write peuvent le declencher (comportement par defaut de l'action).
+# Depot public : seuls OWNER, MEMBER et COLLABORATOR (author_association) peuvent le declencher.
+# Le job ne demarre meme pas pour un inconnu : le jeton d'abonnement reste hors de portee.
 on:
   issue_comment:
     types: [created]
@@ -23,10 +24,10 @@ concurrency:
 jobs:
   claude:
     if: |
-      (github.event_name == 'issue_comment' && contains(github.event.comment.body, '@claude')) ||
-      (github.event_name == 'pull_request_review_comment' && contains(github.event.comment.body, '@claude')) ||
-      (github.event_name == 'pull_request_review' && contains(github.event.review.body, '@claude')) ||
-      (github.event_name == 'issues' && (contains(github.event.issue.body, '@claude') || contains(github.event.issue.title, '@claude')))
+      (github.event_name == 'issue_comment' && contains(github.event.comment.body, '@claude') && contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.comment.author_association)) ||
+      (github.event_name == 'pull_request_review_comment' && contains(github.event.comment.body, '@claude') && contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.comment.author_association)) ||
+      (github.event_name == 'pull_request_review' && contains(github.event.review.body, '@claude') && contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.review.author_association)) ||
+      (github.event_name == 'issues' && (contains(github.event.issue.body, '@claude') || contains(github.event.issue.title, '@claude')) && contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.issue.author_association))
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
