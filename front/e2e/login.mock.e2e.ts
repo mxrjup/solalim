@@ -1,5 +1,12 @@
 import { expect, test } from '@playwright/test'
-import { expectAccessible, login, MOCK_EMAIL, MOCK_PASSWORD, mockApi } from './helpers'
+import {
+  expectAccessible,
+  login,
+  MOCK_EMAIL,
+  MOCK_PASSWORD,
+  mockApi,
+  PASSWORD_FIELD,
+} from './helpers'
 
 // T33a against a fake API (page.route): fast, no back needed (npm run e2e:mock). Also run in CI.
 
@@ -27,7 +34,7 @@ test('the login sends back to the page asked before', async ({ page }) => {
   await page.goto('/mot-de-passe')
   await expect(page).toHaveURL(/\/connexion\?redirect=/)
   await page.getByLabel('Adresse e-mail').fill(MOCK_EMAIL)
-  await page.getByLabel('Mot de passe', { exact: true }).fill(MOCK_PASSWORD)
+  await page.getByLabel(PASSWORD_FIELD).fill(MOCK_PASSWORD)
   await page.getByRole('button', { name: 'Se connecter' }).click()
   await expect(page).toHaveURL('/mot-de-passe')
 })
