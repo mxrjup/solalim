@@ -100,7 +100,7 @@ Règles :
 - Une connexion refusée écrit seulement l'identifiant du compte quand il existe (`targetId`). Jamais l'adresse saisie (une faute de frappe pourrait être un mot de passe). Les connexions refusées sur comptes existants sont limitées à 100 par compte et par jour pour que la table ne grossisse pas sans fin. Écart voulu avec T14 (« chaque connexion refusée va dans le journal ») : les tentatives sur adresse inconnue ne sont pas écrites.
 - Conservation : 12 mois, puis purge (au démarrage du back, puis une fois par jour avec un `setInterval`).
 - Ni mot de passe, ni jeton, ni **adresse IP** dans la base. Les IP restent dans les logs de nginx (durée réglée avec l'hébergeur).
-- Les écrans du journal viennent à l'étape parité (P24).
+- Les écrans du journal viennent à l'étape parité (P24). Route de lecture (P24, derrière `FEATURE_PARITE`) : `GET /journal`, admin national seulement (sinon 403), réponse `JournalEntryDto[]` (`id`, `createdAt`, `action`, `author` `{ id, firstName, lastName }` ou `null` si le compte est supprimé, `targetType`, `targetId`, `details`) : les 1024 dernières actions, la plus récente d'abord (inventaire A7). `Cache-Control: no-store`.
 
 ## Contrat d'API
 
