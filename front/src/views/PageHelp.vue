@@ -50,6 +50,12 @@
           Pour voir les réseaux d'une seule région, choisissez-la dans la liste « Région ». Pour
           revenir à tous les réseaux, choisissez « Toutes les régions ».
         </li>
+        <li v-if="parityEnabled">
+          Pour chercher un réseau, écrivez un ou plusieurs mots dans « Rechercher un réseau », puis
+          cliquez sur « Rechercher ». Les mots sont cherchés dans le nom, la description courte, la
+          commune et le département. Les majuscules et les accents ne comptent pas. Chaque mot doit
+          être trouvé. Pour revoir tous les réseaux, videz le champ et cliquez sur « Rechercher ».
+        </li>
         <li>Utilisez « Précédent » et « Suivant » pour changer de page.</li>
       </ol>
 
