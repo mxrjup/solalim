@@ -92,6 +92,16 @@
           Sous-groupes
         </CustomButton>
         <CustomButton
+          v-if="
+            parityEnabled &&
+            can(auth.user, 'editNetwork', id, currentNetwork.commune?.region.code ?? null)
+          "
+          variant="white"
+          :to="`/network/${currentNetwork.id}/membres`"
+        >
+          Membres
+        </CustomButton>
+        <CustomButton
           v-if="can(auth.user, 'deleteNetwork', id, currentNetwork.commune?.region.code ?? null)"
           variant="red"
           :disabled="isDeleting"
