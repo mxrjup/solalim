@@ -4,6 +4,7 @@ import { ConfigModule } from '@nestjs/config';
 import { AuthModule } from './auth/auth.module';
 import { CommunesModule } from './communes/communes.module';
 import { validateEnv } from './config/env';
+import { DeliveryModule } from './delivery/delivery.module';
 import { HealthModule } from './health/health.module';
 import { JournalApiModule } from './journal/journal-api.module';
 import { NetworkModule } from './network/network.module';
@@ -23,6 +24,7 @@ import { UserModule } from './user/user.module';
     AuthModule,
     NetworkModule,
     SubgroupModule,
+    DeliveryModule,
     CommunesModule,
     UserModule,
     JournalApiModule,

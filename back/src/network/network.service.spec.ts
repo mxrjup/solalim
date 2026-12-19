@@ -513,6 +513,18 @@ describe('NetworkService', () => {
       expect(minio.remove).toHaveBeenCalledWith('old.png');
     });
 
+    it('answers 409 NETWORK_NOT_EMPTY and keeps the image while deliveries refer to the network', async () => {
+      const { service, network, minio } = setup();
+      network.findFirst.mockResolvedValue(row);
+      network.delete.mockRejectedValue(prismaError('P2003'));
+
+      await expect(service.delete(user, 1)).rejects.toMatchObject({
+        status: 409,
+        response: { code: 'NETWORK_NOT_EMPTY' },
+      });
+      expect(minio.remove).not.toHaveBeenCalled();
+    });
+
     it('returns 404 for an unknown id', async () => {
       const { service, network, minio } = setup();
       network.findFirst.mockResolvedValue(null);

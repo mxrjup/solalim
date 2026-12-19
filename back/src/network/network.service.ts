@@ -8,6 +8,7 @@ import {
 import { Network, Prisma } from '../../generated/prisma/client';
 import type { AuthUser } from '../auth/auth.types';
 import { PermissionService } from '../auth/permission.service';
+import { coded } from '../common/coded-error';
 import { MinioService } from '../minio/minio.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { NetworkRequestDto } from './dto/NetworkRequestDto';
@@ -271,6 +272,14 @@ function toHttpError(error: unknown): unknown {
       return new ConflictException('A network with this name already exists');
     if (error.code === 'P2025')
       return new NotFoundException('Network not found');
+    // A delivery refers to it (ADR 0008, section 2): the network is deactivated, not deleted.
+    if (error.code === 'P2003')
+      return coded(
+        409,
+        'The network still has deliveries',
+        'Conflict',
+        'NETWORK_NOT_EMPTY',
+      );
   }
   return error;
 }

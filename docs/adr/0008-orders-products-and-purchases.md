@@ -43,6 +43,7 @@ Champs : `id`, `networkId` (`onDelete: Restrict` : un réseau qui a des commande
 - `producerId` : un compte avec une adhésion courante `isProducer` dans ce réseau, sinon 400. Un producteur ne change jamais le producteur lié (P3).
 - Suppression (G10, P8) : seulement une commande **sans achat**, sinon 409 `DELIVERY_NOT_EMPTY`. `POST /network/:id/delivery/delete-empty` supprime toutes les commandes `TERMINATED` sans achat du réseau. Une commande avec achats ne se supprime pas (l'app actuelle demande l'admin Django : on garde cette limite, sans écran).
 - Archives : la liste des commandes filtrée sur `TERMINATED` (pas de table à part).
+- Contrat fixé par P10 : `GET /network/:id/delivery` ne montre pas la commande en état A à un acheteur ni à un autre producteur ; membre ou gestionnaire seulement (404 sinon), du plus récent au plus ancien, 10 par page. `GET /delivery/:id` ne renvoie pas encore `products` (ajouté par P11) et `purchaseCount` vaut 0 tant que les achats n'existent pas : P15 le calcule et ajoute le refus 409 `DELIVERY_NOT_EMPTY` de la suppression. Un `PUT` qui change l'état en même temps qu'un gel répond 409 `DELIVERY_STATE`. `copyFromId` n'est pas encore accepté (P12) : 400. Un producteur qui a l'état A (préparation) sous les yeux ne le voit que pour ses propres commandes. Changer l'état vers `OPEN` d'un réseau inactif : 409 `NETWORK_INACTIVE`. Supprimer un réseau qui a des commandes : 409 `NETWORK_NOT_EMPTY`.
 
 ### 3. Produit (`Product`, P11, G6, T4, T7)
 
