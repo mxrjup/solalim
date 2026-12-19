@@ -60,6 +60,7 @@ La CI (`.github/workflows/ci.yml`) lance ces commandes à chaque PR, tests unita
 
 - `make backup` : copie la base (`pg_dump`) et les images MinIO dans `backups/` (ignoré par git), avec la date dans le nom. Les conteneurs doivent tourner.
 - `make restore DB=backups/db-<date>.dump MINIO=backups/minio-<date>.tar` : arrête le back, remet la base en une transaction, remet les images, puis relance MinIO et le back. Les données actuelles de la base sont remplacées.
+- `make deploy REF=v1.0.0` : sauvegarde si la pile tourne, passe à la version, reconstruit, relance et vérifie `/api/health` (liste de contrôle : `docs/recette.md`).
 - En développement, ajoutez `COMPOSE="docker compose -f docker-compose.dev.yml"`.
 - Gardez une copie des sauvegardes hors du serveur.
 - Restaurez une sauvegarde faite au même niveau de migration. Une table créée après la sauvegarde reste en place.
