@@ -128,6 +128,14 @@ export class Env {
   @MinLength(12)
   @MaxLength(128)
   SEED_PASSWORD?: string;
+
+  /** Folder that replaces MinIO for the end-to-end run without Docker (npm run e2e:local). Never in production. */
+  @IsOptional()
+  @Transform(({ obj }: { obj: Record<string, unknown> }) =>
+    obj.E2E_FAKE_STORAGE_DIR === '' ? undefined : obj.E2E_FAKE_STORAGE_DIR,
+  )
+  @IsString()
+  E2E_FAKE_STORAGE_DIR?: string;
 }
 
 export function validateEnv(config: Record<string, unknown>): Env {
@@ -139,5 +147,7 @@ export function validateEnv(config: Record<string, unknown>): Env {
     throw new Error('COOKIE_SECURE=false is refused when NODE_ENV=production');
   if (env.NODE_ENV === Environment.Production && env.SEED_PASSWORD)
     throw new Error('SEED_PASSWORD is refused when NODE_ENV=production');
+  if (env.NODE_ENV === Environment.Production && env.E2E_FAKE_STORAGE_DIR)
+    throw new Error('E2E_FAKE_STORAGE_DIR is refused when NODE_ENV=production');
   return env;
 }

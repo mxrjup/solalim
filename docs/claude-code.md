@@ -60,6 +60,19 @@ Points à connaître :
 - Tests des hooks : `node --test .claude/hooks/hooks.test.mjs`. À relancer après un changement dans `.claude/hooks/`.
 - Après un compactage, Claude Code relit lui-même `CLAUDE.md`. Le projet n'a donc pas de hook de rappel.
 
+## Tests de bout en bout sans Docker (`npm run e2e:local`)
+
+Les sessions cloud n'ont pas de démon Docker. La CI lance les tests Playwright sur la vraie pile (job `e2e`). Pour les lancer en local sans Docker :
+
+```bash
+cd front && npm ci && npx playwright install chromium   # une fois
+npm run e2e:local                                       # Node 24 ; environ 15 secondes
+```
+
+Le script `front/e2e/local.mjs` : démarre un PostgreSQL jetable (binaires `initdb` et `pg_ctl`, version 16 ou plus ; `PG_BIN` donne leur dossier si besoin ; en `root` il utilise l'utilisateur `postgres`), construit et lance le back avec migrations, communes et seed, construit le front, le sert avec un petit proxy (le rôle de nginx), lance Playwright, puis arrête tout. On peut passer des options à Playwright : `npm run e2e:local -- --grep "carte"`.
+
+Le stockage des images est remplacé par un dossier (`E2E_FAKE_STORAGE_DIR`, défini par le script). Cette variable est **refusée si `NODE_ENV=production`** et n'est dans aucun fichier compose : elle ne sert jamais en recette. Les tests écrits pour la CI (`front/e2e/*.e2e.ts`) tournent donc sans changement dans les deux modes. Limites : pas d'image de départ (le seed ne peut pas l'envoyer à MinIO), pas de HTTPS, pas d'en-têtes nginx.
+
 ## Subagents de revue (`.claude/agents/`)
 
 - `code-reviewer` et `security-auditor` tournent sur Sonnet, `accessibility-tester` sur Haiku (champ `model:` de chaque fichier).

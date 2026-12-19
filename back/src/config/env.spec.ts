@@ -58,6 +58,23 @@ describe('validateEnv', () => {
     );
   });
 
+  it('accepts a fake storage folder, and refuses it in production', () => {
+    expect(
+      validateEnv({ ...valid, E2E_FAKE_STORAGE_DIR: '/tmp/images' })
+        .E2E_FAKE_STORAGE_DIR,
+    ).toBe('/tmp/images');
+    expect(
+      validateEnv({ ...valid, E2E_FAKE_STORAGE_DIR: '' }).E2E_FAKE_STORAGE_DIR,
+    ).toBeUndefined();
+    expect(() =>
+      validateEnv({
+        ...valid,
+        NODE_ENV: 'production',
+        E2E_FAKE_STORAGE_DIR: '/tmp/images',
+      }),
+    ).toThrow(/E2E_FAKE_STORAGE_DIR/);
+  });
+
   it('checks APP_ORIGIN and the secure cookie flag', () => {
     expect(() => validateEnv({ ...valid, APP_ORIGIN: 'http://a.fr/' })).toThrow(
       /APP_ORIGIN/,
