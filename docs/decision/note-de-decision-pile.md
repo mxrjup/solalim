@@ -46,7 +46,7 @@ Les notes de la colonne A disent ce qui **existe** et ce qui est **seulement pr�
 |---|---|---|---|
 | Délai | Le socle tourne déjà, avec ses tests : gestion des réseaux, contrôles automatiques à chaque changement, lancement en conteneurs. Les comptes et les droits sont **conçus** (ADR 0005, en relecture), pas encore codés. | Toutes les fonctions existent. Il faut d'abord comprendre le code avant de le changer ; nous ne le connaissons pas encore. | Tout est à écrire. En 8 semaines, c'est le plus long des trois chemins, même si C reprend des outils proches de A. |
 | Reprise | Un seul langage (TypeScript), tests et décisions écrites dans le dépôt. | Deux langages (Python, JavaScript avec jQuery). L'inventaire relève 9 anomalies à ne pas reproduire (inventaire, section 5). | Dépend des outils choisis. |
-| Sécurité | **Prévue, pas encore codée** : sessions en base, mots de passe chiffrés de façon lente (`scrypt`), toute page fermée par défaut, limite d'essais (ADR 0005). Aujourd'hui aucune page n'est protégée. | **En service** : l'authentification de Django marche déjà. À revoir : les droits pour le national, et 3 anomalies de sécurité relevées (inventaire, section 5, points 3 à 5). | Dépend des outils choisis. |
+| Sécurité | **Prévue, pas encore codée** : sessions en base, mots de passe protégés de façon lente (hachés avec `scrypt`), toute page fermée par défaut, limite d'essais (ADR 0005). Aujourd'hui aucune page n'est protégée. | **En service** : l'authentification de Django marche déjà. À revoir : les droits pour le national, et 3 anomalies de sécurité relevées (inventaire, section 5, points 3 à 5). | Dépend des outils choisis. |
 | Accessibilité | Pages neuves, contrôlées une par une ; tests automatiques prévus. | Audit RGAA de l'an dernier : 70 cases « non conforme » (un critère sur un groupe de pages), pour 106 critères et 10 groupes de pages (`docs/heritage/audit-rgaa-existant.csv`). | Pages neuves aussi. |
 | Sobriété | Toutes les pages du nouveau site pèsent 75 Ko une fois compressées (mesure de l'agent W le 17 déc, `npm run build` puis gzip). À refaire sur la version finale. | Score NumÉcoDiag de 37 % au début du PFE 2025 (`docs/heritage/README.md`). | Dépend des outils choisis. |
 | Hébergement | Une machine avec Docker. Pas de licence. | Déjà hébergée chez OVH. Pas de licence. | Une machine. Pas de licence pour les outils libres. |
@@ -100,7 +100,7 @@ Ce que nous ne faisons pas : nous ne reprenons pas les données de l'application
 | ADR | Fiche qui écrit une décision technique et ses raisons (dossier `docs/adr/`). |
 | RGAA | Référentiel d'accessibilité pour les personnes handicapées. |
 | RGESN, NumÉcoDiag | Référentiel et outil de mesure de l'éco-conception. |
-| `scrypt` | Méthode qui chiffre les mots de passe de façon lente, pour freiner les attaques. |
+| `scrypt` | Méthode qui protège les mots de passe de façon lente (on les « hache »), pour freiner les attaques. |
 
 ## Références
 
