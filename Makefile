@@ -1,4 +1,4 @@
-.PHONY: help install claude-plugins graphify dev stop-dev dev-db build-prod build-prod-no-cache start-prod stop-prod logs clean backup restore
+.PHONY: help install claude-plugins graphify dev stop-dev dev-db build-prod build-prod-no-cache start-prod stop-prod logs clean backup restore deploy
 
 # Sauvegarde : prod par défaut ; en dev, COMPOSE="docker compose -f docker-compose.dev.yml"
 COMPOSE ?= docker compose
@@ -20,6 +20,7 @@ help:
 	@echo "  make clean        : Supprime les conteneurs et les images locales (garde les volumes et l'image MinIO)"
 	@echo "  make backup       : Sauvegarde la base et les images MinIO dans backups/"
 	@echo "  make restore DB=backups/db-….dump MINIO=backups/minio-….tar : Remet une sauvegarde"
+	@echo "  make deploy REF=v1.0.0 : Sauvegarde, passe à la version REF, reconstruit, relance, vérifie /api/health"
 
 install:
 	cd front && npm ci && cd ../back && npm ci
@@ -79,3 +80,16 @@ restore:
 	$(COMPOSE) run --rm -T --no-deps --entrypoint tar minIO -C /data -xf - < "$(MINIO)"
 	$(COMPOSE) start minIO solalim-back
 	@echo "Restauration finie."
+
+# Déploie une version (docs/recette.md). Sauvegarde d'abord si la pile tourne ; en cas d'échec, affiche le retour arrière.
+deploy:
+	@test -n "$(REF)" || { echo "Usage : make deploy REF=v1.0.0"; exit 1; }
+	@test -f .env || { echo "Fichier .env absent (modèle : .env.example)."; exit 1; }
+	@test -z "$$(git status --porcelain --untracked-files=no)" || { echo "Des fichiers suivis sont modifiés : déploiement refusé."; exit 1; }
+	@if [ -n "$$($(COMPOSE) ps -q solalim-db)" ]; then $(MAKE) --no-print-directory backup; else echo "Pile arrêtée : pas de sauvegarde (premier déploiement)."; fi
+	@git fetch --tags origin
+	@prev=$$(git rev-parse HEAD) && git checkout -q --detach "$(REF)" && echo "Version : $(REF) (avant : $$prev)" && \
+	port=$$(sed -n 's/^HTTP_PORT=//p' .env | tr -d '"\r') && \
+	{ $(COMPOSE) build && $(COMPOSE) up -d --wait && curl -fsS --retry 5 --retry-delay 2 --retry-all-errors "http://localhost:$$port/api/health" >/dev/null; } || \
+	{ echo "Échec du déploiement. Retour arrière : git checkout $$prev, puis make build-prod start-prod. Si une migration a tourné, restaurer la dernière sauvegarde (make restore)."; exit 1; }
+	@echo "Déploiement fini : /api/health répond."

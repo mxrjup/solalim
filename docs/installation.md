@@ -89,6 +89,8 @@ Les commandes s'exécutent dans le conteneur du back, une fois, dans cet ordre.
 
 ## 6. Mettre à jour
 
+Raccourci : `make deploy REF=<tag>` fait les étapes ci-dessous et vérifie `/api/health`. Liste de contrôle de la recette : `docs/recette.md`.
+
 ```bash
 make backup                 # avant tout
 git pull
