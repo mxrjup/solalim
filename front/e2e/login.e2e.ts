@@ -45,10 +45,13 @@ test('a new account changes its temporary password at its first login', async ({
   await page.getByLabel('Nouveau mot de passe (12 caractères au moins)').fill('mon-mot-de-passe-12')
   await page.getByLabel('Nouveau mot de passe, une deuxième fois').fill('mon-mot-de-passe-12')
   await page.getByRole('button', { name: 'Enregistrer' }).click()
-  await expect(page.getByRole('status')).toHaveText('Votre mot de passe est changé.')
+  await expect(page.getByRole('main').getByRole('status')).toHaveText(
+    'Votre mot de passe est changé.',
+  )
 
   // The new password works, the temporary one does not.
   await page.getByRole('button', { name: 'Déconnexion' }).click()
+  await expect(page).toHaveURL('/connexion')
   await login(page, email, temporaryPassword)
   await expect(page.getByRole('alert')).toHaveText('Adresse e-mail ou mot de passe incorrect.')
   await login(page, email, 'mon-mot-de-passe-12')

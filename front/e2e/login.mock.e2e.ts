@@ -49,7 +49,9 @@ test('a temporary password must be changed before anything else', async ({ page 
     .fill('nouveau-mot-de-passe-12')
   await page.getByLabel('Nouveau mot de passe, une deuxième fois').fill('nouveau-mot-de-passe-12')
   await page.getByRole('button', { name: 'Enregistrer' }).click()
-  await expect(page.getByRole('status')).toHaveText('Votre mot de passe est changé.')
+  await expect(page.getByRole('main').getByRole('status')).toHaveText(
+    'Votre mot de passe est changé.',
+  )
   await expect(page.getByRole('link', { name: "Découvrir l'application" })).toBeVisible()
 })
 
