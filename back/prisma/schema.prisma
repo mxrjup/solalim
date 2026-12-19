@@ -35,6 +35,7 @@ model Network {
   /// Object key in the MinIO bucket. The public URL is built when the network is read.
   imageKey         String
   memberships      NetworkMembership[]
+  subgroups        NetworkSubgroup[]
 
   @@index([communeId])
 }
@@ -122,23 +123,39 @@ model Commune {
 /// (validUntil = maintenant) et en ouvre une autre. Un index unique partiel de la migration garantit
 /// au plus une ligne courante (validUntil nul) par utilisateur et réseau.
 model NetworkMembership {
-  id          Int       @id @default(autoincrement())
+  id          Int              @id @default(autoincrement())
   userId      Int
   networkId   Int
-  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
-  network     Network   @relation(fields: [networkId], references: [id], onDelete: Cascade)
-  isBuyer     Boolean   @default(false)
-  isCandidate Boolean   @default(false)
-  isProducer  Boolean   @default(false)
+  user        User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  network     Network          @relation(fields: [networkId], references: [id], onDelete: Cascade)
+  isBuyer     Boolean          @default(false)
+  isCandidate Boolean          @default(false)
+  isProducer  Boolean          @default(false)
   /// « Admin réseau » de l'app actuelle.
-  isReferent  Boolean   @default(false)
+  isReferent  Boolean          @default(false)
   /// Admin de sous-groupe (sous-groupes ajoutés en parité, P02).
-  isRegulator Boolean   @default(false)
-  validFrom   DateTime  @default(now())
+  isRegulator Boolean          @default(false)
+  /// Sous-groupe de l'adhésion courante (ADR 0008, section 1). Obligatoire si isRegulator (contrôle du back).
+  subgroupId  Int?
+  subgroup    NetworkSubgroup? @relation(fields: [subgroupId], references: [id], onDelete: SetNull)
+  validFrom   DateTime         @default(now())
   validUntil  DateTime?
 
   @@index([userId])
   @@index([networkId])
+  @@index([subgroupId])
+}
+
+/// Partie d'un réseau, souvent un lieu de retrait (ADR 0008, section 1). Supprimé avec le réseau.
+model NetworkSubgroup {
+  id          Int                 @id @default(autoincrement())
+  networkId   Int
+  network     Network             @relation(fields: [networkId], references: [id], onDelete: Cascade)
+  name        String
+  createdAt   DateTime            @default(now())
+  memberships NetworkMembership[]
+
+  @@unique([networkId, name])
 }
 
 /// Journal des actions. Aucune donnée personnelle dans details : une personne n'apparaît que dans
