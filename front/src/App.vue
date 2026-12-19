@@ -7,7 +7,8 @@
   <div class="app-layout">
     <Appheader class="layout-header" />
     <main class="main-content">
-      <RouterView />
+      <!-- A new path remounts the page, so a page reused for two URLs (account form) reloads. -->
+      <RouterView :key="$route.path" />
     </main>
     <Appfooter class="layout-footer" />
   </div>

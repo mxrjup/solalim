@@ -83,7 +83,11 @@
         </thead>
         <tbody>
           <tr v-for="user in users" :key="user.id">
-            <th scope="row">{{ user.firstName }} {{ user.lastName }}</th>
+            <th scope="row">
+              <RouterLink :to="`/comptes/${user.id}`">
+                {{ user.firstName }} {{ user.lastName }}
+              </RouterLink>
+            </th>
             <td>{{ user.email }}</td>
             <td>{{ roleOf(user) }}</td>
             <td>{{ scopeOf(user) }}</td>
