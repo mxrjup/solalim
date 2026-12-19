@@ -36,6 +36,7 @@ model Network {
   imageKey         String
   memberships      NetworkMembership[]
   subgroups        NetworkSubgroup[]
+  deliveries       Delivery[]
 
   @@index([communeId])
 }
@@ -66,6 +67,7 @@ model User {
   regions                    RegionAdmin[]
   memberships                NetworkMembership[]
   journalEntries             JournalEntry[]
+  deliveries                 Delivery[]
 }
 
 model Session {
@@ -158,6 +160,41 @@ model NetworkSubgroup {
   memberships NetworkMembership[]
 
   @@unique([networkId, name])
+}
+
+/// État d'une commande, avec la lettre de l'app actuelle (ADR 0008, section 2).
+enum DeliveryState {
+  /// A : l'acheteur ne la voit pas.
+  PREPARATION
+  /// B : l'acheteur commande.
+  OPEN
+  /// C : l'acheteur ne modifie plus, les gestionnaires oui.
+  ADMINS
+  /// D : lecture et exports seulement.
+  FROZEN
+  /// E : historique et archives.
+  TERMINATED
+}
+
+/// Commande d'un réseau (ADR 0008, section 2). Un réseau qui a des commandes ne se supprime pas.
+model Delivery {
+  id               Int           @id @default(autoincrement())
+  networkId        Int
+  network          Network       @relation(fields: [networkId], references: [id], onDelete: Restrict)
+  name             String        @db.VarChar(100)
+  state            DeliveryState @default(PREPARATION)
+  /// Producteur lié. NULL après l'effacement RGPD de son compte.
+  producerId       Int?
+  producer         User?         @relation(fields: [producerId], references: [id], onDelete: SetNull)
+  /// HTML nettoyé (ADR 0008, section 9), 20 000 caractères au plus.
+  description      String        @default("")
+  freezeDate       DateTime?     @db.Date
+  distributionDate DateTime?     @db.Date
+  createdAt        DateTime      @default(now())
+  updatedAt        DateTime      @updatedAt
+
+  @@index([networkId, state])
+  @@index([producerId])
 }
 
 /// Journal des actions. Aucune donnée personnelle dans details : une personne n'apparaît que dans
