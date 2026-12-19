@@ -46,6 +46,11 @@ const routes: RouteRecordRaw[] = [
     meta: { permission: 'editNetwork' },
   },
   {
+    path: '/network/:id/sous-groupes',
+    component: () => import('../modules/network/views/PageSubgroups.vue'),
+    meta: { parity: true, permission: 'editNetwork' },
+  },
+  {
     path: '/network/create',
     component: () => import('../modules/network/views/PageNetworkCreate.vue'),
     meta: { permission: 'createNetwork' },
