@@ -34,6 +34,12 @@
   const isReading = ref(false)
 
   const full = computed(() => directory.value?.scope === 'FULL')
+  const statusText = computed(() => {
+    if (isReading.value) return 'Chargement...'
+    if (!directory.value) return ''
+    const count = directory.value.entries.length
+    return count ? `${count} personne(s).` : 'Personne à afficher.'
+  })
   const fullName = (e: DirectoryEntryDto) => `${e.firstName} ${e.lastName}`
   const subgroupName = (subgroupId: number | null) =>
     subgroups.value.find((s) => s.id === subgroupId)?.name
@@ -92,19 +98,14 @@
         <CustomButton variant="white" type="submit">Afficher</CustomButton>
       </form>
 
+      <!-- Always in the page: a live region inserted with its text is not read out reliably. -->
+      <p class="status" role="status">{{ statusText }}</p>
       <p v-if="failure" class="error" role="alert">{{ failure }}</p>
       <CustomButton v-if="failure && !directory" variant="white" @click="load"
         >Réessayer</CustomButton
       >
 
       <template v-if="directory">
-        <p role="status">
-          {{
-            directory.entries.length
-              ? `${directory.entries.length} personne(s).`
-              : 'Personne à afficher.'
-          }}
-        </p>
         <ul v-if="directory.entries.length" class="list">
           <li v-for="e in directory.entries" :key="e.userId" class="item">
             <h2 class="name">
@@ -194,6 +195,10 @@
 
   .contact {
     overflow-wrap: anywhere;
+  }
+
+  .status:empty {
+    margin: 0;
   }
 
   .error {

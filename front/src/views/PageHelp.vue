@@ -255,7 +255,7 @@
           choisir un sous-groupe, puis cliquer sur « Afficher ».
         </li>
         <li>Cliquez sur une adresse e-mail ou un numéro pour écrire ou appeler.</li>
-        <li>Un candidat voit l'annuaire quand le réseau l'a accepté.</li>
+        <li>Un candidat voit l'annuaire quand le réseau l'a accepté comme acheteur.</li>
       </ol>
     </section>
 
