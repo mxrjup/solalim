@@ -4,6 +4,13 @@ export type GlobalRole = 'NONE' | 'REGIONAL_ADMIN' | 'NATIONAL_ADMIN';
 export type MembershipRole =
   'BUYER' | 'CANDIDATE' | 'PRODUCER' | 'REFERENT' | 'REGULATOR';
 
+/** The national admin behind a support session (ADR 0005, section 9). */
+export interface Impersonator {
+  id: number;
+  firstName: string;
+  lastName: string;
+}
+
 /** The account behind the session, read again from the database on every request. */
 export interface AuthUser {
   id: number;
@@ -12,6 +19,8 @@ export interface AuthUser {
   lastName: string;
   globalRole: GlobalRole;
   mustChangePassword: boolean;
+  /** Set only in a support session: the screen shows a banner. */
+  impersonatedBy?: Impersonator | null;
 }
 
 export interface AuthRequest extends Request {

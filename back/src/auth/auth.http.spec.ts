@@ -41,6 +41,7 @@ interface UserRow {
 interface SessionRow {
   id: string;
   userId: number;
+  impersonatorId?: number;
   createdAt: Date;
   lastSeenAt: Date;
   expiresAt: Date;
@@ -97,7 +98,13 @@ function fakePrisma() {
       findUnique: ({ where }: { where: Where }) => {
         const s = db.sessions.find((x) => match(x, where));
         return Promise.resolve(
-          s ? { ...s, user: db.users.find((u) => u.id === s.userId) } : null,
+          s
+            ? {
+                ...s,
+                user: db.users.find((u) => u.id === s.userId),
+                impersonator: db.users.find((u) => u.id === s.impersonatorId),
+              }
+            : null,
         );
       },
       create: ({ data }: { data: Partial<SessionRow> }) => {
@@ -216,7 +223,13 @@ describe('Authentication (HTTP)', () => {
         ConfigModule.forRoot({
           isGlobal: true,
           ignoreEnvFile: true,
-          load: [() => ({ APP_ORIGIN: ORIGIN, COOKIE_SECURE: false })],
+          load: [
+            () => ({
+              APP_ORIGIN: ORIGIN,
+              COOKIE_SECURE: false,
+              FEATURE_PARITE: true,
+            }),
+          ],
         }),
         FakePrismaModule,
         AuthModule,
@@ -255,6 +268,7 @@ describe('Authentication (HTTP)', () => {
         lastName: 'Lovelace',
         globalRole: 'NONE',
         mustChangePassword: false,
+        impersonatedBy: null,
         regions: [],
         memberships: [
           {
@@ -673,6 +687,148 @@ describe('Authentication (HTTP)', () => {
       for (let i = 0; i < 5; i++)
         await post('/auth/password', cookie).send(body).expect(400);
       await post('/auth/password', cookie).send(body).expect(429);
+    });
+  });
+
+  describe('support session (ADR 0005, section 9)', () => {
+    const admin = () => user({ id: 1, globalRole: 'NATIONAL_ADMIN' });
+    const target = (over: Partial<UserRow> = {}) =>
+      user({ id: 2, email: 'bob@example.fr', firstName: 'Bob', ...over });
+    /** A support session of user 2, opened by user 1. */
+    const support = (over: Partial<SessionRow> = {}) =>
+      session({ userId: 2, impersonatorId: 1, ...over });
+
+    it('opens a read-only session as the account and ends the admin session', async () => {
+      prisma.db.users.push(admin(), target());
+      const res = await post('/auth/impersonate/2', session()).expect(200);
+
+      expect(res.body).toMatchObject({
+        id: 2,
+        email: 'bob@example.fr',
+        impersonatedBy: { id: 1, firstName: 'Ada', lastName: 'Lovelace' },
+      });
+      expect(JSON.stringify(res.body)).not.toMatch(/scrypt\$|passwordHash/);
+      const cookie = String(res.headers['set-cookie']);
+      const token = /solalim_sid=([^;]+)/.exec(cookie)![1];
+      expect(prisma.db.sessions).toMatchObject([
+        { id: sha256(token), userId: 2, impersonatorId: 1 },
+      ]);
+      const left = prisma.db.sessions[0].expiresAt.getTime() - Date.now();
+      expect(left).toBeGreaterThan(59 * 60_000);
+      expect(left).toBeLessThanOrEqual(60 * 60_000);
+      expect(prisma.db.journal).toMatchObject([
+        {
+          action: 'IMPERSONATION_STARTED',
+          authorId: 1,
+          targetType: 'User',
+          targetId: 2,
+        },
+      ]);
+    });
+
+    it.each([
+      ['a plain account', { globalRole: 'NONE' }],
+      ['a regional admin', { globalRole: 'REGIONAL_ADMIN' }],
+    ])('refuses %s', async (_name, role) => {
+      prisma.db.users.push(user(role), target());
+      await post('/auth/impersonate/2', session()).expect(403);
+      expect(prisma.db.journal).toEqual([]);
+    });
+
+    it('refuses a visitor', async () => {
+      await post('/auth/impersonate/2').expect(401);
+    });
+
+    it.each([
+      ['another national admin', { globalRole: 'NATIONAL_ADMIN' }, 403],
+      ['a disabled account', { active: false }, 409],
+      [
+        'an account with a temporary password',
+        { mustChangePassword: true },
+        409,
+      ],
+    ])('refuses to act as %s', async (_name, over, status) => {
+      prisma.db.users.push(admin(), target(over));
+      await post('/auth/impersonate/2', session()).expect(status);
+      expect(prisma.db.journal).toEqual([]);
+      expect(prisma.db.sessions).toHaveLength(1);
+    });
+
+    it('refuses oneself, an unknown account and a bad id', async () => {
+      prisma.db.users.push(admin());
+      const cookie = session();
+      const self = await post('/auth/impersonate/1', cookie).expect(409);
+      expect((self.body as Json).code).toBe('SELF_ACTION');
+      await post('/auth/impersonate/9', cookie).expect(404);
+      await post('/auth/impersonate/abc', cookie).expect(400);
+    });
+
+    it('only reads: writes answer 403, reads work', async () => {
+      prisma.db.users.push(admin(), target());
+      const cookie = support();
+      await http().get('/demo/closed').set('Cookie', cookie).expect(200);
+      const write = await post('/demo/write', cookie).expect(403);
+      expect((write.body as Json).code).toBe('IMPERSONATION_READ_ONLY');
+      await post('/auth/password', cookie).send({}).expect(403);
+      // No second support session from a support session.
+      await post('/auth/impersonate/3', cookie).expect(403);
+    });
+
+    it('shows the admin behind the session on GET /auth/me', async () => {
+      prisma.db.users.push(admin(), target());
+      const res = await http()
+        .get('/auth/me')
+        .set('Cookie', support())
+        .expect(200);
+      expect(res.body).toMatchObject({
+        id: 2,
+        impersonatedBy: { id: 1, firstName: 'Ada', lastName: 'Lovelace' },
+      });
+    });
+
+    it('gives the admin a normal session back, without a password', async () => {
+      prisma.db.users.push(admin(), target());
+      const res = await post('/auth/impersonate/stop', support()).expect(200);
+
+      expect(res.body).toMatchObject({ id: 1, impersonatedBy: null });
+      const cookie = String(res.headers['set-cookie']);
+      const token = /solalim_sid=([^;]+)/.exec(cookie)![1];
+      expect(prisma.db.sessions).toMatchObject([
+        { id: sha256(token), userId: 1 },
+      ]);
+      expect(prisma.db.sessions[0].impersonatorId).toBeUndefined();
+      expect(prisma.db.journal).toMatchObject([
+        {
+          action: 'IMPERSONATION_ENDED',
+          authorId: 1,
+          targetType: 'User',
+          targetId: 2,
+        },
+      ]);
+    });
+
+    it('has nothing to stop in a normal session', async () => {
+      prisma.db.users.push(admin());
+      const res = await post('/auth/impersonate/stop', session()).expect(409);
+      expect((res.body as Json).code).toBe('NOT_IMPERSONATING');
+    });
+
+    it('ends after one hour, even if the session slid further', async () => {
+      prisma.db.users.push(admin(), target());
+      const cookie = support({
+        createdAt: hoursAgo(2),
+        lastSeenAt: new Date(),
+        expiresAt: hoursAhead(8),
+      });
+      await http().get('/auth/me').set('Cookie', cookie).expect(401);
+    });
+
+    it.each([
+      ['is disabled', { active: false }],
+      ['is no longer a national admin', { globalRole: 'NONE' }],
+    ])('ends when the admin %s', async (_name, over) => {
+      prisma.db.users.push(user({ id: 1, ...over }), target());
+      await http().get('/auth/me').set('Cookie', support()).expect(401);
     });
   });
 

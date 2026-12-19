@@ -62,7 +62,8 @@ model User {
   deactivatedUsers           User[]              @relation("UserDeactivatedBy")
   createdAt                  DateTime            @default(now())
   updatedAt                  DateTime            @updatedAt
-  sessions                   Session[]
+  sessions                   Session[]           @relation("SessionUser")
+  impersonatedSessions       Session[]           @relation("SessionImpersonator")
   regions                    RegionAdmin[]
   memberships                NetworkMembership[]
   journalEntries             JournalEntry[]
@@ -70,12 +71,15 @@ model User {
 
 model Session {
   /// Empreinte SHA-256 (hexadécimal, CHECK dans la migration) du jeton du cookie. Le jeton n'est jamais écrit en base.
-  id         String   @id @db.Char(64)
-  userId     Int
-  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  createdAt  DateTime @default(now())
-  lastSeenAt DateTime @default(now())
-  expiresAt  DateTime
+  id             String   @id @db.Char(64)
+  userId         Int
+  user           User     @relation("SessionUser", fields: [userId], references: [id], onDelete: Cascade)
+  /// Support (ADR 0005, section 9) : l'admin national qui agit « en tant que » `user`. Null pour une session normale.
+  impersonatorId Int?
+  impersonator   User?    @relation("SessionImpersonator", fields: [impersonatorId], references: [id], onDelete: Cascade)
+  createdAt      DateTime @default(now())
+  lastSeenAt     DateTime @default(now())
+  expiresAt      DateTime
 
   @@index([userId])
   @@index([expiresAt])
