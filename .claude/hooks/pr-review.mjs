@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // PreToolUse (création de PR) : un agent séparé (claude -p) relit les changements
-// avec le skill code-review et renvoie à l'agent parent ce qui va et ce qui ne va pas.
+// en lecture seule (Read, Grep, Glob sur un fichier de diff) et renvoie à l'agent parent ce qui va et ce qui ne va pas.
 //  - Problèmes trouvés : la PR est bloquée une fois, avec le rapport.
 //  - Aucun problème : la PR passe, le rapport est donné à l'agent.
 //  - Même commit déjà relu : pas de seconde revue (l'agent a vu le rapport et décide).
@@ -41,12 +41,22 @@ if (existsSync(stamp)) {
 if (cloud) {
   mkdirSync(cacheDir, { recursive: true })
   writeFileSync(stamp, new Date().toISOString())
+  // Le subagent code-reviewer n'a pas Bash (#221) : il lit le diff dans ce fichier.
+  const diffFile = `${stamp}.diff`
+  writeFileSync(diffFile, git(['diff', `${base}...HEAD`], root) ?? '')
   block(
-    `PR bloquée une fois : revue de code demandée (session cloud, pas de claude -p). Lancer le subagent code-reviewer sur les changements de la branche (git diff ${base}...HEAD, ${diffStat.trim()}). Règles du projet : CLAUDE.md et .claude/rules/. Il ne doit modifier aucun fichier.\nCorriger les points bloquants (bugs, failles, règle de CLAUDE.md non respectée), faire un commit, puis relancer la même commande de création de PR. La revue ne sera pas redemandée pour cette branche. Si un point est faux ou voulu, relancer sans changer le code.`,
+    `PR bloquée une fois : revue de code demandée (session cloud, pas de claude -p). Lancer le subagent code-reviewer sur les changements de la branche (${diffStat.trim()}) : lui donner le fichier ${diffFile} (sortie de git diff ${base}...HEAD), car il n'a pas Bash. Règles du projet : CLAUDE.md et .claude/rules/. Il ne doit modifier aucun fichier.\nCorriger les points bloquants (bugs, failles, règle de CLAUDE.md non respectée), faire un commit, puis relancer la même commande de création de PR. La revue ne sera pas redemandée pour cette branche. Si un point est faux ou voulu, relancer sans changer le code.`,
   )
 }
 
-const prompt = `Tu es le relecteur d'une pull request. Utilise le skill code-review (outil Skill, niveau medium) sur les changements de la branche courante par rapport à ${base} (git diff ${base}...HEAD, ${diffStat.trim()}). Règles du projet : CLAUDE.md et .claude/rules/. Ne modifie aucun fichier.
+// #221 : lecture seule. Le hook écrit le diff dans un fichier ; claude -p le lit avec Read, Grep et Glob, et rien d'autre :
+// ni Bash (même `git diff --output=…` écrit un fichier), ni sous-agent, ni skill (un skill peut ajouter des outils).
+// Les refus passent avant toute règle `allow` (utilisateur ou projet) ; dontAsk refuse tout outil non permis, sans question.
+mkdirSync(cacheDir, { recursive: true })
+const diffFile = `${stamp}.diff`
+writeFileSync(diffFile, git(['diff', `${base}...HEAD`], root) ?? '')
+
+const prompt = `Tu es le relecteur d'une pull request. Le diff de la branche courante par rapport à ${base} (${diffStat.trim()}) est dans le fichier ${diffFile} : lis-le avec Read, puis lis le code autour avec Read, Grep et Glob. Cherche les bugs, les failles et les règles non respectées. Règles du projet : CLAUDE.md et .claude/rules/. Tu ne peux rien modifier.
 Écris le rapport en français simple et court, avec ces trois parties :
 ## Bloquant
 (bugs, failles, règle de CLAUDE.md non respectée, avec fichier:ligne. Écrire "rien" s'il n'y a rien.)
@@ -61,8 +71,9 @@ const r = await run(
   [
     '-p',
     prompt,
-    '--allowedTools', 'Read,Grep,Glob,Skill,Agent,Task,Bash(git diff:*),Bash(git log:*),Bash(git show:*),Bash(git status:*)',
-    '--disallowedTools', 'Edit,Write,NotebookEdit',
+    '--permission-mode', 'dontAsk',
+    '--allowedTools', 'Read,Grep,Glob',
+    '--disallowedTools', 'Bash,Edit,Write,MultiEdit,NotebookEdit,Agent,Task,Skill,WebFetch,WebSearch',
     '--no-session-persistence',
     '--max-budget-usd', '3',
   ],
@@ -82,8 +93,8 @@ mkdirSync(cacheDir, { recursive: true })
 writeFileSync(stamp, new Date().toISOString())
 
 if (!review.blocking) {
-  allow('PreToolUse', `Revue de code (skill code-review) : rien de bloquant.\n\n${review.body}`)
+  allow('PreToolUse', `Revue de code : rien de bloquant.\n\n${review.body}`)
 }
 block(
-  `PR bloquée une fois : la revue de code (skill code-review) a trouvé des problèmes${review.verdictContradicted ? " (le verdict disait OK, mais la section Bloquant n'est pas vide)" : ''}.\n\n${review.body}\n\nCorriger les points bloquants et faire un commit, puis relancer la création de la PR. Si un point est faux ou voulu, relancer la même commande sans changer le code : la revue ne sera pas refaite pour ce commit.`,
+  `PR bloquée une fois : la revue de code a trouvé des problèmes${review.verdictContradicted ? " (le verdict disait OK, mais la section Bloquant n'est pas vide)" : ''}.\n\n${review.body}\n\nCorriger les points bloquants et faire un commit, puis relancer la création de la PR. Si un point est faux ou voulu, relancer la même commande sans changer le code : la revue ne sera pas refaite pour ce commit.`,
 )

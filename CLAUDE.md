@@ -25,10 +25,11 @@ Plateforme web Solalim (PFE Polytech Montpellier, client Groupe ISIA / CIVAM). M
 - Subagent `security-auditor` : lui demander de se limiter au code de la branche (il est écrit pour des audits larges).
 
 # Pièges
-- L'authentification n'existe pas encore : aucune route n'est protégée.
-- Toute la config passe par `.env` (modèle : `.env.example`). Le back valide chaque variable au démarrage (`back/src/config/env.ts`) : une variable ajoutée va dans `env.ts`, `.env.example` et les deux fichiers compose.
+- Toute route du back est fermée par défaut (garde de session global, ADR 0005) : une route sans session porte `@Public()` (`auth/public.decorator.ts`). Les écritures (POST, PUT, PATCH, DELETE) doivent envoyer `Origin: <APP_ORIGIN>`, sinon 403. Une route d'écriture doit aussi porter `@Public()`, `@AllowPasswordChange()` ou `@ChecksRights()` (le service appelle `PermissionService`), sinon 403 (`write-rights.guard.ts`). Droits des réseaux (T16, T22) et des comptes (T17) faits. Les réseaux cachés ou inactifs hors périmètre répondent 404 (`PermissionService.networkScope`).
+- Toute la config passe par `.env` (modèle : `.env.example`). Le back valide chaque variable au démarrage (`back/src/config/env.ts`) : une variable ajoutée va dans `env.ts`, `.env.example` et les deux fichiers compose (sauf `SEED_PASSWORD` : compose de développement seulement, ADR 0005).
 - Entrées de l'API : DTO en classe avec `class-validator` (`ValidationPipe` global, `whitelist` + `forbidNonWhitelisted`, dans `app.setup.ts`). Images : type vérifié par signature (`minio/image-type.ts`), 5 Mo au plus.
 - Les images sont stockées par clé (`Network.imageKey`). L'URL publique vient de `MINIO_PUBLIC_URL`. Pas d'URL en dur.
 - Le front est une SPA Vite (pas de SSR) : la base de l'API vient de `VITE_API_BASE_URL`, lue au build.
 - NestJS 12 est en ESM : le back se teste avec `npm test` (Node 24 et `--experimental-vm-modules`). `npx jest` seul échoue.
+- Parité (P00) : avant la release v1.0.0, toute route back de parité porte `@Parity()` (`config/parity.guard.ts`, 404 drapeau éteint) et toute page front `meta: { parity: true }` ; un lien utilise `parityEnabled` (`config/features.ts`). Drapeaux : `FEATURE_PARITE`, `VITE_FEATURE_PARITE`.
 - Docker Hub n'a plus d'image MinIO : `docker/minio/Dockerfile` la construit depuis les sources (ADR 0004).

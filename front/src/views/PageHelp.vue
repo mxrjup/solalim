@@ -1,0 +1,260 @@
+<template>
+  <div class="help">
+    <h1>Aide</h1>
+    <p>Cette page explique comment utiliser Solalim, étape par étape.</p>
+    <p><a href="#decouvrir">Découvrir l'application</a> : une visite en 4 étapes.</p>
+
+    <nav aria-label="Sommaire de l'aide">
+      <h2>Sommaire</h2>
+      <ul>
+        <li><a href="#decouvrir">Découvrir l'application</a></li>
+        <li><a href="#tout-le-monde">Pour tout le monde</a></li>
+        <li><a href="#compte">Se connecter, changer son mot de passe</a></li>
+        <li><a href="#gerer">Pour gérer les réseaux</a></li>
+        <li><a href="#comptes">Pour gérer les comptes</a></li>
+        <li><a href="#roles">Qui peut faire quoi ?</a></li>
+      </ul>
+    </nav>
+
+    <section id="decouvrir" aria-labelledby="decouvrir-titre">
+      <h2 id="decouvrir-titre">Découvrir l'application</h2>
+      <p>Suivez ces étapes à votre rythme. Vous pouvez arrêter à tout moment.</p>
+      <ol>
+        <li>
+          Ouvrez la page <RouterLink to="/network">Réseaux</RouterLink> avec le bouton « Réseaux »
+          en haut de l'écran.
+        </li>
+        <li>Lisez la liste. Pour voir plus de réseaux, cliquez sur « Suivant » en bas.</li>
+        <li>Cliquez sur « Voir les détails » sous un réseau pour lire sa présentation.</li>
+        <li>Revenez ici à tout moment avec le bouton « Aide » en haut de l'écran.</li>
+      </ol>
+    </section>
+
+    <section id="tout-le-monde" aria-labelledby="tout-le-monde-titre">
+      <h2 id="tout-le-monde-titre">Pour tout le monde</h2>
+
+      <h3>Voir la liste des réseaux</h3>
+      <ol>
+        <li>Cliquez sur « Réseaux » en haut de l'écran.</li>
+        <li>
+          Les réseaux s'affichent, 10 par page. Chaque réseau montre sa commune, son département et
+          sa région.
+        </li>
+        <li>
+          Pour voir les réseaux d'une seule région, choisissez-la dans la liste « Région ». Pour
+          revenir à tous les réseaux, choisissez « Toutes les régions ».
+        </li>
+        <li>Utilisez « Précédent » et « Suivant » pour changer de page.</li>
+      </ol>
+
+      <h3>Voir les réseaux sur une carte</h3>
+      <ol>
+        <li>Cliquez sur « Carte » en haut de l'écran.</li>
+        <li>
+          Chaque point est un réseau. Cliquez sur un point pour voir son nom et ouvrir sa fiche.
+        </li>
+        <li>
+          Sous la carte, la liste donne les mêmes réseaux, avec leur commune. Elle marche au
+          clavier.
+        </li>
+        <li>Seuls les réseaux visibles, actifs et rattachés à une commune sont sur la carte.</li>
+      </ol>
+
+      <h3>Voir un réseau</h3>
+      <ol>
+        <li>Dans la liste, cliquez sur « Voir les détails ».</li>
+        <li>
+          Vous voyez le nom, la commune, la description courte, la description et la date de
+          création du réseau.
+        </li>
+        <li>Pour revenir, cliquez sur « Retour à la liste ».</li>
+      </ol>
+    </section>
+
+    <section id="compte" aria-labelledby="compte-titre">
+      <h2 id="compte-titre">Se connecter, changer son mot de passe</h2>
+
+      <h3>Se connecter</h3>
+      <ol>
+        <li>Cliquez sur « Connexion » en haut de l'écran (dans le menu sur téléphone).</li>
+        <li>Écrivez votre adresse e-mail et votre mot de passe.</li>
+        <li>Cliquez sur « Se connecter ».</li>
+      </ol>
+      <p>
+        Pas de compte ? Un administrateur de votre région le crée pour vous. Mot de passe oublié ?
+        Demandez-en un nouveau à un administrateur.
+      </p>
+
+      <h3>Première connexion : choisir son mot de passe</h3>
+      <ol>
+        <li>L'administrateur vous donne un mot de passe temporaire.</li>
+        <li>Après la connexion, la page « Changer mon mot de passe » s'ouvre.</li>
+        <li>
+          Écrivez le mot de passe temporaire dans « Mot de passe actuel », puis deux fois votre
+          nouveau mot de passe.
+        </li>
+        <li>Le nouveau mot de passe a 12 caractères au moins.</li>
+        <li>Cliquez sur « Enregistrer ».</li>
+      </ol>
+      <p>Les autres pages restent fermées tant que le mot de passe temporaire n'est pas changé.</p>
+
+      <h3>Changer son mot de passe plus tard</h3>
+      <ol>
+        <li>Une fois connecté, cliquez sur « Mon mot de passe » en haut de l'écran.</li>
+        <li>Écrivez votre mot de passe actuel, puis deux fois le nouveau.</li>
+        <li>Cliquez sur « Enregistrer ».</li>
+      </ol>
+      <p>Vos autres connexions, sur d'autres appareils, sont alors fermées.</p>
+
+      <h3>Se déconnecter</h3>
+      <p>
+        Cliquez sur « Déconnexion » en haut de l'écran (dans le menu sur téléphone). Sur un
+        ordinateur partagé, déconnectez-vous toujours.
+      </p>
+    </section>
+
+    <section id="gerer" aria-labelledby="gerer-titre">
+      <h2 id="gerer-titre">Pour gérer les réseaux</h2>
+      <p>
+        Pour créer, modifier ou supprimer un réseau, vous devez être connecté et avoir le bon rôle
+        (voir <a href="#roles">Qui peut faire quoi ?</a>). Les boutons s'affichent seulement si
+        votre rôle le permet.
+      </p>
+
+      <h3>Créer un réseau</h3>
+      <ol>
+        <li>Dans la liste des réseaux, cliquez sur « Créer un réseau ».</li>
+        <li>Remplissez le nom et choisissez une image.</li>
+        <li>
+          Choisissez la commune : tapez au moins 2 lettres de son nom, ou le début de son code
+          INSEE. Un message dit combien de communes sont trouvées. Cliquez sur la bonne commune dans
+          la liste. La commune est obligatoire. Un admin régional voit seulement les communes de ses
+          régions.
+        </li>
+        <li>La description courte (300 caractères au plus) et la description sont facultatives.</li>
+        <li>
+          Cochez ou décochez « Visible » et « Actif ». Un réseau non visible n'est pas dans la liste
+          publique ni sur la carte. Seuls les admins et ses référents le voient, avec la mention «
+          Masqué ». Un réseau non actif porte la mention « Inactif ».
+        </li>
+        <li>L'image doit être un fichier JPEG, PNG ou WebP de 5 Mo au plus.</li>
+        <li>Cliquez sur « Enregistrer ».</li>
+      </ol>
+
+      <h3>Modifier un réseau</h3>
+      <ol>
+        <li>Ouvrez le réseau, puis cliquez sur « Modifier ».</li>
+        <li>
+          Changez les champs, puis cliquez sur « Enregistrer ». L'image est gardée si vous n'en
+          choisissez pas une autre.
+        </li>
+        <li>Un référent ne peut pas changer la commune de son réseau : il demande à un admin.</li>
+      </ol>
+
+      <h3>Supprimer un réseau</h3>
+      <ol>
+        <li>Ouvrez le réseau, puis cliquez sur « Supprimer ».</li>
+        <li>Une fenêtre vous demande de confirmer.</li>
+        <li>
+          Cliquez sur « Supprimer définitivement » pour confirmer, ou sur « Annuler » pour garder le
+          réseau.
+        </li>
+      </ol>
+      <p>Attention : un réseau supprimé ne revient pas.</p>
+
+      <h3>Si un message d'erreur s'affiche</h3>
+      <p>Lisez le message en rouge. Il dit quoi corriger, par exemple un champ obligatoire vide.</p>
+    </section>
+
+    <section id="comptes" aria-labelledby="comptes-titre">
+      <h2 id="comptes-titre">Pour gérer les comptes</h2>
+      <p>
+        Le menu « Comptes » s'affiche pour les admins nationaux et régionaux. Un admin national voit
+        tous les comptes. Un admin régional voit les référents des réseaux de ses régions.
+      </p>
+
+      <h3>Voir la liste des comptes</h3>
+      <ol>
+        <li>Cliquez sur « Comptes » en haut de l'écran.</li>
+        <li>
+          Le tableau montre le nom, l'adresse e-mail, le rôle, les régions ou les réseaux et l'état
+          de chaque compte, 10 par page.
+        </li>
+      </ol>
+
+      <h3>Créer un compte</h3>
+      <ol>
+        <li>Dans la liste des comptes, cliquez sur « Créer un compte ».</li>
+        <li>Remplissez le prénom, le nom et l'adresse e-mail.</li>
+        <li>
+          Admin national : choisissez le rôle global. Pour un admin régional, cochez au moins une
+          région.
+        </li>
+        <li>
+          Pour un référent : tapez le début du nom d'un réseau, puis cliquez sur « Ajouter ». Un
+          admin régional doit choisir au moins un réseau de ses régions.
+        </li>
+        <li>Cliquez sur « Créer le compte ».</li>
+        <li>
+          Un mot de passe temporaire s'affiche une seule fois. Cliquez sur « Copier le mot de passe
+          » et donnez-le à la personne. Il est valable 7 jours. À sa première connexion, la personne
+          choisit son propre mot de passe.
+        </li>
+      </ol>
+      <p>Si l'adresse e-mail est déjà utilisée, un message le dit : le compte existe déjà.</p>
+    </section>
+
+    <section id="roles" aria-labelledby="roles-titre">
+      <h2 id="roles-titre">Qui peut faire quoi ?</h2>
+      <p>Chaque personne a un rôle :</p>
+      <ul>
+        <li>
+          <strong>Admin national</strong> : crée, modifie et supprime tous les réseaux. Gère tous
+          les comptes.
+        </li>
+        <li>
+          <strong>Admin régional</strong> : crée, modifie et supprime les réseaux de ses régions. Il
+          ne peut pas modifier un réseau d'une autre région : la page « Accès refusé » s'affiche.
+        </li>
+        <li>
+          <strong>Référent de réseau</strong> : modifie les réseaux dont il s'occupe (nom,
+          descriptions, image, visible, actif). Il ne crée pas et ne supprime pas de réseau, et ne
+          change pas sa commune.
+        </li>
+        <li><strong>Visiteur</strong> : voit la liste et la présentation des réseaux.</li>
+      </ul>
+      <p>
+        Si une page affiche « Accès refusé », votre rôle ne permet pas cette action. Demandez à un
+        administrateur de votre région.
+      </p>
+      <p>Cette page d'aide sera complétée à chaque nouvelle fonction.</p>
+    </section>
+  </div>
+</template>
+
+<style scoped>
+  .help {
+    max-width: 48rem;
+    margin: 0 auto;
+    font-size: var(--font-size-md);
+    line-height: var(--line-height-base);
+    color: var(--color-text);
+  }
+
+  section {
+    margin-top: var(--space-8);
+  }
+
+  h3 {
+    margin-top: var(--space-6);
+  }
+
+  li {
+    margin-bottom: var(--space-2);
+  }
+
+  a {
+    color: var(--color-primary);
+    text-decoration: underline;
+  }
+</style>

@@ -28,4 +28,14 @@
   <p>
     Vous avez le droit de modifier les données vous concernant, ainsi qu'à être désincrit du site.
   </p>
+  <h2>Carte des réseaux</h2>
+  <p>
+    Le fond de la carte vient d'OpenStreetMap (tile.openstreetmap.org). Quand vous ouvrez la page «
+    Carte », votre navigateur télécharge ces images chez OpenStreetMap. OpenStreetMap reçoit alors
+    votre adresse IP et l'adresse de la page. Voir la
+    <a href="https://osmfoundation.org/wiki/Privacy_Policy"
+      >politique de confidentialité d'OpenStreetMap</a
+    >
+    (en anglais). Les autres pages n'envoient rien à OpenStreetMap.
+  </p>
 </template>

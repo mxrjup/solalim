@@ -4,7 +4,11 @@ import { createPinia, setActivePinia } from 'pinia'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import { networkApi } from '../services/network.api'
 import PageNetworkDetail from '../views/PageNetworkDetail.vue'
-import { network } from './fixtures'
+import { montpellier, network } from './fixtures'
+import type { NetworkResponseDto } from '../types/NetworkResponseDto'
+import { user } from '@/modules/auth/__tests__/fixtures'
+import { useAuthStore } from '@/modules/auth/store'
+import type { AuthMeDto } from '@/modules/auth/types/AuthMeDto'
 
 vi.mock('../services/network.api', () => ({
   PAGE_SIZE: 10,
@@ -29,9 +33,10 @@ afterAll(() => {
   delete proto.close
 })
 
-async function mountPage() {
+async function mountPage(me: AuthMeDto | null = user('NATIONAL_ADMIN'), shown = network(3)) {
   setActivePinia(createPinia())
-  vi.mocked(networkApi.getOne).mockResolvedValue(network(3))
+  useAuthStore().user = me
+  vi.mocked(networkApi.getOne).mockResolvedValue(shown)
   vi.mocked(networkApi.delete).mockReset().mockResolvedValue(undefined)
   const router = createRouter({
     history: createMemoryHistory(),
@@ -51,6 +56,39 @@ async function mountPage() {
 }
 
 describe('PageNetworkDetail', () => {
+  it('shows Modifier and Supprimer by role (ADR 0005, section 7)', async () => {
+    const inMontpellier: NetworkResponseDto = { ...network(3), commune: montpellier }
+    const labels = async (me: AuthMeDto | null, shown = inMontpellier) =>
+      (await mountPage(me, shown)).wrapper.findAll('.button a, .button button').map((b) => b.text())
+    const regional = (code: string) => ({
+      ...user('REGIONAL_ADMIN'),
+      regions: [{ id: 1, code, name: 'Région', open: true, openedAt: null }],
+    })
+    expect(await labels(null)).toEqual([])
+    expect(await labels(user('NONE', [{ networkId: 3, roles: ['BUYER'] }]))).toEqual([])
+    expect(await labels(user('NONE', [{ networkId: 3, roles: ['REFERENT'] }]))).toEqual([
+      'Modifier',
+    ])
+    expect(await labels(user('NATIONAL_ADMIN'))).toEqual(['Modifier', 'Supprimer'])
+    expect(await labels(regional('76'))).toEqual(['Modifier', 'Supprimer'])
+    // Out of their regions, or a network without commune: no button.
+    expect(await labels(regional('11'))).toEqual([])
+    expect(await labels(regional('76'), network(3))).toEqual([])
+  })
+
+  it('shows the commune, the department, the region and the states', async () => {
+    const { wrapper } = await mountPage(user('NATIONAL_ADMIN'), {
+      ...network(3),
+      commune: montpellier,
+      shortDescription: 'Paniers bio',
+      visible: false,
+      active: false,
+    })
+    expect(wrapper.find('.location').text()).toBe('Montpellier, département 34, Occitanie')
+    expect(wrapper.find('.states').text()).toBe('Masqué, Inactif')
+    expect(wrapper.find('.short').text()).toBe('Paniers bio')
+  })
+
   it('asks for confirmation and deletes nothing on cancel, then gives the focus back', async () => {
     const { button, dialog } = await mountPage()
     const del = button('Supprimer')

@@ -4,12 +4,14 @@
   withDefaults(
     defineProps<{
       title: string
-      type?: 'text' | 'file'
+      type?: 'text' | 'email' | 'password' | 'file'
       obligatory?: boolean
       /** Accepted file types, for type="file". */
       accept?: string
+      /** Purpose of the field for the browser (RGAA 11.13), e.g. "email", "current-password". */
+      autocomplete?: string
     }>(),
-    { type: 'text', obligatory: false, accept: undefined },
+    { type: 'text', obligatory: false, accept: undefined, autocomplete: undefined },
   )
 
   const model = defineModel<string>({ default: '' })
@@ -33,7 +35,14 @@
       :required="obligatory"
       @change="onFileChange"
     />
-    <input v-else :id="inputId" v-model="model" :type="type" :required="obligatory" />
+    <input
+      v-else
+      :id="inputId"
+      v-model="model"
+      :type="type"
+      :required="obligatory"
+      :autocomplete="autocomplete"
+    />
   </div>
 </template>
 

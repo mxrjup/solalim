@@ -1,29 +1,50 @@
 <script setup lang="ts">
-  import { reactive, ref } from 'vue'
+  import { computed, reactive, ref } from 'vue'
   import { useRouter } from 'vue-router'
   import BaseForm from '@/modules/form/BaseForm.vue'
   import ElementForm from '@/modules/form/ElementForm.vue'
+  import { useAuthStore } from '@/modules/auth/store'
+  import { can } from '@/modules/auth/permissions'
   import { useNetworkStore } from '../store'
-  import type { NetworkResponseDto } from '../types/NetworkResponseDto'
+  import type { CommuneDto, NetworkResponseDto } from '../types/NetworkResponseDto'
+  import CommuneSearch from './CommuneSearch.vue'
 
   // Without `network`, the form creates one. The caller mounts it once the network is loaded.
   const props = defineProps<{ network?: NetworkResponseDto }>()
 
   const router = useRouter()
   const store = useNetworkStore()
+  const auth = useAuthStore()
 
   const form = reactive({
     name: props.network?.name ?? '',
-    location: props.network?.location ?? '',
+    shortDescription: props.network?.shortDescription ?? '',
     description: props.network?.description ?? '',
+    visible: props.network?.visible ?? true,
+    active: props.network?.active ?? true,
   })
+  const commune = ref<CommuneDto | null>(props.network?.commune ?? null)
   const file = ref<File | null>(null)
 
+  // A referent edits their network but does not move it: only admins choose the commune.
+  const canMove = computed(() => can(auth.user, 'createNetwork'))
+  // A regional admin is offered the communes of their regions only (the back refuses the others).
+  const regionCodes = computed(() =>
+    auth.user?.globalRole === 'REGIONAL_ADMIN' ? auth.user.regions.map((r) => r.code) : undefined,
+  )
+
   async function save() {
+    if (!props.network && !commune.value)
+      throw new Error('Commune : champ obligatoire. Choisissez-la dans la liste.')
     const data = new FormData()
     data.append('name', form.name)
-    data.append('location', form.location)
+    data.append('shortDescription', form.shortDescription)
     data.append('description', form.description)
+    data.append('visible', String(form.visible))
+    data.append('active', String(form.active))
+    // Sent only when it changes: the position then moves to the centre of the new commune.
+    if (commune.value && commune.value.code !== props.network?.commune?.code)
+      data.append('communeCode', commune.value.code)
     if (file.value) data.append('file', file.value)
 
     if (props.network) await store.updateNetwork(props.network.id, data)
@@ -47,8 +68,32 @@
         :obligatory="!network"
         @file-change="file = $event"
       />
-      <ElementForm title="Lieu" v-model="form.location" />
+      <CommuneSearch
+        v-if="canMove"
+        v-model="commune"
+        :region-codes="regionCodes"
+        :required="!network"
+      />
+      <p v-else class="commune">
+        Commune :
+        {{ commune ? `${commune.name} (${commune.code}), ${commune.region.name}` : 'aucune' }}. Seul
+        un administrateur peut la changer.
+      </p>
+      <ElementForm
+        title="Description courte (300 caractères au plus)"
+        v-model="form.shortDescription"
+      />
       <ElementForm title="Description" v-model="form.description" />
+      <div class="switches">
+        <label>
+          <input v-model="form.visible" type="checkbox" />
+          Visible : le réseau est dans la liste publique et sur la carte
+        </label>
+        <label>
+          <input v-model="form.active" type="checkbox" />
+          Actif : le réseau fonctionne en ce moment
+        </label>
+      </div>
     </BaseForm>
   </div>
 </template>
@@ -56,6 +101,18 @@
 <style scoped>
   .current-image {
     margin-bottom: 20px;
+  }
+
+  .switches {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+  }
+
+  .switches input {
+    width: 1.25rem;
+    height: 1.25rem;
+    vertical-align: middle;
   }
 
   .network-image {

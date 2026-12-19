@@ -1,15 +1,19 @@
 import api from '@/config/axios'
-import type { NetworkPageDto, NetworkResponseDto } from '../types/NetworkResponseDto'
+import type { CommuneDto, NetworkPageDto, NetworkResponseDto } from '../types/NetworkResponseDto'
 
 const URL = '/network'
 
-// shortcut: copy of PAGE_SIZE in back/src/network/network.service.ts; return a total from the API if pages get complex.
-export const PAGE_SIZE = 10
-
-/** The FormData holds name, description, location and the image in "file". */
+/** The FormData holds the fields of NetworkRequestDto (back) and the image in "file". */
 export const networkApi = {
-  async getPage(page: number): Promise<NetworkPageDto> {
-    const { data } = await api.get<NetworkPageDto>(`${URL}/page/${page}`)
+  /** `region`: INSEE code of a region; left out, every region. */
+  async getPage(page: number, region?: string): Promise<NetworkPageDto> {
+    const { data } = await api.get<NetworkPageDto>(`${URL}/page/${page}`, { params: { region } })
+    return data
+  },
+
+  /** Communes whose name or INSEE code starts with `q` (2 characters at least, 20 results at most). */
+  async searchCommunes(q: string): Promise<CommuneDto[]> {
+    const { data } = await api.get<CommuneDto[]>('/communes', { params: { q } })
     return data
   },
 

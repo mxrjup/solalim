@@ -52,6 +52,19 @@ La CI (`.github/workflows/ci.yml`) lance ces commandes à chaque PR, tests unita
 - Si vous changez le schéma : `cd back && npx prisma migrate dev --name <sujet>`. Committez le dossier de migration créé, dans la même PR.
 - Ne modifiez jamais une migration déjà fusionnée. Créez-en une nouvelle.
 - La CI applique les migrations sur une base vide et échoue si le schéma et les migrations ne correspondent pas.
+- Communes de France : après les migrations et `npm run build`, `cd back && npm run import-communes` charge les communes (paquet `@etalab/decoupage-administratif`). Les positions viennent de `geo.api.gouv.fr` si le serveur a Internet, sinon elles restent vides. On peut le relancer sans créer de doublon. Une commune qui disparaît du paquet (fusion) n'est pas retirée de la table : un réseau peut la citer. Sur le serveur : `docker compose exec solalim-back npm run import-communes`.
+- Premier admin national : `cd back && npm run create-admin -- --email nom@exemple.fr` (après `npm run build`). La commande affiche un mot de passe temporaire, une seule fois, valable 7 jours. Sur le serveur : `docker compose exec solalim-back npm run create-admin -- --email nom@exemple.fr`.
+- Jeu d'essai (développement seulement, refusé si `NODE_ENV=production`) : mettre `SEED_PASSWORD` dans `.env` (12 caractères au moins), puis `cd back && npm run seed` (après les migrations, `npm run build` et `npm run import-communes`). Il crée 3 régions ouvertes, 1 admin national, 3 admins régionaux, 20 référents et 25 réseaux fictifs dans de vraies communes. On peut le relancer sans doublon (il remet le mot de passe des comptes d'essai à `SEED_PASSWORD`). Les noms sont dans `back/src/seed/seed-data.ts`. Avec Docker : `docker compose -f docker-compose.dev.yml exec solalim-back npm run seed`.
+
+## Sauvegarde et restauration
+
+- `make backup` : copie la base (`pg_dump`) et les images MinIO dans `backups/` (ignoré par git), avec la date dans le nom. Les conteneurs doivent tourner.
+- `make restore DB=backups/db-<date>.dump MINIO=backups/minio-<date>.tar` : arrête le back, remet la base en une transaction, remet les images, puis relance MinIO et le back. Les données actuelles de la base sont remplacées.
+- En développement, ajoutez `COMPOSE="docker compose -f docker-compose.dev.yml"`.
+- Gardez une copie des sauvegardes hors du serveur.
+- Restaurez une sauvegarde faite au même niveau de migration. Une table créée après la sauvegarde reste en place.
+- Si la restauration de la base échoue, la base ne change pas et le back reste arrêté : corrigez la cause, puis relancez la commande. Si seule l'étape MinIO échoue, la base est déjà restaurée : relancez la commande avant de rouvrir le site.
+- Une sauvegarde ratée laisse seulement un fichier `.tmp`, jamais un faux `.dump` ou `.tar`. Les fichiers de `backups/` sont lisibles par leur seul propriétaire.
 
 ## Flux de travail Git
 

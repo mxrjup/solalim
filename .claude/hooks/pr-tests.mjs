@@ -3,7 +3,7 @@
 // Si un test échoue, la PR est bloquée et l'agent reçoit le résultat.
 import { existsSync } from 'node:fs'
 import path from 'node:path'
-import { allow, baseRef, block, changedFiles, hasBin, isPrCreation, projectDir, readInput, run, tail } from './lib.mjs'
+import { allow, baseRef, block, changedFiles, hasBin, isPrCreation, nodeEnv, projectDir, readInput, run, tail } from './lib.mjs'
 
 const input = readInput()
 // Une commande Bash qui ne crée pas de PR n'est pas concernée (settings.json lance ce hook pour toute commande `gh`).
@@ -31,12 +31,13 @@ if (missing.length) {
 const results = await Promise.all(
   suites.map(async (s) => {
     const dir = path.join(root, s.area)
+    const env = nodeEnv(dir) // le back demande Node 24 (.nvmrc), la VM cloud lance les hooks avec Node 22 (#227)
     // Le client Prisma n'est pas versionné : les tests du back en ont besoin.
     if (s.area === 'back' && !existsSync(path.join(dir, 'generated', 'prisma'))) {
-      const gen = await run('npx', ['--no-install', 'prisma', 'generate'], { cwd: dir, timeoutMs: 120_000 })
+      const gen = await run('npx', ['--no-install', 'prisma', 'generate'], { cwd: dir, timeoutMs: 120_000, env })
       if (gen.code !== 0) return { ...s, code: 1, timedOut: gen.timedOut, out: `"prisma generate" a échoué :\n${gen.out}` }
     }
-    return { ...s, ...(await run(s.cmd, s.args, { cwd: dir, timeoutMs: 280_000 })) }
+    return { ...s, ...(await run(s.cmd, s.args, { cwd: dir, timeoutMs: 280_000, env })) }
   }),
 )
 

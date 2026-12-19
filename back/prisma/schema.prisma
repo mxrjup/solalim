@@ -8,13 +8,170 @@ datasource db {
   provider = "postgresql"
 }
 
+// ADR 0005 (docs/adr/0005-authentication-roles-and-memberships.md) fixe ce modèle.
+
+enum GlobalRole {
+  NONE
+  REGIONAL_ADMIN
+  NATIONAL_ADMIN
+}
+
 model Network {
-  id          Int      @id @default(autoincrement())
-  name        String   @unique
-  description String?
-  location    String?
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  id               Int                 @id @default(autoincrement())
+  name             String              @unique
+  description      String?
+  shortDescription String?
+  /// Ancien lieu en texte libre. T22 le remplace par la commune et le retire (pas de perte de données avant).
+  location         String?
+  /// Nullable : les réseaux d'avant T11 n'ont pas de commune. Obligatoire à la création (T22).
+  communeId        Int?
+  commune          Commune?            @relation(fields: [communeId], references: [id], onDelete: Restrict)
+  latitude         Float?
+  longitude        Float?
+  visible          Boolean             @default(true)
+  active           Boolean             @default(true)
+  createdAt        DateTime            @default(now())
+  updatedAt        DateTime            @updatedAt
   /// Object key in the MinIO bucket. The public URL is built when the network is read.
-  imageKey    String
+  imageKey         String
+  memberships      NetworkMembership[]
+  subgroups        NetworkSubgroup[]
+
+  @@index([communeId])
+}
+
+model User {
+  id                         Int                 @id @default(autoincrement())
+  /// Adresse normalisée (trim, NFKC, minuscules) : une contrainte CHECK de la migration refuse majuscules et blancs.
+  email                      String              @unique @db.VarChar(254)
+  firstName                  String              @db.VarChar(100)
+  lastName                   String              @db.VarChar(100)
+  /// Forme scrypt$N$r$p$sel$empreinte. Jamais renvoyé par l'API.
+  passwordHash               String
+  globalRole                 GlobalRole          @default(NONE)
+  active                     Boolean             @default(true)
+  mustChangePassword         Boolean             @default(false)
+  temporaryPasswordExpiresAt DateTime?
+  lastLoginAt                DateTime?
+  /// Qui a désactivé le compte : un compte désactivé par un admin national n'est réactivé que par un admin national.
+  /// Passe à NULL si cet admin est supprimé (RGPD) : un compte inactif avec NULL ne se réactive que par un admin national.
+  deactivatedById            Int?
+  deactivatedBy              User?               @relation("UserDeactivatedBy", fields: [deactivatedById], references: [id], onDelete: SetNull)
+  deactivatedUsers           User[]              @relation("UserDeactivatedBy")
+  createdAt                  DateTime            @default(now())
+  updatedAt                  DateTime            @updatedAt
+  sessions                   Session[]
+  regions                    RegionAdmin[]
+  memberships                NetworkMembership[]
+  journalEntries             JournalEntry[]
+}
+
+model Session {
+  /// Empreinte SHA-256 (hexadécimal, CHECK dans la migration) du jeton du cookie. Le jeton n'est jamais écrit en base.
+  id         String   @id @db.Char(64)
+  userId     Int
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt  DateTime @default(now())
+  lastSeenAt DateTime @default(now())
+  expiresAt  DateTime
+
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+/// Les 18 régions, écrites par la migration (codes INSEE).
+model Region {
+  id       Int           @id @default(autoincrement())
+  code     String        @unique @db.VarChar(3)
+  name     String        @unique
+  /// Option A du parcours national : région ouverte à Solalim. Sans effet tant que l'option n'est pas retenue.
+  open     Boolean       @default(false)
+  openedAt DateTime?
+  communes Commune[]
+  admins   RegionAdmin[]
+}
+
+/// Liaison admin régional ↔ régions.
+model RegionAdmin {
+  userId   Int
+  regionId Int
+  user     User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  region   Region @relation(fields: [regionId], references: [id], onDelete: Restrict)
+
+  @@id([userId, regionId])
+  @@index([regionId])
+}
+
+model Commune {
+  id         Int       @id @default(autoincrement())
+  /// Code INSEE de la commune (5 caractères, par exemple 34172 ou 2A004).
+  code       String    @unique @db.VarChar(5)
+  name       String
+  /// Code du département (par exemple 34, 2A, 974).
+  department String    @db.VarChar(3)
+  regionId   Int
+  region     Region    @relation(fields: [regionId], references: [id], onDelete: Restrict)
+  latitude   Float?
+  longitude  Float?
+  networks   Network[]
+
+  @@index([regionId])
+  @@index([name])
+}
+
+/// Adhésion à un réseau. Rôles cumulables. Historisée : une modification ferme la ligne courante
+/// (validUntil = maintenant) et en ouvre une autre. Un index unique partiel de la migration garantit
+/// au plus une ligne courante (validUntil nul) par utilisateur et réseau.
+model NetworkMembership {
+  id          Int              @id @default(autoincrement())
+  userId      Int
+  networkId   Int
+  user        User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  network     Network          @relation(fields: [networkId], references: [id], onDelete: Cascade)
+  isBuyer     Boolean          @default(false)
+  isCandidate Boolean          @default(false)
+  isProducer  Boolean          @default(false)
+  /// « Admin réseau » de l'app actuelle.
+  isReferent  Boolean          @default(false)
+  /// Admin de sous-groupe (sous-groupes ajoutés en parité, P02).
+  isRegulator Boolean          @default(false)
+  /// Sous-groupe de l'adhésion courante (ADR 0008, section 1). Obligatoire si isRegulator (contrôle du back).
+  subgroupId  Int?
+  subgroup    NetworkSubgroup? @relation(fields: [subgroupId], references: [id], onDelete: SetNull)
+  validFrom   DateTime         @default(now())
+  validUntil  DateTime?
+
+  @@index([userId])
+  @@index([networkId])
+  @@index([subgroupId])
+}
+
+/// Partie d'un réseau, souvent un lieu de retrait (ADR 0008, section 1). Supprimé avec le réseau.
+model NetworkSubgroup {
+  id          Int                 @id @default(autoincrement())
+  networkId   Int
+  network     Network             @relation(fields: [networkId], references: [id], onDelete: Cascade)
+  name        String
+  createdAt   DateTime            @default(now())
+  memberships NetworkMembership[]
+
+  @@unique([networkId, name])
+}
+
+/// Journal des actions. Aucune donnée personnelle dans details : une personne n'apparaît que dans
+/// authorId et targetId (effacement RGPD). Écrans en parité (P24).
+model JournalEntry {
+  id         Int      @id @default(autoincrement())
+  createdAt  DateTime @default(now())
+  authorId   Int?
+  author     User?    @relation(fields: [authorId], references: [id], onDelete: SetNull)
+  /// LOGIN_OK, LOGIN_FAILED, USER_CREATED, NETWORK_UPDATED… (liste dans l'ADR 0005, section 8).
+  action     String   @db.VarChar(50)
+  targetType String?  @db.VarChar(50)
+  targetId   Int?
+  details    Json?
+
+  @@index([createdAt])
+  @@index([authorId])
+  @@index([targetType, targetId])
 }

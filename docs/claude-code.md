@@ -18,7 +18,7 @@ Ce document est pour les humains. `CLAUDE.md` ne garde que ce que Claude doit sa
 | Avant `Edit`/`Write` | `protect-files.mjs` | Bloque `.env*` (sauf `.env.example`), `.git/`, `package-lock.json`, `back/generated/` et les migrations Prisma déjà fusionnées. |
 | Avant une commande Bash | `guard-bash.mjs` | Bloque `rm -rf` large, `git push` vers `main` ou `development`, push forcé, `--no-verify`, `git reset --hard`, `git clean -f`, `prisma migrate reset`, `docker compose down -v`, `DROP`/`TRUNCATE`. |
 | Avant `gh pr create` ou `gh api repos/<o>/<r>/pulls` en POST | `pr-tests.mjs` | Lance `vitest` (si `front/` change) et `npm test` du back (si `back/` change). Un test qui échoue bloque la PR. Le hook se lance pour toute commande `gh` mais sort tout de suite si la commande ne crée pas de PR. |
-| Même déclencheur | `pr-review.mjs` | En local : lance un agent séparé (`claude -p`) avec le skill `code-review`. Un problème bloquant bloque la PR une fois, avec le rapport. Le même commit n'est relu qu'une fois. En cloud : voir « Sessions cloud ». |
+| Même déclencheur | `pr-review.mjs` | En local : lance un agent séparé (`claude -p`) en lecture seule sur un fichier de diff (#221). Un problème bloquant bloque la PR une fois, avec le rapport. Le même commit n'est relu qu'une fois. En cloud : voir « Sessions cloud ». |
 | Au démarrage | `session-context.mjs` | Donne la branche, les derniers commits, l'état de `node_modules` et l'identité git. En cloud, appelle d'abord `cloud-setup.mjs`. |
 
 ## Sessions cloud
@@ -27,7 +27,7 @@ Quand `CLAUDE_CODE_REMOTE=true` (session Claude Code sur le web) :
 
 - `cloud-setup.mjs` (appelé au `startup` et au `resume`) lance `npm ci` dans `front/` et `back/`, puis installe `graphify` (`uv tool install graphifyy` et `graphify install --platform claude`) et ajoute son dossier au `PATH` des commandes suivantes. `npm ci` est sauté si `package-lock.json` n'a pas changé. Une étape qui échoue est signalée dans le contexte de session, sans bloquer la session. En local, le script ne fait rien.
 - **Graphe de code** : après l'installation, `cloud-setup.mjs` construit le graphe à chaque `startup` et `resume` : `graphify extract . --code-only --force` puis `graphify cluster-only . --no-label --no-viz`. Le graphe est dans `graphify-out/` (ignoré par git). Il couvre `front/`, `back/` et `scripts/` (réglé par `.graphifyignore`). Il coûte **0 token** : `--code-only` est une analyse AST locale, sans LLM ni clé d'API, et `--no-label` évite que `cluster-only` demande à un LLM de nommer les groupes (vérifié : lancé sans aucun réseau, le rapport indique « Token cost: 0 input · 0 output »). Durée mesurée : quelques secondes (1 à 5 s) pour 76 fichiers de code (472 nœuds). Si graphify manque ou échoue, la session démarre sans graphe. Pour l'interroger : `graphify query "…"`, `graphify def NOM`, `graphify callers NOM`, ou le skill `/graphify`. Un fichier `.sql` n'est pas lu (il faudrait `graphifyy[sql]`) : les migrations Prisma n'entrent pas dans le graphe, et la ligne de session dit « some files skipped ».
-- `pr-review.mjs` n'appelle pas `claude -p` (un `claude` lancé dans une session cloud n'a pas de connexion). Il bloque la création de la PR une fois par branche et demande à l'agent de la session de lancer le subagent `code-reviewer` du projet. Une fois les points bloquants corrigés, la même commande passe.
+- `pr-review.mjs` n'appelle pas `claude -p` (un `claude` lancé dans une session cloud n'a pas de connexion). Il bloque la création de la PR une fois par branche et demande à l'agent de la session de lancer le subagent `code-reviewer` du projet, avec le diff écrit dans un fichier de `.git/claude-pr-review/` (le subagent n'a pas Bash). Hors cloud, `claude -p` tourne en lecture seule : il lit le même fichier de diff avec Read, Grep et Glob ; Bash, Edit, Write, sous-agents et skills sont refusés (`--disallowedTools`, `--permission-mode dontAsk`). Une fois les points bloquants corrigés, la même commande passe.
 - Limite : un thread cloud d'un projet claude.ai et une session avec plusieurs dépôts ne lisent pas les hooks de `.claude/settings.json` (ni lint, ni garde de PR, ni revue). Pour ces threads, le script d'environnement `scripts/cloud-env-setup.sh` installe les dépendances et copie les hooks dans les réglages utilisateur de la VM (voir plus bas). Les hooks restent disponibles dans un thread lancé sur ta machine (Remote Control).
 
 ### Script d'environnement cloud (une fois, par Marius)
@@ -59,6 +59,19 @@ Points à connaître :
 - La revue coûte des jetons (plafond de 3 $ par revue). Si `claude` n'est pas connecté, la revue est ignorée et la PR n'est pas bloquée.
 - Tests des hooks : `node --test .claude/hooks/hooks.test.mjs`. À relancer après un changement dans `.claude/hooks/`.
 - Après un compactage, Claude Code relit lui-même `CLAUDE.md`. Le projet n'a donc pas de hook de rappel.
+
+## Tests de bout en bout sans Docker (`npm run e2e:local`)
+
+Les sessions cloud n'ont pas de démon Docker. La CI lance les tests Playwright sur la vraie pile (job `e2e`). Pour les lancer en local sans Docker :
+
+```bash
+cd front && npm ci && npx playwright install chromium   # une fois
+npm run e2e:local                                       # Node 24 ; environ 15 secondes
+```
+
+Le script `front/e2e/local.mjs` : démarre un PostgreSQL jetable (binaires `initdb` et `pg_ctl`, version 16 ou plus ; `PG_BIN` donne leur dossier si besoin ; en `root` il utilise l'utilisateur `postgres`), construit et lance le back avec migrations, communes et seed, construit le front, le sert avec un petit proxy (le rôle de nginx), lance Playwright, puis arrête tout. On peut passer des options à Playwright : `npm run e2e:local -- --grep "carte"`.
+
+Le stockage des images est remplacé par un dossier (`E2E_FAKE_STORAGE_DIR`, défini par le script). Cette variable est **refusée si `NODE_ENV=production`** et n'est dans aucun fichier compose : elle ne sert jamais en recette. Les tests écrits pour la CI (`front/e2e/*.e2e.ts`) tournent donc sans changement dans les deux modes. Limites : pas d'image de départ (le seed ne peut pas l'envoyer à MinIO), pas de HTTPS, pas d'en-têtes nginx.
 
 ## Subagents de revue (`.claude/agents/`)
 

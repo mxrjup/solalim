@@ -64,6 +64,31 @@ describe('apiErrorMessage', () => {
     ).toBe('Un réseau porte déjà ce nom.')
   })
 
+  it('translates the login and password messages of ADR 0005', () => {
+    expect(
+      msg(400, [
+        'email must be an email',
+        'newPassword must be longer than or equal to 12 characters',
+      ]),
+    ).toBe('Adresse e-mail : format invalide. Nouveau mot de passe : 12 caractères au moins.')
+    expect(msg(400, ['currentPassword is incorrect'])).toBe('Mot de passe actuel : incorrect.')
+    expect(msg(400, ['newPassword must be different from the email'])).toBe(
+      "Nouveau mot de passe : il doit être différent de l'adresse e-mail.",
+    )
+    expect(msg(400, ['newPassword must be different from the current password'])).toBe(
+      'Nouveau mot de passe : il doit être différent du mot de passe actuel.',
+    )
+  })
+
+  it('prefers the caller message for an API code, then for a status', () => {
+    const error = Object.assign(axiosError(401), {
+      response: { status: 401, data: { code: 'TEMP_PASSWORD_EXPIRED' } },
+    })
+    const overrides = { 401: 'Identifiants faux.', TEMP_PASSWORD_EXPIRED: 'Expiré.' }
+    expect(apiErrorMessage(error, 'Repli.', overrides)).toBe('Expiré.')
+    expect(apiErrorMessage(axiosError(401), 'Repli.', overrides)).toBe('Identifiants faux.')
+  })
+
   it('says the server does not answer on a network error', () => {
     const error = Object.assign(new Error('Network Error'), { isAxiosError: true })
     expect(apiErrorMessage(error, 'Repli.')).toBe(

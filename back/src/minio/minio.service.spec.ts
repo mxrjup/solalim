@@ -1,3 +1,6 @@
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { ConfigService } from '@nestjs/config';
 import { Env } from '../config/env';
 import { imageFile, jpeg } from 'test/images';
@@ -84,5 +87,30 @@ describe('MinioService', () => {
     expect(service.publicUrl('1700_Réseau #3')).toBe(
       '/image/network/1700_R%C3%A9seau%20%233',
     );
+  });
+
+  describe('with a fake storage folder (end-to-end run without Docker)', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'fake-storage-'));
+    afterAll(() => rmSync(dir, { recursive: true, force: true }));
+
+    it('keeps images in the folder, never calls MinIO, and removes them', async () => {
+      const config = {
+        get: (key: string) => ({ ...env, E2E_FAKE_STORAGE_DIR: dir })[key],
+      } as unknown as ConfigService<Env, true>;
+      const service = new MinioService(config);
+      const client = (service as unknown as { client: FakeClient }).client;
+      jest.spyOn(client, 'putObject');
+
+      await service.onModuleInit();
+      const key = await service.uploadImage(imageFile(jpeg));
+      const file = join(dir, 'network', key);
+
+      expect(existsSync(file)).toBe(true);
+      expect(readFileSync(file).equals(jpeg)).toBe(true);
+      expect(await service.isReady()).toBe(true);
+      expect(client.putObject).not.toHaveBeenCalled();
+      await service.remove(key);
+      expect(existsSync(file)).toBe(false);
+    });
   });
 });

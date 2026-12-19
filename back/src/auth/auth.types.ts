@@ -1,0 +1,41 @@
+import type { Request } from 'express';
+
+export type GlobalRole = 'NONE' | 'REGIONAL_ADMIN' | 'NATIONAL_ADMIN';
+export type MembershipRole =
+  'BUYER' | 'CANDIDATE' | 'PRODUCER' | 'REFERENT' | 'REGULATOR';
+
+/** The account behind the session, read again from the database on every request. */
+export interface AuthUser {
+  id: number;
+  email: string;
+  firstName: string;
+  lastName: string;
+  globalRole: GlobalRole;
+  mustChangePassword: boolean;
+}
+
+export interface AuthRequest extends Request {
+  user?: AuthUser;
+  sessionId?: string;
+}
+
+export interface RegionDto {
+  id: number;
+  code: string;
+  name: string;
+  open: boolean;
+  openedAt: string | null;
+}
+
+export interface MembershipDto {
+  networkId: number;
+  networkName: string;
+  roles: MembershipRole[];
+  validFrom: string;
+}
+
+/** GET /auth/me and the answer of POST /auth/login (ADR 0005). Built field by field: no hash. */
+export interface AuthMeDto extends AuthUser {
+  regions: RegionDto[];
+  memberships: MembershipDto[];
+}

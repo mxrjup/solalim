@@ -9,3 +9,5 @@ dist/
 CLAUDE.local.md
 # graphify (graphe généré, personnel)
 graphify-out/
+# Sauvegardes locales (make backup)
+backups/

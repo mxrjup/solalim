@@ -19,7 +19,18 @@ const FIELDS: Record<string, string> = {
   name: 'Nom',
   description: 'Description',
   location: 'Lieu',
+  shortDescription: 'Description courte',
+  communeCode: 'Commune',
   file: 'Image',
+  email: 'Adresse e-mail',
+  password: 'Mot de passe',
+  currentPassword: 'Mot de passe actuel',
+  newPassword: 'Nouveau mot de passe',
+  firstName: 'Prénom',
+  lastName: 'Nom',
+  globalRole: 'Rôle global',
+  regionIds: 'Régions',
+  referentNetworkIds: 'Réseaux du référent',
 }
 
 // One rule per class-validator or Nest message of the API. "f" is the field label.
@@ -30,13 +41,38 @@ const RULES: [RegExp, (f: string, n: string) => string][] = [
     /^(\w+) must be shorter than or equal to (\d+) characters$/,
     (f, n) => `${f} : ${n} caractères au plus.`,
   ],
+  [
+    /^(\w+) must be longer than or equal to (\d+) characters$/,
+    (f, n) => `${f} : ${n} caractères au moins.`,
+  ],
   [/^(\w+) must be a string$/, (f) => `${f} : texte attendu.`],
+  [/^(\w+) must be an email$/, (f) => `${f} : format invalide.`],
+  // Hand-written rules of the API (ADR 0005, « Textes exacts des erreurs 400 »).
+  [/^(currentPassword) is incorrect$/, (f) => `${f} : incorrect.`],
+  [
+    /^(newPassword) must be different from the email$/,
+    (f) => `${f} : il doit être différent de l'adresse e-mail.`,
+  ],
+  [
+    /^(newPassword) must be different from the current password$/,
+    (f) => `${f} : il doit être différent du mot de passe actuel.`,
+  ],
   [/^property (\w+) should not exist$/, (f) => `${f} : champ non prévu.`],
   [
     /^The image must be a JPEG, PNG or WebP file$/,
     () => "L'image doit être un fichier JPEG, PNG ou WebP.",
   ],
   [/^File is required$/, () => 'Image : champ obligatoire.'],
+  [
+    /^(regionIds) should not be empty for a regional admin$/,
+    (f) => `${f} : choisissez au moins une région pour un admin régional.`,
+  ],
+  [
+    /^(regionIds) must be empty unless the role is regional admin$/,
+    (f) => `${f} : seul un admin régional a des régions.`,
+  ],
+  [/^(regionIds) must only contain existing regions$/, (f) => `${f} : région inconnue.`],
+  [/^(referentNetworkIds) must only contain existing networks$/, (f) => `${f} : réseau inconnu.`],
 ]
 
 type FieldMessage = { field: string; rank: number; text: string }
@@ -63,16 +99,19 @@ function oneMessagePerField(messages: FieldMessage[]): string {
 
 /**
  * Message for the user, always in French: one sentence per invalid field for a 400,
- * else the message of the status (`overrides` first), else the fallback.
+ * else the message of the status (`overrides` first, by the API `code` then by status),
+ * else the fallback.
  */
 export function apiErrorMessage(
   error: unknown,
   fallback: string,
-  overrides: Record<number, string> = {},
+  overrides: Record<number | string, string> = {},
 ): string {
-  if (!axios.isAxiosError<{ message?: string | string[] }>(error)) return fallback
+  if (!axios.isAxiosError<{ message?: string | string[]; code?: string }>(error)) return fallback
   if (!error.response) return 'Le serveur ne répond pas. Vérifiez votre connexion, puis réessayez.'
   const { status, data } = error.response
+  if (data?.code && Object.prototype.hasOwnProperty.call(overrides, data.code))
+    return overrides[data.code]!
   if (overrides[status]) return overrides[status]
   if (status === 400) {
     const messages = [data?.message ?? []].flat().map(fieldMessage)

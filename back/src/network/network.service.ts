@@ -1,16 +1,42 @@
 import {
+  BadRequestException,
   ConflictException,
   Injectable,
   Logger,
   NotFoundException,
 } from '@nestjs/common';
 import { Network, Prisma } from '../../generated/prisma/client';
+import type { AuthUser } from '../auth/auth.types';
+import { PermissionService } from '../auth/permission.service';
 import { MinioService } from '../minio/minio.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { NetworkRequestDto } from './dto/NetworkRequestDto';
-import { NetworkPageDto, NetworkResponseDto } from './dto/NetworkResponseDto';
+import {
+  NetworkMapPointDto,
+  NetworkOptionDto,
+  NetworkPageDto,
+  NetworkResponseDto,
+} from './dto/NetworkResponseDto';
 
 export const PAGE_SIZE = 10;
+
+const withCommune = {
+  commune: {
+    select: {
+      code: true,
+      name: true,
+      department: true,
+      region: { select: { code: true, name: true } },
+    },
+  },
+} satisfies Prisma.NetworkInclude;
+
+type NetworkRow = Prisma.NetworkGetPayload<{ include: typeof withCommune }>;
+type CommuneRef = {
+  id: number;
+  latitude: number | null;
+  longitude: number | null;
+};
 
 @Injectable()
 export class NetworkService {
@@ -19,16 +45,30 @@ export class NetworkService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly minio: MinioService,
+    private readonly permissions: PermissionService,
   ) {}
 
-  async list(page: number): Promise<NetworkPageDto> {
+  /** Only the networks the account may see (PermissionService.networkScope), of one region if given. */
+  async list(
+    page: number,
+    user?: AuthUser,
+    region?: string,
+  ): Promise<NetworkPageDto> {
+    const where: Prisma.NetworkWhereInput = {
+      AND: [
+        this.permissions.networkScope(user),
+        region ? { commune: { region: { code: region } } } : {},
+      ],
+    };
     const [networks, total] = await Promise.all([
       this.prisma.network.findMany({
+        where,
+        include: withCommune,
         skip: (page - 1) * PAGE_SIZE,
         take: PAGE_SIZE,
         orderBy: { id: 'asc' },
       }),
-      this.prisma.network.count(),
+      this.prisma.network.count({ where }),
     ]);
     return {
       items: networks.map((network) => this.toResponse(network)),
@@ -37,18 +77,74 @@ export class NetworkService {
     };
   }
 
-  async get(id: number): Promise<NetworkResponseDto> {
-    return this.toResponse(await this.findOrFail(id));
+  /** Every visible and active network that has a position, for everyone (the map is public). shortcut: no limit, a few hundred points at most; paginate or cluster beyond a few thousand. */
+  async map(): Promise<NetworkMapPointDto[]> {
+    const networks = await this.prisma.network.findMany({
+      where: {
+        visible: true,
+        active: true,
+        latitude: { not: null },
+        longitude: { not: null },
+      },
+      select: {
+        id: true,
+        name: true,
+        latitude: true,
+        longitude: true,
+        ...withCommune,
+      },
+      orderBy: { id: 'asc' },
+    });
+    // The where clause keeps only networks with a position; the types do not know it.
+    return networks.map((n) => ({
+      ...n,
+      latitude: n.latitude!,
+      longitude: n.longitude!,
+    }));
+  }
+
+  /** The networks the caller manages whose name starts with `q`: 403 for an account that manages no account. */
+  async options(
+    user: AuthUser,
+    q = '',
+    limit = 20,
+  ): Promise<NetworkOptionDto[]> {
+    this.permissions.assertManagesUsers(user);
+    return this.prisma.network.findMany({
+      where: {
+        ...this.permissions.managedNetworks(user),
+        name: { startsWith: q, mode: 'insensitive' },
+      },
+      select: { id: true, name: true, ...withCommune },
+      orderBy: [{ name: 'asc' }, { id: 'asc' }],
+      take: limit,
+    });
+  }
+
+  async get(id: number, user?: AuthUser): Promise<NetworkResponseDto> {
+    const network = await this.prisma.network.findFirst({
+      where: { AND: [{ id }, this.permissions.networkScope(user)] },
+      include: withCommune,
+    });
+    if (!network) throw new NotFoundException('Network not found');
+    return this.toResponse(network);
   }
 
   async create(
+    user: AuthUser,
     dto: NetworkRequestDto,
     file: Express.Multer.File,
   ): Promise<NetworkResponseDto> {
+    const commune = await this.findCommune(dto.communeCode);
+    // Rights first: nothing is sent to the storage for a refused request.
+    await this.permissions.assertNetwork(user, 'create', {
+      communeId: commune?.id ?? null,
+    });
     const imageKey = await this.minio.uploadImage(file);
     try {
       const network = await this.prisma.network.create({
-        data: { ...fields(dto), imageKey },
+        data: { ...fields(dto, commune), imageKey },
+        include: withCommune,
       });
       return this.toResponse(network);
     } catch (error) {
@@ -59,19 +155,30 @@ export class NetworkService {
 
   /** Uploads the new image first and deletes the old one only once the row points to the new one. */
   async update(
+    user: AuthUser,
     id: number,
     dto: NetworkRequestDto,
     file?: Express.Multer.File,
   ): Promise<NetworkResponseDto> {
-    const current = await this.findOrFail(id);
+    const current = await this.findOrFail(id, user);
+    await this.permissions.assertNetwork(user, 'edit', current);
+    const found = await this.findCommune(dto.communeCode);
+    // A new commune is checked like a creation: an admin of its region or a national admin.
+    // A referent cannot move their network, and nobody moves one out of their regions.
+    const commune = found && found.id !== current.communeId ? found : null;
+    if (commune)
+      await this.permissions.assertNetwork(user, 'create', {
+        communeId: commune.id,
+      });
     // Written only with a new file, so a concurrent image change is never undone.
     const imageKey = file ? await this.minio.uploadImage(file) : undefined;
 
-    let network: Network;
+    let network: NetworkRow;
     try {
       network = await this.prisma.network.update({
         where: { id },
-        data: { ...fields(dto), imageKey },
+        data: { ...fields(dto, commune), imageKey },
+        include: withCommune,
       });
     } catch (error) {
       if (imageKey) await this.removeImage(imageKey);
@@ -82,7 +189,12 @@ export class NetworkService {
     return this.toResponse(network);
   }
 
-  async delete(id: number): Promise<void> {
+  async delete(user: AuthUser, id: number): Promise<void> {
+    await this.permissions.assertNetwork(
+      user,
+      'delete',
+      await this.findOrFail(id, user),
+    );
     let network: Network;
     try {
       network = await this.prisma.network.delete({ where: { id } });
@@ -92,8 +204,22 @@ export class NetworkService {
     await this.removeImage(network.imageKey);
   }
 
-  private async findOrFail(id: number): Promise<Network> {
-    const network = await this.prisma.network.findUnique({ where: { id } });
+  /** 400 for a code that is not in the table: the front picks it from GET /communes. */
+  private async findCommune(code?: string): Promise<CommuneRef | null> {
+    if (!code) return null;
+    const commune = await this.prisma.commune.findUnique({
+      where: { code },
+      select: { id: true, latitude: true, longitude: true },
+    });
+    if (!commune) throw new BadRequestException('Unknown commune');
+    return commune;
+  }
+
+  /** A hidden or inactive network outside the scope of the account is unknown to it: 404. */
+  private async findOrFail(id: number, user: AuthUser): Promise<Network> {
+    const network = await this.prisma.network.findFirst({
+      where: { AND: [{ id }, this.permissions.networkScope(user)] },
+    });
     if (!network) throw new NotFoundException('Network not found');
     return network;
   }
@@ -107,17 +233,35 @@ export class NetworkService {
     }
   }
 
-  private toResponse(network: Network): NetworkResponseDto {
+  private toResponse(network: NetworkRow): NetworkResponseDto {
     const { imageKey, ...rest } = network;
     return { ...rest, imageUrl: this.minio.publicUrl(imageKey) };
   }
 }
 
-function fields(dto: NetworkRequestDto) {
+const text = (value?: string) =>
+  value === undefined ? undefined : value || null;
+
+/**
+ * A field left out stays as it is on update (undefined), an empty text clears it. `commune` is
+ * given only when it is new: then the position defaults to its centre.
+ */
+function fields(dto: NetworkRequestDto, commune: CommuneRef | null) {
+  const position =
+    dto.latitude !== undefined
+      ? { latitude: dto.latitude, longitude: dto.longitude }
+      : commune
+        ? { latitude: commune.latitude, longitude: commune.longitude }
+        : {};
   return {
     name: dto.name,
-    description: dto.description || null,
-    location: dto.location || null,
+    description: text(dto.description),
+    location: text(dto.location),
+    shortDescription: text(dto.shortDescription),
+    communeId: commune?.id,
+    ...position,
+    visible: dto.visible,
+    active: dto.active,
   };
 }
 

@@ -4,6 +4,7 @@ import request from 'supertest';
 import { App } from 'supertest/types';
 import { png } from 'test/images';
 import { setupApp } from '../app.setup';
+import { IS_PUBLIC } from '../auth/public.decorator';
 import { MAX_IMAGE_BYTES, NetworkController } from './network.controller';
 import { NetworkService } from './network.service';
 
@@ -11,6 +12,8 @@ describe('NetworkController (HTTP)', () => {
   let app: INestApplication<App>;
   const service = {
     list: jest.fn().mockResolvedValue({ items: [], total: 0, pageSize: 10 }),
+    map: jest.fn().mockResolvedValue([]),
+    options: jest.fn().mockResolvedValue([]),
     get: jest.fn().mockResolvedValue({ id: 1 }),
     create: jest.fn().mockResolvedValue({ id: 1 }),
     update: jest.fn().mockResolvedValue({ id: 1 }),
@@ -38,7 +41,14 @@ describe('NetworkController (HTTP)', () => {
         .get('/network/page/2')
         .expect(200)
         .expect({ items: [], total: 0, pageSize: 10 });
-      expect(service.list).toHaveBeenCalledWith(2);
+      expect(service.list).toHaveBeenCalledWith(2, undefined, undefined);
+    });
+
+    it('filters by region code and refuses another query', async () => {
+      await http().get('/network/page/1?region=76').expect(200);
+      expect(service.list).toHaveBeenCalledWith(1, undefined, '76');
+      await http().get('/network/page/1?region=abc').expect(400);
+      await http().get('/network/page/1?other=1').expect(400);
     });
 
     it('rejects page 0 and a non numeric page', async () => {
@@ -48,9 +58,38 @@ describe('NetworkController (HTTP)', () => {
       expect(service.list).not.toHaveBeenCalled();
     });
 
+    it('serves the network options before the id route, with a valid query', async () => {
+      await http().get('/network/options?q=%20Pan%20&limit=5').expect(200);
+      expect(service.options).toHaveBeenCalledWith(undefined, 'Pan', 5);
+      expect(service.get).not.toHaveBeenCalled();
+      // Not public: the global session guard closes it to visitors.
+      const handler = Object.getOwnPropertyDescriptor(
+        NetworkController.prototype,
+        'options',
+      )?.value as object;
+      expect(Reflect.getMetadata(IS_PUBLIC, handler)).toBeUndefined();
+      await http().get('/network/options?limit=0').expect(400);
+      await http().get('/network/options?limit=51').expect(400);
+      await http()
+        .get(`/network/options?q=${'a'.repeat(101)}`)
+        .expect(400);
+    });
+
+    it('serves the map before the id route', async () => {
+      await http().get('/network/map').expect(200).expect([]);
+      expect(service.map).toHaveBeenCalledTimes(1);
+      expect(service.get).not.toHaveBeenCalled();
+      // This module has no session guard: check the mark that opens the route to visitors.
+      const handler = Object.getOwnPropertyDescriptor(
+        NetworkController.prototype,
+        'map',
+      )?.value as object;
+      expect(Reflect.getMetadata(IS_PUBLIC, handler)).toBe(true);
+    });
+
     it('gets one network by numeric id', async () => {
       await http().get('/network/7').expect(200);
-      expect(service.get).toHaveBeenCalledWith(7);
+      expect(service.get).toHaveBeenCalledWith(7, undefined);
       await http().get('/network/abc').expect(400);
       await http().get('/network/0').expect(400);
       await http().get('/network/1.5').expect(400);
@@ -67,7 +106,8 @@ describe('NetworkController (HTTP)', () => {
         .attach('file', png, 'logo.png')
         .expect(201);
 
-      const [dto, file] = service.create.mock.calls[0] as [
+      const [, dto, file] = service.create.mock.calls[0] as [
+        unknown,
         Record<string, unknown>,
         Express.Multer.File,
       ];
@@ -126,10 +166,60 @@ describe('NetworkController (HTTP)', () => {
     it('updates without a new image', async () => {
       await http().put('/network/3').field('name', 'Réseau').expect(200);
       expect(service.update).toHaveBeenCalledWith(
+        undefined,
         3,
         { name: 'Réseau' },
         undefined,
       );
+    });
+
+    it('turns the multipart text of the new fields into typed values', async () => {
+      await http()
+        .put('/network/3')
+        .field('name', 'Réseau')
+        .field('communeCode', '2A004')
+        .field('latitude', '41.9')
+        .field('longitude', '8.7')
+        .field('visible', 'false')
+        .field('active', 'true')
+        .expect(200);
+      expect(service.update).toHaveBeenCalledWith(
+        undefined,
+        3,
+        {
+          name: 'Réseau',
+          communeCode: '2A004',
+          latitude: 41.9,
+          longitude: 8.7,
+          visible: false,
+          active: true,
+        },
+        undefined,
+      );
+    });
+
+    it.each([
+      ['communeCode', '3417'],
+      ['communeCode', '2C004'],
+      ['latitude', '91'],
+      ['visible', 'yes'],
+      ['shortDescription', 'x'.repeat(301)],
+    ])('refuses %s = %s', async (field, value) => {
+      await http()
+        .put('/network/3')
+        .field('name', 'Réseau')
+        .field(field, value)
+        .expect(400);
+      expect(service.update).not.toHaveBeenCalled();
+    });
+
+    it('refuses a latitude without a longitude', async () => {
+      await http()
+        .put('/network/3')
+        .field('name', 'Réseau')
+        .field('latitude', '43.6')
+        .expect(400);
+      expect(service.update).not.toHaveBeenCalled();
     });
 
     it('validates the body and the image like POST', async () => {
@@ -146,7 +236,7 @@ describe('NetworkController (HTTP)', () => {
   describe('DELETE', () => {
     it('deletes and answers 204', async () => {
       await http().delete('/network/3').expect(204);
-      expect(service.delete).toHaveBeenCalledWith(3);
+      expect(service.delete).toHaveBeenCalledWith(undefined, 3);
     });
   });
 });

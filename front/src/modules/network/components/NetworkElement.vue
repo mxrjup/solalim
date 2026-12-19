@@ -1,6 +1,7 @@
 <script setup lang="ts">
   import CustomButton from '@/modules/basic/CustomButton.vue'
   import type { NetworkResponseDto } from '../types/NetworkResponseDto'
+  import { placeOf, statesOf } from '../place'
 
   defineProps<{
     network: NetworkResponseDto
@@ -10,15 +11,18 @@
 <template>
   <div class="network">
     <img :src="network.imageUrl" :alt="`Logo du réseau ${network.name}`" class="network-logo" />
-    <h3>{{ network.name }}</h3>
+    <h2>{{ network.name }}</h2>
+    <p v-if="statesOf(network).length" class="states">{{ statesOf(network).join(', ') }}</p>
     <div class="lieu">
-      <p v-if="!network.location" class="empty-information">Lieu inconnu</p>
-      <p v-else>{{ network.location }}</p>
+      <p v-if="!placeOf(network)" class="empty-information">Lieu inconnu</p>
+      <p v-else>{{ placeOf(network) }}</p>
     </div>
     <div class="description">
-      <h4>Description</h4>
-      <p v-if="!network.description" class="empty-information">Aucune description disponible</p>
-      <p v-else>{{ network.description }}</p>
+      <h3>Description</h3>
+      <p v-if="!(network.shortDescription || network.description)" class="empty-information">
+        Aucune description disponible
+      </p>
+      <p v-else>{{ network.shortDescription || network.description }}</p>
     </div>
     <div class="button">
       <CustomButton variant="green" :to="`/network/${network.id}`">Voir les détails</CustomButton>
@@ -27,6 +31,15 @@
 </template>
 
 <style scoped>
+  /* h2 and h3 follow the page h1 (RGAA 9.1); they keep the former h3 and h4 sizes. */
+  h2 {
+    font-size: 1.17em;
+  }
+
+  h3 {
+    font-size: 1em;
+  }
+
   .network {
     background-color: var(--color-1);
     border-radius: 2vh;
@@ -42,6 +55,14 @@
     height: 100%;
     object-fit: contain;
     margin-bottom: 1vh;
+  }
+
+  .states {
+    margin: 0;
+    padding: 0.1rem 0.6rem;
+    border: 2px solid #333;
+    border-radius: 1rem;
+    font-weight: bold;
   }
 
   .lieu {

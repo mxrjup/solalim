@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url'
 import { test } from 'node:test'
 import { cloudSetup, lockPath } from './cloud-setup.mjs'
 import { checkCommand } from './guard-rules.mjs'
-import { baseRef, changedFiles, isPrCreation, parseReview } from './lib.mjs'
+import { baseRef, changedFiles, isPrCreation, nodeEnv, parseReview } from './lib.mjs'
 
 test('guard-bash bloque', () => {
   const blocked = [
@@ -131,6 +131,9 @@ test('pr-review en cloud : bloque une fois par branche, sans appeler claude', ()
   const first = hook()
   assert.equal(first.status, 2)
   assert.match(first.stderr, /code-reviewer/)
+  // Le subagent n'a pas Bash (#221) : le diff est écrit dans un fichier dont le chemin est donné.
+  const diffFile = first.stderr.match(/fichier (\S+\.diff)/)?.[1]
+  assert.ok(diffFile && readFileSync(diffFile, 'utf8').includes('a.txt'), 'le fichier du diff doit exister')
   // Un commit de correction sur la même branche ne redemande pas la revue.
   writeFileSync(path.join(dir, 'b.txt'), 'b')
   sh('add', '.')
@@ -319,4 +322,14 @@ test('scripts/cloud-env-setup.sh : npm ci, stamp, graphify, hooks utilisateur, i
   assert.equal(setup({ INSTALL_PLUGINS: '1' }).status, 0)
   assert.equal(JSON.parse(readFileSync(path.join(userDir, 'settings.json'), 'utf8')).hooks.PreToolUse.length, 1)
   assert.equal(calls().filter((l) => l.startsWith('claude plugin install')).length, 2)
+})
+
+test('nodeEnv : met le Node du .nvmrc en tête du PATH quand le Node courant est trop vieux (#227)', () => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'nvmrc-'))
+  writeFileSync(path.join(dir, '.nvmrc'), '24\n')
+  const has24 = (p) => p === '/opt/node24/bin/node'
+  assert.deepEqual(nodeEnv(dir, { current: '22.23.5', exists: has24, pathVar: '/usr/bin' }), { PATH: `/opt/node24/bin${path.delimiter}/usr/bin` })
+  assert.deepEqual(nodeEnv(dir, { current: '24.1.0', exists: has24, pathVar: '/usr/bin' }), {})
+  assert.deepEqual(nodeEnv(dir, { current: '22.23.5', exists: () => false, pathVar: '/usr/bin' }), {})
+  assert.deepEqual(nodeEnv(path.join(dir, 'absent'), { current: '22.23.5', exists: has24 }), {})
 })

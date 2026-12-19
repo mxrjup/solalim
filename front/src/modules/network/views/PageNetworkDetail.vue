@@ -4,9 +4,13 @@
   import { storeToRefs } from 'pinia'
   import CustomButton from '@/modules/basic/CustomButton.vue'
   import { useNetworkStore } from '../store'
+  import { useAuthStore } from '@/modules/auth/store'
+  import { can } from '@/modules/auth/permissions'
+  import { placeOf, statesOf } from '../place'
 
   const store = useNetworkStore()
   const router = useRouter()
+  const auth = useAuthStore()
   const { currentNetwork, isLoading, error } = storeToRefs(store)
   const id = Number(useRoute().params.id)
   const deleteError = ref('')
@@ -50,7 +54,13 @@
     <div v-else-if="currentNetwork?.id === id" class="card">
       <img :src="currentNetwork.imageUrl" alt="" class="logo" />
       <h1 class="title">{{ currentNetwork.name }}</h1>
-      <p class="location">{{ currentNetwork.location }}</p>
+      <p class="location">{{ placeOf(currentNetwork) }}</p>
+      <p v-if="statesOf(currentNetwork).length" class="states">
+        {{ statesOf(currentNetwork).join(', ') }}
+      </p>
+      <p v-if="currentNetwork.shortDescription" class="short">
+        {{ currentNetwork.shortDescription }}
+      </p>
 
       <section class="section">
         <h2>Description</h2>
@@ -63,10 +73,19 @@
       </section>
 
       <div class="button">
-        <CustomButton variant="white" :to="`/network/${currentNetwork.id}/edit`">
+        <CustomButton
+          v-if="can(auth.user, 'editNetwork', id, currentNetwork.commune?.region.code ?? null)"
+          variant="white"
+          :to="`/network/${currentNetwork.id}/edit`"
+        >
           Modifier
         </CustomButton>
-        <CustomButton variant="red" :disabled="isDeleting" @click="askDelete">
+        <CustomButton
+          v-if="can(auth.user, 'deleteNetwork', id, currentNetwork.commune?.region.code ?? null)"
+          variant="red"
+          :disabled="isDeleting"
+          @click="askDelete"
+        >
           Supprimer
         </CustomButton>
       </div>
@@ -124,6 +143,19 @@
     margin: 0.25rem 0 1rem 0;
     color: #666;
     font-style: italic;
+  }
+
+  .states {
+    margin: 0 0 1rem 0;
+    padding: 0.1rem 0.6rem;
+    border: 2px solid #333;
+    border-radius: 1rem;
+    font-weight: bold;
+  }
+
+  .short {
+    font-weight: 600;
+    text-align: center;
   }
 
   .section {

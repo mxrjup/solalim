@@ -1,0 +1,230 @@
+import { createHash, randomBytes } from 'node:crypto';
+import {
+  BadRequestException,
+  Injectable,
+  UnauthorizedException,
+} from '@nestjs/common';
+import { coded } from '../common/coded-error';
+import { JournalService } from '../journal/journal.service';
+import { PrismaService } from '../prisma/prisma.service';
+import { SESSION_MAX_AGE_S } from './cookie';
+import { toMembershipDto, toRegionDto } from './auth.mapping';
+import { AuthMeDto, AuthUser } from './auth.types';
+import {
+  dummyHash,
+  hashPassword,
+  normalizeEmail,
+  verifyPassword,
+} from './password';
+
+const IDLE_MS = 8 * 60 * 60 * 1000;
+const MAX_MS = SESSION_MAX_AGE_S * 1000;
+/** The last-seen date is written at most once a minute. */
+const SLIDE_EVERY_MS = 60 * 1000;
+/** Refused logins written to the journal, per account and per day. */
+const MAX_FAILED_PER_DAY = 100;
+
+const sha256 = (text: string) =>
+  createHash('sha256').update(text).digest('hex');
+
+@Injectable()
+export class AuthService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly journal: JournalService,
+  ) {}
+
+  /** Checks the password, opens a new session and returns its token (never stored: only its hash is). */
+  async login(email: string, password: string, previousToken?: string) {
+    const user = await this.prisma.user.findUnique({ where: { email } });
+    // Unknown and disabled accounts cost the same time as a real check.
+    const good = await this.check(password, user?.passwordHash);
+    if (!user || !user.active || !good) {
+      await this.journalFailure(user?.id);
+      throw new UnauthorizedException('Invalid credentials');
+    }
+    const now = new Date();
+    if (
+      user.mustChangePassword &&
+      (user.temporaryPasswordExpiresAt ?? now) <= now
+    ) {
+      await this.journalFailure(user.id);
+      throw coded(
+        401,
+        'Temporary password expired',
+        'Unauthorized',
+        'TEMP_PASSWORD_EXPIRED',
+      );
+    }
+    const token = randomBytes(32).toString('base64url');
+    await this.prisma.$transaction([
+      this.prisma.session.deleteMany({ where: { expiresAt: { lte: now } } }),
+      // The session of a cookie sent before the login ends here.
+      this.prisma.session.deleteMany({
+        where: { id: previousToken ? sha256(previousToken) : '' },
+      }),
+      this.prisma.session.create({
+        data: {
+          id: sha256(token),
+          userId: user.id,
+          expiresAt: new Date(now.getTime() + IDLE_MS),
+        },
+      }),
+      this.prisma.user.update({
+        where: { id: user.id },
+        data: { lastLoginAt: now },
+      }),
+    ]);
+    await this.journal.write('LOGIN_OK', { authorId: user.id });
+    return { token, me: await this.me(user) };
+  }
+
+  async logout(token: string | undefined): Promise<void> {
+    if (!token) return;
+    const id = sha256(token);
+    const session = await this.prisma.session.findUnique({ where: { id } });
+    if (!session) return;
+    await this.prisma.session.deleteMany({ where: { id } });
+    await this.journal.write('LOGOUT', { authorId: session.userId });
+  }
+
+  /** The account of a cookie token, or null (no session, expired, disabled, temporary password out of date). */
+  async authenticate(
+    token: string,
+  ): Promise<{ user: AuthUser; sessionId: string } | null> {
+    const id = sha256(token);
+    const session = await this.prisma.session.findUnique({
+      where: { id },
+      include: { user: true },
+    });
+    if (!session) return null;
+    const { user } = session;
+    const now = Date.now();
+    const lastDay = session.createdAt.getTime() + MAX_MS;
+    const tempOut =
+      user.mustChangePassword &&
+      (user.temporaryPasswordExpiresAt?.getTime() ?? 0) <= now;
+    if (
+      session.expiresAt.getTime() <= now ||
+      lastDay <= now ||
+      !user.active ||
+      tempOut
+    ) {
+      return null;
+    }
+    if (now - session.lastSeenAt.getTime() > SLIDE_EVERY_MS) {
+      await this.prisma.session.updateMany({
+        where: { id },
+        data: {
+          lastSeenAt: new Date(now),
+          expiresAt: new Date(Math.min(now + IDLE_MS, lastDay)),
+        },
+      });
+    }
+    return {
+      sessionId: id,
+      user: {
+        id: user.id,
+        email: user.email,
+        firstName: user.firstName,
+        lastName: user.lastName,
+        globalRole: user.globalRole,
+        mustChangePassword: user.mustChangePassword,
+      },
+    };
+  }
+
+  async me(user: AuthUser): Promise<AuthMeDto> {
+    const [admins, memberships] = await Promise.all([
+      user.globalRole === 'REGIONAL_ADMIN'
+        ? this.prisma.regionAdmin.findMany({
+            where: { userId: user.id },
+            include: { region: true },
+            orderBy: { regionId: 'asc' },
+          })
+        : [],
+      this.prisma.networkMembership.findMany({
+        where: { userId: user.id, validUntil: null },
+        include: { network: { select: { name: true } } },
+        orderBy: { networkId: 'asc' },
+      }),
+    ]);
+    return {
+      id: user.id,
+      email: user.email,
+      firstName: user.firstName,
+      lastName: user.lastName,
+      globalRole: user.globalRole,
+      mustChangePassword: user.mustChangePassword,
+      regions: admins.map(({ region }) => toRegionDto(region)),
+      memberships: memberships.map(toMembershipDto),
+    };
+  }
+
+  /** Sets a new password and closes every other session of the account. */
+  async changePassword(
+    user: AuthUser,
+    sessionId: string,
+    currentPassword: string,
+    newPassword: string,
+  ): Promise<void> {
+    const row = await this.prisma.user.findUniqueOrThrow({
+      where: { id: user.id },
+    });
+    if (!(await verifyPassword(currentPassword, row.passwordHash))) {
+      throw new BadRequestException(['currentPassword is incorrect']);
+    }
+    if (normalizeEmail(newPassword) === row.email) {
+      throw new BadRequestException([
+        'newPassword must be different from the email',
+      ]);
+    }
+    if (newPassword === currentPassword) {
+      throw new BadRequestException([
+        'newPassword must be different from the current password',
+      ]);
+    }
+    const passwordHash = await hashPassword(newPassword);
+    await this.prisma.$transaction([
+      this.prisma.user.update({
+        where: { id: user.id },
+        data: {
+          passwordHash,
+          mustChangePassword: false,
+          temporaryPasswordExpiresAt: null,
+        },
+      }),
+      this.prisma.session.deleteMany({
+        where: { userId: user.id, id: { not: sessionId } },
+      }),
+    ]);
+    await this.journal.write('PASSWORD_CHANGED', { authorId: user.id });
+  }
+
+  private async check(
+    password: string,
+    stored: string | undefined,
+  ): Promise<boolean> {
+    const good = await verifyPassword(password, stored ?? (await dummyHash()));
+    return good && !!stored;
+  }
+
+  /** Only accounts that exist are written, at most 100 a day each: an unknown address (or a typo that is a password) never is. */
+  private async journalFailure(userId: number | undefined): Promise<void> {
+    if (userId === undefined) return;
+    const since = new Date(Date.now() - 24 * 60 * 60 * 1000);
+    const failed = await this.prisma.journalEntry.count({
+      where: {
+        action: 'LOGIN_FAILED',
+        targetId: userId,
+        createdAt: { gte: since },
+      },
+    });
+    if (failed < MAX_FAILED_PER_DAY) {
+      await this.journal.write('LOGIN_FAILED', {
+        targetType: 'User',
+        targetId: userId,
+      });
+    }
+  }
+}
