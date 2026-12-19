@@ -51,7 +51,12 @@
       <ol>
         <li>Cliquez sur « Carte » en haut de l'écran.</li>
         <li>
-          Chaque point est un réseau. Cliquez sur un point pour voir son nom et ouvrir sa fiche.
+          Cliquez sur « Afficher la carte ». Les fonds de plan viennent d'OpenStreetMap, un service
+          externe : ils ne se chargent qu'après ce clic.
+        </li>
+        <li>
+          Chaque point est un réseau. Cliquez sur un point avec la souris pour voir son nom et
+          ouvrir sa fiche. Au clavier, utilisez la liste sous la carte.
         </li>
         <li>
           Sous la carte, la liste donne les mêmes réseaux, avec leur commune. Elle marche au

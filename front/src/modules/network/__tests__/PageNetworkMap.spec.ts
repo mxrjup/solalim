@@ -1,4 +1,5 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import L from 'leaflet'
 import { enableAutoUnmount, flushPromises, mount, RouterLinkStub } from '@vue/test-utils'
 import PageNetworkMap from '../views/PageNetworkMap.vue'
 import { mapApi } from '../services/map.api'
@@ -30,12 +31,39 @@ const point = (id: number, name: string) => ({
   commune: { code: '34172', name: 'Montpellier', region: { code: '76', name: 'Occitanie' } },
 })
 
-const mountPage = () => mount(PageNetworkMap, { global: { stubs: { RouterLink: RouterLinkStub } } })
+const mountPage = (options: { attachTo?: HTMLElement } = {}) =>
+  mount(PageNetworkMap, { ...options, global: { stubs: { RouterLink: RouterLinkStub } } })
 
 describe('PageNetworkMap', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    popups.length = 0
+  })
+
+  it('loads no third-party tile before the user asks for the map', async () => {
+    vi.mocked(mapApi.points).mockResolvedValue([point(1, 'A')])
+    const wrapper = mountPage({ attachTo: document.body })
+    await flushPromises()
+    expect(wrapper.find('.map').exists()).toBe(false)
+    expect(L.tileLayer).not.toHaveBeenCalled()
+    expect(wrapper.findAll('li')).toHaveLength(1)
+
+    await wrapper.find('button').trigger('click')
+    await flushPromises()
+    expect(L.tileLayer).toHaveBeenCalledOnce()
+    expect(wrapper.find('button').exists()).toBe(false)
+    expect(document.activeElement).toBe(wrapper.find('.map').element)
+
+    const map = vi.mocked(L.map).mock.results[0]!.value as { remove: () => void }
+    wrapper.unmount()
+    expect(map.remove).toHaveBeenCalledOnce()
+  })
+
   it('lists the same networks as the map and escapes names in popups', async () => {
     vi.mocked(mapApi.points).mockResolvedValue([point(1, 'Réseau <b>A</b>'), point(2, 'B')])
     const wrapper = mountPage()
+    await flushPromises()
+    await wrapper.find('button').trigger('click')
     await flushPromises()
 
     expect(wrapper.find('[role=status]').text()).toBe('2 réseaux sur la carte.')

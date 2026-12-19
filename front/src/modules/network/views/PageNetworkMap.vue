@@ -11,6 +11,7 @@
   const status = ref('Chargement des réseaux…')
   const error = ref('')
   const container = ref<HTMLElement>()
+  const isMapShown = ref(false)
   let map: L.Map | undefined
 
   const place = (p: NetworkMapPointDto) =>
@@ -26,6 +27,11 @@
     }
     const n = points.value.length
     status.value = n ? `${n} réseau${n > 1 ? 'x' : ''} sur la carte.` : 'Aucun réseau à afficher.'
+  })
+
+  /** The tiles come from OpenStreetMap, a third-party service: the user turns it on (NumÉcoDiag 4.5). */
+  async function showMap() {
+    isMapShown.value = true
     await nextTick()
     if (!container.value) return
     map = L.map(container.value, { zoomControl: false }).setView(FRANCE, 5)
@@ -47,7 +53,9 @@
       L.circleMarker([p.latitude, p.longitude], { radius: 8, color: '#1f6f3f', weight: 2 })
         .bindPopup(`<a href="/network/${p.id}">${escape(p.name)}</a>`)
         .addTo(map)
-  })
+    // The button is gone: the focus goes to the map, usable with the keyboard (RGAA 12.8).
+    container.value.focus()
+  }
 
   onBeforeUnmount(() => map?.remove())
 
@@ -69,11 +77,16 @@
     <p role="status">{{ status }}</p>
     <p v-if="error" role="alert" class="error">{{ error }}</p>
     <!-- The list below is the text alternative of the map: its points are not keyboard targets. -->
+    <p v-if="points.length && !isMapShown">
+      La carte charge ses fonds de plan depuis OpenStreetMap, un service externe.
+      <button type="button" class="show-map" @click="showMap">Afficher la carte</button>
+    </p>
     <div
-      v-if="points.length"
+      v-if="points.length && isMapShown"
       ref="container"
       class="map"
       role="region"
+      tabindex="0"
       aria-label="Carte des réseaux"
     ></div>
     <section v-if="points.length" aria-labelledby="list-title">
@@ -106,5 +119,17 @@
 
   .error {
     color: #b00020;
+  }
+
+  .show-map {
+    display: block;
+    margin-top: 0.5rem;
+    padding: 10px 15px;
+    background-color: var(--color-2);
+    color: white;
+    border: none;
+    border-radius: 6rem;
+    cursor: pointer;
+    font-size: 1rem;
   }
 </style>
