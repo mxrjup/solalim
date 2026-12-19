@@ -4,7 +4,8 @@ import { apiErrorMessage, isNotFound } from '@/config/axios'
 import { networkApi } from '../services/network.api'
 import type { NetworkResponseDto } from '../types/NetworkResponseDto'
 
-const DUPLICATE_NAME = { 409: 'Un réseau porte déjà ce nom.' }
+// "Nom : …" links the message to the field (BaseForm, RGAA 11.10).
+const DUPLICATE_NAME = { 409: 'Nom : un réseau porte déjà ce nom.' }
 
 export const useNetworkStore = defineStore('network', () => {
   const networks = ref<NetworkResponseDto[]>([])
