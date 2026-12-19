@@ -62,6 +62,11 @@ const routes: RouteRecordRaw[] = [
     meta: { permission: 'manageUsers' },
   },
   {
+    path: '/journal',
+    component: () => import('../modules/journal/views/PageJournal.vue'),
+    meta: { parity: true, permission: 'readJournal' },
+  },
+  {
     path: '/connexion',
     component: () => import('../modules/auth/views/PageLogin.vue'),
   },

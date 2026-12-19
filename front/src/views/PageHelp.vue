@@ -1,3 +1,7 @@
+<script setup lang="ts">
+  import { parityEnabled } from '@/config/features'
+</script>
+
 <template>
   <div class="help">
     <h1>Aide</h1>
@@ -224,12 +228,14 @@
       </p>
 
       <h3>Désactiver, remettre un mot de passe, supprimer</h3>
-      <p>Ces boutons sont sous le formulaire du compte. Ils ne s'affichent pas pour votre compte.</p>
+      <p>
+        Ces boutons sont sous le formulaire du compte. Ils ne s'affichent pas pour votre compte.
+      </p>
       <ul>
         <li>
-          <strong>Désactiver le compte</strong> : la personne ne peut plus se connecter. Vous
-          pouvez la réactiver ensuite. Un compte désactivé par un admin national est réactivé par un
-          admin national.
+          <strong>Désactiver le compte</strong> : la personne ne peut plus se connecter. Vous pouvez
+          la réactiver ensuite. Un compte désactivé par un admin national est réactivé par un admin
+          national.
         </li>
         <li>
           <strong>Remettre un mot de passe temporaire</strong> : un nouveau mot de passe s'affiche
@@ -241,6 +247,19 @@
           Pour arrêter un compte sans le perdre, désactivez-le.
         </li>
       </ul>
+    </section>
+
+    <section v-if="parityEnabled" id="journal" aria-labelledby="journal-titre">
+      <h2 id="journal-titre">Voir le journal des actions</h2>
+      <p>Pour l'admin national seulement.</p>
+      <ol>
+        <li>Cliquez sur « Journal » en haut de l'écran.</li>
+        <li>
+          Vous voyez les 1024 dernières actions, la plus récente d'abord, groupées par jour : heure,
+          action, réseau ou compte concerné, auteur.
+        </li>
+        <li>Cliquez sur un réseau ou un compte pour l'ouvrir.</li>
+      </ol>
     </section>
 
     <section id="roles" aria-labelledby="roles-titre">
