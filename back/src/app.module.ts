@@ -5,6 +5,7 @@ import { AuthModule } from './auth/auth.module';
 import { CommunesModule } from './communes/communes.module';
 import { validateEnv } from './config/env';
 import { HealthModule } from './health/health.module';
+import { JournalApiModule } from './journal/journal-api.module';
 import { NetworkModule } from './network/network.module';
 import { PrismaModule } from './prisma/prisma.module';
 import { SubgroupModule } from './subgroup/subgroup.module';
@@ -24,6 +25,7 @@ import { UserModule } from './user/user.module';
     SubgroupModule,
     CommunesModule,
     UserModule,
+    JournalApiModule,
     HealthModule,
   ],
 })
