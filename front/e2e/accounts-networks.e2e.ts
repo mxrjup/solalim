@@ -32,7 +32,11 @@ test('a regional admin creates a referent account', async ({ page }) => {
   await page.getByLabel('Adresse e-mail').fill(email)
   await page.getByLabel(/^Réseaux dont le compte est référent/).fill('Velay')
   await page.getByRole('button', { name: /^Ajouter Velay vert/ }).click()
+  const created = page.waitForResponse(
+    (r) => r.url().endsWith('/api/user') && r.request().method() === 'POST',
+  )
   await page.getByRole('button', { name: 'Créer le compte' }).click()
+  expect((await created).status()).toBe(201)
 
   await expect(
     page.getByRole('heading', { level: 2, name: 'Compte créé pour Inès Essai' }),
@@ -40,8 +44,13 @@ test('a regional admin creates a referent account', async ({ page }) => {
   await expect(page.getByText(/Mot de passe temporaire, valable/)).toBeVisible()
   await expectAccessible(page)
 
+  // The list shows page 1 only (oldest first): the new account is checked through the API.
+  const { user } = (await (await created).json()) as { user: { id: number } }
+  const read = await page.request.get(`/api/user/${user.id}`)
+  expect(((await read.json()) as { email: string }).email).toBe(email)
+
   await page.goto('/comptes')
-  await expect(page.getByText(email)).toBeVisible()
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
   await expectAccessible(page)
 })
 
