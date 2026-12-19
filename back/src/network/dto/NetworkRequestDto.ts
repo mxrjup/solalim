@@ -93,6 +93,13 @@ export class NetworkListQueryDto {
   @IsOptional()
   @Matches(/^\d{2,3}$/)
   region?: string;
+
+  /** Words to look for in the name, short description, commune and department (T5). Case and accents ignored. */
+  @Transform(trim)
+  @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  q?: string;
 }
 
 /** Query of GET /network/options: the networks the caller manages, to pick a referent's networks. */

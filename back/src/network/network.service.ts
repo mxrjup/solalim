@@ -20,6 +20,10 @@ import {
 
 export const PAGE_SIZE = 10;
 
+/** Lower case, no accents: "Hérault" and "herault" are the same word (T5). */
+const fold = (text: string) =>
+  text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+
 const withCommune = {
   commune: {
     select: {
@@ -53,6 +57,7 @@ export class NetworkService {
     page: number,
     user?: AuthUser,
     region?: string,
+    q?: string,
   ): Promise<NetworkPageDto> {
     const where: Prisma.NetworkWhereInput = {
       AND: [
@@ -60,6 +65,10 @@ export class NetworkService {
         region ? { commune: { region: { code: region } } } : {},
       ],
     };
+    const words = fold(q ?? '')
+      .split(/\s+/)
+      .filter(Boolean);
+    if (words.length) return this.search(page, where, words);
     const [networks, total] = await Promise.all([
       this.prisma.network.findMany({
         where,
@@ -73,6 +82,34 @@ export class NetworkService {
     return {
       items: networks.map((network) => this.toResponse(network)),
       total,
+      pageSize: PAGE_SIZE,
+    };
+  }
+
+  /** Every word must appear in the name, short description, commune or department. shortcut: filters in memory, a few hundred networks at most; move to a stored search column beyond a few thousand. */
+  private async search(
+    page: number,
+    where: Prisma.NetworkWhereInput,
+    words: string[],
+  ): Promise<NetworkPageDto> {
+    const networks = await this.prisma.network.findMany({
+      where,
+      include: withCommune,
+      orderBy: { id: 'asc' },
+    });
+    const found = networks.filter((n) => {
+      const text = fold(
+        [n.name, n.shortDescription, n.commune?.name, n.commune?.department]
+          .filter(Boolean)
+          .join(' '),
+      );
+      return words.every((word) => text.includes(word));
+    });
+    return {
+      items: found
+        .slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE)
+        .map((network) => this.toResponse(network)),
+      total: found.length,
       pageSize: PAGE_SIZE,
     };
   }
