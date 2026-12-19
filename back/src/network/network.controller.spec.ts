@@ -41,14 +41,32 @@ describe('NetworkController (HTTP)', () => {
         .get('/network/page/2')
         .expect(200)
         .expect({ items: [], total: 0, pageSize: 10 });
-      expect(service.list).toHaveBeenCalledWith(2, undefined, undefined);
+      expect(service.list).toHaveBeenCalledWith(
+        2,
+        undefined,
+        undefined,
+        undefined,
+      );
     });
 
     it('filters by region code and refuses another query', async () => {
       await http().get('/network/page/1?region=76').expect(200);
-      expect(service.list).toHaveBeenCalledWith(1, undefined, '76');
+      expect(service.list).toHaveBeenCalledWith(1, undefined, '76', undefined);
       await http().get('/network/page/1?region=abc').expect(400);
       await http().get('/network/page/1?other=1').expect(400);
+    });
+
+    it('passes the search words, trimmed, and refuses a text over 100 characters', async () => {
+      await http().get('/network/page/1?q=%20h%C3%A9rault%20').expect(200);
+      expect(service.list).toHaveBeenCalledWith(
+        1,
+        undefined,
+        undefined,
+        'hérault',
+      );
+      await http()
+        .get(`/network/page/1?q=${'a'.repeat(101)}`)
+        .expect(400);
     });
 
     it('rejects page 0 and a non numeric page', async () => {

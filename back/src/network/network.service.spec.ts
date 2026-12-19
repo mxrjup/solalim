@@ -134,6 +134,78 @@ describe('NetworkService', () => {
       );
     });
 
+    it('searches every word in name, short description, commune and department, ignoring accents', async () => {
+      const { service, network } = setup();
+      const montpellierRow = {
+        ...row,
+        id: 2,
+        name: 'Panier du Terroir',
+        shortDescription: 'Légumes bio',
+        commune: {
+          code: '34172',
+          name: 'Montpellier',
+          department: '34',
+          region: { code: '76', name: 'Occitanie' },
+        },
+      };
+      const other = { ...row, id: 3, name: 'Les Amap de Lyon' };
+      const coeur = { ...row, id: 4, name: 'Cœur de ville' };
+      network.findMany.mockResolvedValue([montpellierRow, other, coeur]);
+
+      const ids = async (q: string) =>
+        (await service.list(1, undefined, undefined, q)).items.map((n) => n.id);
+
+      await expect(ids('LÉGUMES montpellier')).resolves.toEqual([2]);
+      await expect(ids('terroir 34')).resolves.toEqual([2]);
+      await expect(ids('amap')).resolves.toEqual([3]);
+      await expect(ids('legumes lyon')).resolves.toEqual([]);
+      await expect(ids('Légumes')).resolves.toEqual([2]);
+      await expect(ids('COEUR')).resolves.toEqual([4]);
+      expect(network.findMany).toHaveBeenCalledWith({
+        where: { AND: [scope, {}] },
+        include,
+        orderBy: { id: 'asc' },
+      });
+    });
+
+    it('keeps the account scope and the region when it searches', async () => {
+      const { service, network, permissions } = setup();
+      network.findMany.mockResolvedValue([]);
+
+      await service.list(1, user, '76', 'panier');
+
+      expect(permissions.networkScope).toHaveBeenCalledWith(user);
+      expect(network.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { AND: [scope, { commune: { region: { code: '76' } } }] },
+        }),
+      );
+    });
+
+    it('pages the search result and counts the networks found', async () => {
+      const { service, network } = setup();
+      network.findMany.mockResolvedValue(
+        Array.from({ length: 12 }, (_, i) => ({
+          ...row,
+          id: i + 1,
+          name: `Panier ${i}`,
+        })),
+      );
+
+      const page2 = await service.list(2, undefined, undefined, 'panier');
+
+      expect(page2.total).toBe(12);
+      expect(page2.items.map((n) => n.id)).toEqual([11, 12]);
+      expect(network.count).not.toHaveBeenCalled();
+    });
+
+    it('treats a search of spaces as no search', async () => {
+      const { service, network } = setup();
+      network.findMany.mockResolvedValue([row]);
+      await service.list(1, undefined, undefined, '   ');
+      expect(network.count).toHaveBeenCalled();
+    });
+
     it('returns an empty list after the last page', async () => {
       const { service, network } = setup();
       network.findMany.mockResolvedValue([]);
