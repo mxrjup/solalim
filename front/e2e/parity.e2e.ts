@@ -2,7 +2,8 @@ import { expect, test, type Page } from '@playwright/test'
 import { expectAccessible, login, NATIONAL_ADMIN, SEED_PASSWORD } from './helpers'
 
 // Parity screens (P00 flag on: FEATURE_PARITE and VITE_FEATURE_PARITE are true in the e2e job).
-// Referents of the seed, used nowhere else: each has 5 login tries per 15 minutes (ADR 0006).
+// Two referents of the seed used nowhere else, plus the national admin (also in login.e2e.ts):
+// each address has 5 login tries per 15 minutes (ADR 0006).
 const GARONNE_REFERENT = 'thomas.roux@example.org' // Jardins de la Garonne
 const TARN_REFERENT = 'sophie.fabre@example.org' // Coteaux du Tarn
 
@@ -76,12 +77,18 @@ test('the national admin changes the roles of a member and reads the journal', a
   const save = page.getByRole('button', { name: 'Enregistrer les rôles de Sophie Fabre' })
   await roles.getByLabel('Producteur').check()
   await save.click()
-  await expect(page.getByRole('status')).toHaveText('Rôles de Sophie Fabre enregistrés.')
-  await page.reload()
-  await expect(roles.getByLabel('Producteur')).toBeChecked()
-  await roles.getByLabel('Producteur').uncheck()
-  await save.click()
-  await expect(page.getByRole('status')).toHaveText('Rôles de Sophie Fabre enregistrés.')
+  try {
+    await expect(page.getByRole('status')).toHaveText('Rôles de Sophie Fabre enregistrés.')
+    await page.reload()
+    await expect(roles.getByLabel('Producteur')).toBeChecked()
+  } finally {
+    // Even after a failure: the retry and the next run start from the seed.
+    await roles.getByLabel('Producteur').uncheck()
+    await save.click()
+    await expect(page.getByRole('status')).toHaveText(
+      /Rôles de Sophie Fabre enregistrés|Aucun changement/,
+    )
+  }
 
   await page.goto('/journal')
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Journal des actions')
