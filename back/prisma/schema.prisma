@@ -179,3 +179,16 @@ model JournalEntry {
   @@index([authorId])
   @@index([targetType, targetId])
 }
+
+/// Page de contenu éditable par l'admin national (P29 : V1, V7, A9). Le texte d'accueil est la page
+/// de slug « accueil ». body : texte riche nettoyé à chaque écriture (ADR 0008, section 9).
+model ContentPage {
+  id        Int      @id @default(autoincrement())
+  slug      String   @unique @db.VarChar(80)
+  title     String   @db.VarChar(200)
+  body      String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([title])
+}
