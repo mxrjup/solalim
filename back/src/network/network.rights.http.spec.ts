@@ -166,7 +166,7 @@ describe('Network write rights (HTTP, real guards)', () => {
       active: true,
       commune: null,
     };
-    // Stands for PostgreSQL: the visitor scope keeps the visible and active networks only.
+    // Rough stand-in for PostgreSQL; the exact where below is the real check of the scope.
     prisma.network.findMany.mockImplementation(
       ({ where }: { where: { AND: { OR?: { visible: boolean }[] }[] } }) =>
         Promise.resolve(
@@ -180,19 +180,21 @@ describe('Network write rights (HTTP, real guards)', () => {
 
     const found = await search('caché').expect(200);
     expect(found.body).toMatchObject({ items: [], total: 0 });
-    expect(prisma.network.findMany).toHaveBeenCalledWith(
+    expect(prisma.network.findMany).toHaveBeenLastCalledWith(
       expect.objectContaining({
         where: { AND: [{ OR: [{ visible: true, active: true }] }, {}] },
       }),
     );
 
     await search('a'.repeat(100)).expect(200);
+    prisma.network.findMany.mockClear();
     await search('a'.repeat(101)).expect(400);
     await http()
       .get('/network/page/1')
       .query({ q: 'x', other: '1' })
       .set('x-role', 'VISITOR')
       .expect(400);
+    expect(prisma.network.findMany).not.toHaveBeenCalled();
   });
 
   it('does not reach the controller when the session guard refuses (the 401 itself is tested in auth.http.spec.ts)', async () => {
