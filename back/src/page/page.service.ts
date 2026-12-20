@@ -24,11 +24,13 @@ export class PageService {
   /** All pages, or those whose title or text contains `q` (case ignored). */
   list(q?: string): Promise<PageSummaryDto[]> {
     // shortcut: the search also matches HTML tag names in the body; use PostgreSQL full-text search if users complain.
-    const where = q
+    // Prisma sends `contains` to ILIKE as is: escape its wildcards, so « % » finds a percent sign, not every page.
+    const contains = q?.replace(/[\\%_]/g, '\\$&');
+    const where = contains
       ? {
           OR: [
-            { title: { contains: q, mode: 'insensitive' as const } },
-            { body: { contains: q, mode: 'insensitive' as const } },
+            { title: { contains, mode: 'insensitive' as const } },
+            { body: { contains, mode: 'insensitive' as const } },
           ],
         }
       : {};
@@ -72,7 +74,7 @@ export class PageService {
         };
       });
     } catch (error) {
-      // Two first saves of the same slug at once: the second one hits the unique index.
+      // Two first saves of the same slug at once, if Prisma does not run the upsert as one ON CONFLICT query.
       if (
         error instanceof Prisma.PrismaClientKnownRequestError &&
         error.code === 'P2002'

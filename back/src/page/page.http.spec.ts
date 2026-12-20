@@ -136,6 +136,14 @@ describe('Page routes (HTTP, real guards)', () => {
         where: { OR: [{ title: contains }, { body: contains }] },
       }),
     );
+    prisma.contentPage.findMany.mockClear();
+    await http().get('/page?q=50%25_').expect(200);
+    const escaped = { contains: '50\\%\\_', mode: 'insensitive' };
+    expect(prisma.contentPage.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { OR: [{ title: escaped }, { body: escaped }] },
+      }),
+    );
     await http()
       .get(`/page?q=${'x'.repeat(101)}`)
       .expect(400);

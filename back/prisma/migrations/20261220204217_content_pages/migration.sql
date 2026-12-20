@@ -12,6 +12,3 @@ CREATE TABLE "ContentPage" (
 
 -- CreateIndex
 CREATE UNIQUE INDEX "ContentPage_slug_key" ON "ContentPage"("slug");
-
--- CreateIndex
-CREATE INDEX "ContentPage_title_idx" ON "ContentPage"("title");
