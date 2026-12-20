@@ -27,6 +27,7 @@ describe('Network write rights (HTTP, real guards)', () => {
   const prisma = {
     network: {
       findFirst: jest.fn(),
+      findMany: jest.fn(),
       create: jest.fn(),
       update: jest.fn(),
       delete: jest.fn(),
@@ -58,6 +59,8 @@ describe('Network write rights (HTTP, real guards)', () => {
               const req = context.switchToHttp().getRequest();
               const role = req.headers['x-role'] as AuthUser['globalRole'];
               if (!role) return false;
+              // A visitor on a @Public() route: no account.
+              if ((role as string) === 'VISITOR') return true;
               req.user = { id: 7, globalRole: role } as AuthUser;
               return true;
             },
@@ -153,6 +156,43 @@ describe('Network write rights (HTTP, real guards)', () => {
     await post('NATIONAL_ADMIN').expect(201);
     await put('NATIONAL_ADMIN').expect(200);
     await del('NATIONAL_ADMIN').expect(204);
+  });
+
+  it('never finds a hidden network for a visitor, and checks q', async () => {
+    const hidden = {
+      ...row,
+      name: 'Réseau caché',
+      visible: false,
+      active: true,
+      commune: null,
+    };
+    // Stands for PostgreSQL: the visitor scope keeps the visible and active networks only.
+    prisma.network.findMany.mockImplementation(
+      ({ where }: { where: { AND: { OR?: { visible: boolean }[] }[] } }) =>
+        Promise.resolve(
+          where.AND[0].OR?.some((s) => s.visible) && !hidden.visible
+            ? []
+            : [hidden],
+        ),
+    );
+    const search = (q: string) =>
+      http().get('/network/page/1').query({ q }).set('x-role', 'VISITOR');
+
+    const found = await search('caché').expect(200);
+    expect(found.body).toMatchObject({ items: [], total: 0 });
+    expect(prisma.network.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { AND: [{ OR: [{ visible: true, active: true }] }, {}] },
+      }),
+    );
+
+    await search('a'.repeat(100)).expect(200);
+    await search('a'.repeat(101)).expect(400);
+    await http()
+      .get('/network/page/1')
+      .query({ q: 'x', other: '1' })
+      .set('x-role', 'VISITOR')
+      .expect(400);
   });
 
   it('does not reach the controller when the session guard refuses (the 401 itself is tested in auth.http.spec.ts)', async () => {
