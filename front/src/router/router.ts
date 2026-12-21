@@ -63,7 +63,7 @@ const routes: RouteRecordRaw[] = [
   {
     path: '/candidatures',
     component: () => import('../modules/network/views/PageCandidacies.vue'),
-    meta: { parity: true, permission: 'answerCandidacies' },
+    meta: { title: 'Candidatures en attente', parity: true, permission: 'answerCandidacies' },
   },
   {
     path: '/comptes',
