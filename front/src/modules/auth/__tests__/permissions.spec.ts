@@ -60,6 +60,14 @@ describe('can (ADR 0005, section 7)', () => {
     expect(can(null, 'manageUsers')).toBe(false)
   })
 
+  it('opens the pending candidacies to every manager of a network', () => {
+    expect(can(user('NATIONAL_ADMIN'), 'answerCandidacies')).toBe(true)
+    expect(can(user('REGIONAL_ADMIN'), 'answerCandidacies')).toBe(true)
+    expect(can(referentOf3, 'answerCandidacies')).toBe(true)
+    expect(can(user('NONE', [{ networkId: 3, roles: ['BUYER'] }]), 'answerCandidacies')).toBe(false)
+    expect(can(null, 'answerCandidacies')).toBe(false)
+  })
+
   it('opens the action log to the national admin only', () => {
     expect(can(user('NATIONAL_ADMIN'), 'readJournal')).toBe(true)
     expect(can(user('REGIONAL_ADMIN'), 'readJournal')).toBe(false)

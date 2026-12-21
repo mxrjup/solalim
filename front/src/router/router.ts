@@ -61,6 +61,11 @@ const routes: RouteRecordRaw[] = [
     meta: { permission: 'createNetwork' },
   },
   {
+    path: '/candidatures',
+    component: () => import('../modules/network/views/PageCandidacies.vue'),
+    meta: { parity: true, permission: 'answerCandidacies' },
+  },
+  {
     path: '/comptes',
     component: () => import('../modules/user/views/PageUsers.vue'),
     meta: { permission: 'manageUsers' },

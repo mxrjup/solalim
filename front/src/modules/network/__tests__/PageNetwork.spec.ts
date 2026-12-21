@@ -5,6 +5,9 @@ import { createMemoryHistory, createRouter } from 'vue-router'
 import { networkApi } from '../services/network.api'
 import PageNetwork from '../views/PageNetwork.vue'
 import { network } from './fixtures'
+import { user } from '@/modules/auth/__tests__/fixtures'
+import { useAuthStore } from '@/modules/auth/store'
+import type { AuthMeDto } from '@/modules/auth/types/AuthMeDto'
 
 const flags = vi.hoisted(() => ({ parityEnabled: true }))
 vi.mock('@/config/features', () => flags)
@@ -13,9 +16,10 @@ const getPage = vi.mocked(networkApi.getPage)
 
 let mounted: VueWrapper | undefined
 
-async function mountPage() {
+async function mountPage(me: AuthMeDto | null = null) {
   const pinia = createPinia()
   setActivePinia(pinia)
+  useAuthStore().user = me
   const router = createRouter({
     history: createMemoryHistory(),
     routes: [{ path: '/:p(.*)', component: { template: '<p/>' } }],
@@ -57,6 +61,18 @@ describe('PageNetwork search (P30)', () => {
     expect(wrapper.get('#network-search').attributes('aria-describedby')).toBe(
       'network-search-hint',
     )
+  })
+
+  it('links a manager to the pending candidacies (G2), behind the flag', async () => {
+    getPage.mockResolvedValue({ items: [], total: 0, pageSize: 10 })
+    const referent = user('NONE', [{ networkId: 3, roles: ['REFERENT'] }])
+    const link = 'a[href="/candidatures"]'
+    expect((await mountPage(referent)).find(link).exists()).toBe(true)
+    mounted?.unmount()
+    expect((await mountPage(user())).find(link).exists()).toBe(false)
+    mounted?.unmount()
+    flags.parityEnabled = false
+    expect((await mountPage(referent)).find(link).exists()).toBe(false)
   })
 
   it('hides the search while the parity flag is off', async () => {
