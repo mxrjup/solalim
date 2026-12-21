@@ -87,6 +87,8 @@ describe('PageNetworkDetail', () => {
     expect(wrapper.find('.location').text()).toBe('Montpellier, département 34, Occitanie')
     expect(wrapper.find('.states').text()).toBe('Masqué, Inactif')
     expect(wrapper.find('.short').text()).toBe('Paniers bio')
+    // Parity flag off (P00): no candidacy yet.
+    expect(wrapper.text()).not.toContain('Votre adhésion')
   })
 
   it('asks for confirmation and deletes nothing on cancel, then gives the focus back', async () => {

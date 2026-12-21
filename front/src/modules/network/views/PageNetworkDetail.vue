@@ -3,6 +3,7 @@
   import { useRoute, useRouter } from 'vue-router'
   import { storeToRefs } from 'pinia'
   import CustomButton from '@/modules/basic/CustomButton.vue'
+  import NetworkMembership from '../components/NetworkMembership.vue'
   import { useNetworkStore } from '../store'
   import { useAuthStore } from '@/modules/auth/store'
   import { can } from '@/modules/auth/permissions'
@@ -72,6 +73,8 @@
         <h2>Date de création</h2>
         <p>{{ new Date(currentNetwork.createdAt).toLocaleDateString('fr-FR') }}</p>
       </section>
+
+      <NetworkMembership v-if="parityEnabled" :network-id="id" />
 
       <div class="button">
         <CustomButton

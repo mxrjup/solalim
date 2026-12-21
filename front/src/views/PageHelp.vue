@@ -88,6 +88,29 @@
         <li>Pour revenir, cliquez sur « Retour à la liste ».</li>
       </ol>
 
+      <template v-if="parityEnabled">
+        <h3>Rejoindre ou quitter un réseau</h3>
+        <ol>
+          <li>
+            Connectez-vous, puis ouvrez le réseau. La partie « Votre adhésion » dit votre statut.
+          </li>
+          <li>
+            Pour rejoindre le réseau, cliquez sur « Rejoindre le réseau ». Un responsable du réseau
+            répond à votre candidature. Certains réseaux acceptent tout de suite une personne déjà
+            membre d'un autre réseau.
+          </li>
+          <li>
+            Tant que la candidature est en attente, vous pouvez cliquer sur « Annuler ma candidature
+            ».
+          </li>
+          <li>
+            Pour quitter le réseau, cliquez sur « Quitter le réseau », puis sur « Confirmer le
+            départ ». Vous n'êtes alors plus acheteur ni régulateur. Un rôle de référent ou de
+            producteur reste : demandez à un responsable de le retirer.
+          </li>
+        </ol>
+      </template>
+
       <h3>Savoir comment le site limite son impact sur l'environnement</h3>
       <p>
         En bas de chaque page, cliquez sur « Écoconception ». La page
