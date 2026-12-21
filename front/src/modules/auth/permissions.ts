@@ -6,6 +6,7 @@ export type Permission =
 
 declare module 'vue-router' {
   interface RouteMeta {
+    title?: string
     parity?: boolean
     permission?: Permission
   }

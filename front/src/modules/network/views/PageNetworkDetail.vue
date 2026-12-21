@@ -1,5 +1,5 @@
 <script setup lang="ts">
-  import { onMounted, ref } from 'vue'
+  import { onMounted, ref, watch } from 'vue'
   import { useRoute, useRouter } from 'vue-router'
   import { storeToRefs } from 'pinia'
   import CustomButton from '@/modules/basic/CustomButton.vue'
@@ -7,6 +7,7 @@
   import { useAuthStore } from '@/modules/auth/store'
   import { can } from '@/modules/auth/permissions'
   import { parityEnabled } from '@/config/features'
+  import { setPageTitle } from '@/router/pageTitle'
   import { placeOf, statesOf } from '../place'
 
   const store = useNetworkStore()
@@ -30,6 +31,10 @@
     openedFrom?.focus()
   }
 
+  // A watcher stops with the page: a late answer never renames the next page.
+  watch(currentNetwork, (network) => {
+    if (network?.id === id) setPageTitle(network.name)
+  })
   onMounted(() => store.fetchNetwork(id))
 
   async function deleteNetwork() {

@@ -21,4 +21,9 @@ test('the API answers through nginx with the seeded data', async ({ request }) =
 test('the network list shows the seeded networks', async ({ page }) => {
   await page.goto('/network')
   await expect(page.getByRole('status')).toContainText(/[1-9]\d* réseaux?/)
+  await expect(page).toHaveTitle('Liste des réseaux, Solalim')
+  await page.getByRole('link', { name: 'Voir les détails' }).first().click()
+  const heading = page.getByRole('heading', { level: 1 })
+  await expect(heading).not.toHaveText('Liste des réseaux')
+  await expect(page).toHaveTitle(`${await heading.textContent()}, Solalim`)
 })
