@@ -58,7 +58,7 @@ const routes: RouteRecordRaw[] = [
   {
     path: '/network/:id/annuaire',
     component: () => import('../modules/network/views/PageDirectory.vue'),
-    meta: { parity: true, permission: 'session' },
+    meta: { title: 'Annuaire du réseau', parity: true, permission: 'session' },
   },
   {
     path: '/network/create',
