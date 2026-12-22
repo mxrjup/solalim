@@ -105,6 +105,11 @@ export const routes: RouteRecordRaw[] = [
     meta: { title: 'Administration', parity: true, permission: 'dashboard' },
   },
   {
+    path: '/commandes/:id(\\d+)',
+    component: () => import('../modules/delivery/views/PageDeliveryEdit.vue'),
+    meta: { title: 'Gérer une commande', parity: true, permission: 'dashboard' },
+  },
+  {
     path: '/comptes',
     component: () => import('../modules/user/views/PageUsers.vue'),
     meta: { title: 'Comptes', permission: 'manageUsers' },
