@@ -341,6 +341,11 @@
         <CustomButton variant="white" :to="`/commandes/${id}/produits`">
           {{ isEditable(delivery.state) ? 'Gérer les produits' : 'Voir les produits' }}
         </CustomButton>
+        <p>
+          <RouterLink :to="`/commandes/${id}/achats-membres`"
+            >Voir les achats des membres</RouterLink
+          >
+        </p>
       </section>
 
       <CopyDelivery class="card" :delivery-id="id" :network="network" />

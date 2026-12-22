@@ -411,6 +411,23 @@
         </li>
         <li>Une commande gelée ou terminée ne se modifie plus.</li>
       </ol>
+      <h3>Voir et modifier les achats des membres</h3>
+      <p>
+        Pour ceux qui gèrent le réseau, le producteur de la commande et les régulateurs. Un
+        régulateur voit seulement son sous-groupe.
+      </p>
+      <ol>
+        <li>
+          Sur la page de la commande, cliquez sur « Voir les achats des membres ». Un régulateur
+          passe par « Mes commandes », puis « Achats des membres ».
+        </li>
+        <li>Le tableau montre les quantités de chaque membre, et les totaux.</li>
+        <li>
+          Pour changer un achat, cliquez sur « Modifier » à côté du membre. Écrivez les quantités
+          sous le tableau, puis enregistrez. Une quantité effacée retire l'achat.
+        </li>
+        <li>Les quotas s'appliquent. Une commande gelée ou terminée ne se modifie plus.</li>
+      </ol>
       <h3>Changer l'état d'une commande</h3>
       <ul>
         <li><strong>En préparation</strong> : les acheteurs ne voient pas la commande.</li>

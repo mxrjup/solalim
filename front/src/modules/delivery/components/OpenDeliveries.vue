@@ -21,6 +21,9 @@
   const networkId = props.membership.networkId
   const buys = buysIn(useAuthStore().user, networkId)
 
+  // G9. The producer of a delivery finds this link on the page of their delivery.
+  const managesPurchases = props.membership.roles.some((r) => r === 'REGULATOR' || r === 'REFERENT')
+
   const deliveries = ref<DeliveryPageDto | null>(null)
   /** What the caller ordered, by delivery. Absent: not read yet. */
   const mine = ref<Record<number, string>>({})
@@ -115,6 +118,11 @@
           :aria-label="`${canOrder(d) ? 'Commander' : 'Voir la commande'} : ${d.name}, ${membership.networkName}`"
           >{{ canOrder(d) ? 'Commander' : 'Voir la commande' }}</CustomButton
         >
+        <p v-if="managesPurchases">
+          <RouterLink :to="`/commandes/${d.id}/achats-membres`"
+            >Achats des membres<span class="visually-hidden"> : {{ d.name }}</span></RouterLink
+          >
+        </p>
       </li>
     </ul>
     <PageSelector
@@ -168,8 +176,21 @@
     white-space: pre-line;
   }
 
+  a:not(.custom-button) {
+    color: var(--color-primary);
+  }
+
   .error {
     color: #c00000;
     font-weight: 600;
+  }
+
+  .visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
 </style>
