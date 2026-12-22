@@ -131,6 +131,8 @@ try {
     E2E_FAKE_STORAGE_DIR: images,
     SEED_PASSWORD: 'ci-seed-password-12',
     UV_THREADPOOL_SIZE: '8',
+    // Parity routes on, as in the e2e job of ci.yml (parity.e2e.ts).
+    FEATURE_PARITE: 'true',
   }
   const back = { cwd: join(root, 'back'), env }
   run('npx', ['prisma', 'generate'], { ...back, stdio: 'ignore' })
@@ -142,7 +144,10 @@ try {
   await waitFor(`http://localhost:${BACK_PORT}/health`, 'Le back')
 
   // 3. Front and Playwright
-  const front = { cwd: join(root, 'front'), env: { ...process.env, VITE_API_BASE_URL: '/api' } }
+  const front = {
+    cwd: join(root, 'front'),
+    env: { ...process.env, VITE_API_BASE_URL: '/api', VITE_FEATURE_PARITE: 'true' },
+  }
   run('npm', ['run', 'build'], { ...front, stdio: 'ignore' })
   const server = serve(join(front.cwd, 'dist'))
   // Not spawnSync: it would freeze the server above, which runs in this process.

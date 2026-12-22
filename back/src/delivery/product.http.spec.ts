@@ -368,7 +368,7 @@ describe('Product routes (HTTP, real guards)', () => {
 
     it('gives the weight of the new unit when the unit changes, and none when it has none', async () => {
       is.referent = true;
-      await call('put', '/product/11', 'NONE', { unit: '2 kg' }).expect(200);
+      await call('put', '/product/11', 'NONE', { unit: '0,25 kg' }).expect(200);
       await call('put', '/product/11', 'NONE', { unit: 'pièce' }).expect(200);
       const data = (n: number) =>
         (
@@ -377,8 +377,8 @@ describe('Product routes (HTTP, real guards)', () => {
           }[]
         )[n]?.[0].data;
       expect(data(0)).toMatchObject({
-        unit: '2kg',
-        unitWeight: new Prisma.Decimal(2),
+        unit: '250g',
+        unitWeight: new Prisma.Decimal(0.25),
       });
       // The old weight (0,5 kg) is wrong for a piece: cleared.
       expect(data(1)).toMatchObject({ unit: 'pièce', unitWeight: null });
