@@ -140,6 +140,21 @@ describe('PageDeliveryEdit', () => {
     expect(button(wrapper, 'Supprimer')).toBeUndefined()
   })
 
+  it.each([
+    ['ADMINS', 'Seuls ceux qui gèrent le réseau peuvent changer cet état.'],
+    ['TERMINATED', 'La commande est finie'],
+  ] as const)('gives the producer no state button in state %s', async (state, text) => {
+    vi.mocked(deliveryApi.get).mockResolvedValue(delivery({ state }))
+    const { wrapper } = await open(producer())
+    expect(wrapper.text()).toContain(text)
+    expect(button(wrapper, 'Passer à')).toBeUndefined()
+  })
+
+  it('shows no form to a linked producer who lost the role', async () => {
+    const { wrapper } = await open(user('NONE', [{ networkId: 2, roles: ['BUYER'] }]))
+    expect(wrapper.text()).toContain('Vous ne pouvez pas modifier cette commande.')
+  })
+
   it('explains a conflict and keeps what was typed', async () => {
     const conflict = axiosError(409)
     Object.assign(conflict.response.data, { code: 'DELIVERY_STATE' })
@@ -152,7 +167,7 @@ describe('PageDeliveryEdit', () => {
     expect((wrapper.find('input[type=text]').element as HTMLInputElement).value).toBe('Paniers')
   })
 
-  it('links the errors of the API to the date and to the producer', async () => {
+  it('shows the errors of the API in French, the one of the date under its field', async () => {
     vi.mocked(deliveryApi.update).mockRejectedValue(
       axiosError(400, [
         'producerId must be a producer of this network',
