@@ -35,6 +35,7 @@ describe('Delivery routes (HTTP, real guards)', () => {
       create: jest.fn(),
       update: jest.fn(),
       delete: jest.fn(),
+      deleteMany: jest.fn(),
     },
     networkMembership: { findMany: jest.fn(), count: jest.fn() },
     commune: { count: jest.fn() },
@@ -652,6 +653,81 @@ describe('Delivery routes (HTTP, real guards)', () => {
         }),
       );
       await call('delete', '/delivery/5', 'NATIONAL_ADMIN').expect(404);
+    });
+  });
+
+  describe('POST /network/:id/delivery/delete-empty (P20)', () => {
+    const finished = (ids: number[]) => {
+      prisma.delivery.findMany.mockResolvedValue(ids.map((id) => ({ id })));
+      prisma.delivery.deleteMany.mockResolvedValue({ count: 1 });
+    };
+
+    it('deletes every finished delivery of the network for a manager, one journal line each', async () => {
+      finished([5, 6]);
+      await call('post', '/network/2/delivery/delete-empty', 'NATIONAL_ADMIN')
+        .expect(200)
+        .expect({ deleted: 2 });
+      expect(prisma.delivery.findMany).toHaveBeenCalledWith({
+        where: { networkId: 2, state: 'TERMINATED' },
+        select: { id: true },
+      });
+      expect(prisma.delivery.deleteMany).toHaveBeenCalledTimes(2);
+      expect(prisma.delivery.deleteMany).toHaveBeenCalledWith({
+        where: { AND: [{ networkId: 2, state: 'TERMINATED' }, { id: 5 }] },
+      });
+      logged('DELIVERY_DELETED');
+      expect(prisma.journalEntry.create).toHaveBeenCalledTimes(2);
+    });
+
+    it('keeps and does not journal a delivery that changed meanwhile', async () => {
+      finished([5, 6]);
+      prisma.delivery.deleteMany
+        .mockResolvedValueOnce({ count: 0 })
+        .mockResolvedValueOnce({ count: 1 });
+      await call('post', '/network/2/delivery/delete-empty', 'NATIONAL_ADMIN')
+        .expect(200)
+        .expect({ deleted: 1 });
+      expect(prisma.journalEntry.create).toHaveBeenCalledTimes(1);
+      finished([5]);
+      prisma.delivery.deleteMany.mockResolvedValue({ count: 0 });
+      prisma.journalEntry.create.mockClear();
+      await call('post', '/network/2/delivery/delete-empty', 'NATIONAL_ADMIN')
+        .expect(200)
+        .expect({ deleted: 0 });
+      expect(prisma.journalEntry.create).not.toHaveBeenCalled();
+    });
+
+    it('limits a producer to their own deliveries', async () => {
+      producer();
+      finished([5]);
+      await call('post', '/network/2/delivery/delete-empty', 'NONE')
+        .expect(200)
+        .expect({ deleted: 1 });
+      expect(prisma.delivery.findMany).toHaveBeenCalledWith({
+        where: { networkId: 2, state: 'TERMINATED', producerId: 7 },
+        select: { id: true },
+      });
+    });
+
+    it('answers 403 to a buyer and 404 to someone who is not a member', async () => {
+      buyer();
+      await call('post', '/network/2/delivery/delete-empty', 'NONE').expect(
+        403,
+      );
+      is.memberships = [];
+      await call('post', '/network/2/delivery/delete-empty', 'NONE').expect(
+        404,
+      );
+      expect(prisma.delivery.deleteMany).not.toHaveBeenCalled();
+    });
+
+    it('is hidden like an unknown route while the parity flag is off', async () => {
+      parity = false;
+      await call(
+        'post',
+        '/network/2/delivery/delete-empty',
+        'NATIONAL_ADMIN',
+      ).expect(404);
     });
   });
 });

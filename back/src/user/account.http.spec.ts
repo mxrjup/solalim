@@ -199,7 +199,8 @@ describe('Account routes (HTTP, real guards)', () => {
       data: { validUntil: expect.any(Date) as Date },
     });
     expect(prisma.session.deleteMany).toHaveBeenCalledWith({
-      where: { userId: 7 },
+      // The support sessions opened by this account end with it (ADR 0005, section 9).
+      where: { OR: [{ userId: 7 }, { impersonatorId: 7 }] },
     });
     expect(journaled()).toEqual([
       expect.objectContaining({ action: 'USER_DEACTIVATED', targetId: 7 }),

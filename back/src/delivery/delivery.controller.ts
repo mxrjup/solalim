@@ -56,6 +56,16 @@ export class DeliveryController {
     return this.deliveries.create(user, id, dto);
   }
 
+  @Post('network/:id/delivery/delete-empty')
+  @ChecksRights()
+  @HttpCode(200)
+  deleteEmpty(
+    @CurrentUser() user: AuthUser,
+    @Param('id', PositiveIntPipe) id: number,
+  ): Promise<{ deleted: number }> {
+    return this.deliveries.deleteEmpty(user, id);
+  }
+
   @Put('delivery/:id')
   @ChecksRights()
   update(

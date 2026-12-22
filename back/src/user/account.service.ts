@@ -82,7 +82,9 @@ export class AccountService {
         },
         data: { validUntil: now },
       });
-      await tx.session.deleteMany({ where: { userId: caller.id } });
+      await tx.session.deleteMany({
+        where: { OR: [{ userId: caller.id }, { impersonatorId: caller.id }] },
+      });
       await tx.journalEntry.create({
         data: {
           action: 'USER_DEACTIVATED',

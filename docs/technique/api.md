@@ -18,6 +18,7 @@ Le contrat détaillé (formes JSON, textes d'erreur exacts) est dans `docs/adr/0
 | `POST /auth/login`, `POST /auth/logout` | public | Ouvrir et fermer la session |
 | `GET /auth/me` | session | Compte courant, régions, adhésions |
 | `POST /auth/password` | session (permis avec mot de passe temporaire) | Changer son mot de passe |
+| `POST /auth/impersonate/:userId`, `POST /auth/impersonate/stop` | admin national (le second : session de support) ; parité (`FEATURE_PARITE`, 404 sinon) | Agir en lecture seule « en tant que » un compte (1 h), puis revenir (ADR 0005, section 9) |
 | `GET /network/page/:page` | public | Liste paginée (10), filtre `?region=<code INSEE>` |
 | `GET /network/map` | public | Points de la carte |
 | `GET /network/options` | session, droit de gérer les comptes | Réseaux gérés, pour choisir les réseaux d'un référent |
@@ -38,7 +39,7 @@ Le contrat détaillé (formes JSON, textes d'erreur exacts) est dans `docs/adr/0
 | --- | --- |
 | 400 | Entrée invalide (message par champ) |
 | 401 | Pas de session, session expirée, compte arrêté, mot de passe temporaire expiré |
-| 403 | Origine refusée, droit absent, changement de mot de passe obligatoire, désinscription d'un admin (`ADMIN_ACCOUNT`) |
+| 403 | Origine refusée, droit absent, changement de mot de passe obligatoire, désinscription d'un admin (`ADMIN_ACCOUNT`), écriture pendant une session de support (`IMPERSONATION_READ_ONLY`) |
 | 404 | Ressource inconnue, **ou hors périmètre** (on ne révèle pas ce qui existe) |
-| 409 | Conflit, avec un champ `code` : `EMAIL_TAKEN`, `SELF_ACTION`, `LAST_NATIONAL_ADMIN`, `CONCURRENT_CHANGE` |
+| 409 | Conflit, avec un champ `code` : `EMAIL_TAKEN`, `SELF_ACTION`, `LAST_NATIONAL_ADMIN`, `CONCURRENT_CHANGE`, `ACCOUNT_DISABLED`, `PASSWORD_CHANGE_PENDING`, `NOT_IMPERSONATING` |
 | 429 | Trop d'essais de connexion |

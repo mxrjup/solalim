@@ -109,7 +109,11 @@ describe('PermissionService.networkScope', () => {
   const open = { visible: true, active: true };
   const referent = {
     memberships: {
-      some: { userId: 7, isReferent: true, validUntil: null },
+      some: {
+        userId: 7,
+        validUntil: null,
+        OR: [{ isReferent: true }, { isProducer: true }],
+      },
     },
   };
 
@@ -131,7 +135,7 @@ describe('PermissionService.networkScope', () => {
     });
   });
 
-  it('adds their own networks for a referent', () => {
+  it('adds their own networks for a referent or a producer', () => {
     expect(service.networkScope(user('NONE'))).toEqual({
       OR: [open, referent],
     });
