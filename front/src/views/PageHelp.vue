@@ -462,6 +462,10 @@
         </li>
         <li>Si le réseau a des sous-groupes, choisissez-en un pour voir ses totaux seulement.</li>
         <li>Cochez la case pour voir aussi les produits et les acheteurs sans achat.</li>
+        <li>
+          Sous « Télécharger », choisissez un fichier : Excel, PDF, ou des cartes à imprimer pour la
+          distribution. Le fichier suit vos choix : le sous-groupe et la case.
+        </li>
       </ol>
       <h3>Changer l'état d'une commande</h3>
       <ul>
