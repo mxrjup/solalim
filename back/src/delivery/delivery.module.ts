@@ -3,13 +3,15 @@ import { AuthModule } from '../auth/auth.module';
 import { MinioModule } from '../minio/minio.module';
 import { DeliveryController } from './delivery.controller';
 import { ProductController } from './product.controller';
+import { PurchaseController } from './purchase.controller';
+import { PurchaseService } from './purchase.service';
 import { DeliveryService } from './delivery.service';
 import { FreezeService } from './freeze.service';
 import { ProductService } from './product.service';
 
 @Module({
   imports: [AuthModule, MinioModule],
-  controllers: [DeliveryController, ProductController],
-  providers: [DeliveryService, FreezeService, ProductService],
+  controllers: [DeliveryController, ProductController, PurchaseController],
+  providers: [DeliveryService, FreezeService, ProductService, PurchaseService],
 })
 export class DeliveryModule {}

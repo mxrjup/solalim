@@ -43,7 +43,7 @@ const PRODUCER_NEXT: Partial<Record<DeliveryState, DeliveryState>> = {
 const day = (date: Date | null) =>
   date ? date.toISOString().slice(0, 10) : null;
 
-const toDto = (row: Row): DeliveryDto => ({
+const toDto = (row: Row, purchaseCount = 0): DeliveryDto => ({
   id: row.id,
   networkId: row.networkId,
   name: row.name,
@@ -52,8 +52,7 @@ const toDto = (row: Row): DeliveryDto => ({
   description: row.description,
   freezeDate: day(row.freezeDate),
   distributionDate: day(row.distributionDate),
-  // shortcut: the purchases come with P15 (#167), which also adds the 409 DELIVERY_NOT_EMPTY check to delete.
-  purchaseCount: 0,
+  purchaseCount,
 });
 
 const forbidden = () => coded(403, 'Forbidden', 'Forbidden', 'FORBIDDEN');
@@ -77,12 +76,16 @@ const defaultName = () => {
 };
 
 /** What the caller is in one network. */
-interface Context {
+export interface Context {
   network: { id: number; communeId: number | null; active: boolean };
   /** Referent of the network, regional admin of its region or national admin. */
   manager: boolean;
   member: boolean;
   producer: boolean;
+  /** A current buyer of the network (the right to order, ADR 0008, section 4). */
+  buyer: boolean;
+  /** The subgroups the caller regulates (empty when not a regulator). */
+  regulates: number[];
 }
 
 /** Deliveries of a network and their life cycle (ADR 0008, sections 2 and 8). */
@@ -131,8 +134,12 @@ export class DeliveryService {
       }),
       this.prisma.delivery.count({ where }),
     ]);
+    const counts = await this.purchaseCounts(
+      this.prisma,
+      rows.map((row) => row.id),
+    );
     return {
-      items: rows.map(toDto),
+      items: rows.map((row) => toDto(row, counts.get(row.id))),
       total,
       pageSize: DELIVERY_PAGE_SIZE,
     };
@@ -148,7 +155,22 @@ export class DeliveryService {
   /** 404 for a delivery the caller may not see (hidden network, state A of someone else, not a member). */
   async get(user: AuthUser, id: number): Promise<DeliveryDto> {
     const { row } = await this.visible(user, id);
-    return toDto(row);
+    const counts = await this.purchaseCounts(this.prisma, [id]);
+    return toDto(row, counts.get(id));
+  }
+
+  /** How many purchases each delivery has (`DeliveryDto.purchaseCount`). */
+  private async purchaseCounts(
+    db: Pick<PrismaService, '$queryRaw'>,
+    ids: number[],
+  ): Promise<Map<number, number>> {
+    if (!ids.length) return new Map();
+    const rows = await db.$queryRaw<{ deliveryId: number; count: bigint }[]>`
+      SELECT p."deliveryId", COUNT(*) AS count
+      FROM "Purchase" pu JOIN "Product" p ON p.id = pu."productId"
+      WHERE p."deliveryId" IN (${Prisma.join(ids)})
+      GROUP BY p."deliveryId"`;
+    return new Map(rows.map((r) => [r.deliveryId, Number(r.count)]));
   }
 
   async create(
@@ -263,7 +285,8 @@ export class DeliveryService {
             select,
           });
           await this.log(tx, 'DELIVERY_UPDATED', user, id);
-          return toDto(updated);
+          const counts = await this.purchaseCounts(tx, [id]);
+          return toDto(updated, counts.get(id));
         }),
       false,
       // The linked producer account was erased between the check and the write.
@@ -282,7 +305,7 @@ export class DeliveryService {
   ): Promise<DeliveryDto> {
     const { row, ctx } = await this.visible(user, id);
     this.assertCanChange(user, row, ctx);
-    if (state === row.state) return toDto(row);
+    if (state === row.state) return this.get(user, id);
     if (!ctx.manager && PRODUCER_NEXT[row.state] !== state) throw forbidden();
     if (state === 'OPEN') this.assertActive(ctx);
     return this.write(() =>
@@ -311,7 +334,8 @@ export class DeliveryService {
             details: { from: row.state, to: state, auto: false },
           },
         });
-        return toDto(updated);
+        const counts = await this.purchaseCounts(tx, [id]);
+        return toDto(updated, counts.get(id));
       }),
     );
   }
@@ -319,10 +343,18 @@ export class DeliveryService {
   async delete(user: AuthUser, id: number): Promise<void> {
     const { row, ctx } = await this.visible(user, id);
     this.assertCanChange(user, row, ctx);
-    // shortcut: no purchase exists yet; P15 (#167) refuses the delete with 409 DELIVERY_NOT_EMPTY when there are some.
     await this.write(
       () =>
         this.prisma.$transaction(async (tx) => {
+          // The row lock makes a purchase in progress finish first (it locks the same row): the count is then final.
+          await tx.$queryRaw`SELECT id FROM "Delivery" WHERE id = ${id} FOR UPDATE`;
+          if ((await this.purchaseCounts(tx, [id])).has(id))
+            throw coded(
+              409,
+              'The delivery has purchases',
+              'Conflict',
+              'DELIVERY_NOT_EMPTY',
+            );
           await tx.delivery.delete({
             where: { id, producerId: row.producerId },
           });
@@ -345,10 +377,11 @@ export class DeliveryService {
       if (!ctx.member) throw new NotFoundException('Network not found');
       throw forbidden();
     }
-    // shortcut: no purchase exists yet; P15 (#167) adds `purchases: { none: {} }` here and in `delete`.
+    // The same filter is read again at each delete: a finished delivery takes no new purchase (its row is locked by any purchase write).
     const where: Prisma.DeliveryWhereInput = {
       networkId,
       state: 'TERMINATED',
+      products: { none: { purchases: { some: {} } } },
       ...(!ctx.manager && { producerId: user.id }),
     };
     return this.prisma.$transaction(async (tx) => {
@@ -385,7 +418,12 @@ export class DeliveryService {
       });
     const memberships = await this.prisma.networkMembership.findMany({
       where: { userId: user.id, networkId, validUntil: null },
-      select: { isBuyer: true, isRegulator: true, isProducer: true },
+      select: {
+        isBuyer: true,
+        isRegulator: true,
+        isProducer: true,
+        subgroupId: true,
+      },
     });
     return {
       network,
@@ -395,11 +433,15 @@ export class DeliveryService {
         (m) => m.isBuyer || m.isRegulator || m.isProducer,
       ),
       producer: memberships.some((m) => m.isProducer),
+      buyer: memberships.some((m) => m.isBuyer),
+      regulates: memberships.flatMap((m) =>
+        m.isRegulator && m.subgroupId !== null ? [m.subgroupId] : [],
+      ),
     };
   }
 
   /** The delivery and the caller's place in its network. 404 if the caller may not see it (ADR 0008, section 8). */
-  private async visible(user: AuthUser, id: number) {
+  async visible(user: AuthUser, id: number) {
     const row = await this.prisma.delivery.findUnique({
       where: { id },
       select,
@@ -428,7 +470,7 @@ export class DeliveryService {
   }
 
   /** 409 NETWORK_INACTIVE: an inactive network opens no delivery. */
-  private assertActive(ctx: Context) {
+  assertActive(ctx: Context) {
     if (!ctx.network.active)
       throw coded(
         409,
