@@ -75,7 +75,7 @@ export class DeliveryStateDto {
   state: DeliveryState;
 }
 
-/** Query of GET /network/:id/delivery: `state=OPEN,ADMINS` and the page (from 1). */
+/** Query of GET /network/:id/delivery: `state=OPEN,ADMINS`, `scope=mine` and the page (from 1). */
 export class DeliveryListQueryDto {
   @Transform(({ value }: { value: unknown }) =>
     typeof value === 'string' ? value.split(',') : value,
@@ -92,6 +92,11 @@ export class DeliveryListQueryDto {
   @Min(1)
   @Max(Math.floor(MAX_INT / 10))
   page?: number;
+
+  /** `mine`: only the deliveries linked to the caller (P1). */
+  @IsOptional()
+  @IsIn(['mine'])
+  scope?: 'mine';
 }
 
 export interface DeliveryDto {

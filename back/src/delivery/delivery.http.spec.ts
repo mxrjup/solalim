@@ -174,6 +174,7 @@ describe('Delivery routes (HTTP, real guards)', () => {
               { networkId: 2 },
               { OR: [{ state: { not: 'PREPARATION' } }] },
               {},
+              {},
             ],
           },
           skip: 10,
@@ -199,14 +200,30 @@ describe('Delivery routes (HTTP, real guards)', () => {
                 ],
               },
               { state: { in: ['OPEN', 'PREPARATION'] } },
+              {},
             ],
           },
         }),
       );
       await call('get', '/network/2/delivery', 'NATIONAL_ADMIN').expect(200);
       expect(prisma.delivery.findMany).toHaveBeenLastCalledWith(
-        expect.objectContaining({ where: { AND: [{ networkId: 2 }, {}, {}] } }),
+        expect.objectContaining({
+          where: { AND: [{ networkId: 2 }, {}, {}, {}] },
+        }),
       );
+    });
+
+    it('limits the list to the deliveries linked to the caller with scope=mine (P1)', async () => {
+      producer();
+      await call('get', '/network/2/delivery?scope=mine').expect(200);
+      expect(prisma.delivery.findMany).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            AND: expect.arrayContaining([{ producerId: 7 }]) as unknown,
+          }) as unknown,
+        }),
+      );
+      await call('get', '/network/2/delivery?scope=all').expect(400);
     });
 
     it('answers 404 to someone who is not a member, and to a hidden network', async () => {
