@@ -19,6 +19,11 @@ describe('normalizeUnit (T4)', () => {
     expect(normalizeUnit('1500 g')).toEqual({ unit: '1,5kg', weightKg: 1.5 });
   });
 
+  it('keeps the text of an amount too small to write (0 g, 0 cl)', () => {
+    expect(normalizeUnit('0,0001 g')).toEqual({ unit: '0,0001 g' });
+    expect(normalizeUnit('0,001 ml')).toEqual({ unit: '0,001 ml' });
+  });
+
   it('turns a volume into centilitres', () => {
     expect(normalizeUnit('0,75 l')).toEqual({ unit: '75cl' });
     expect(normalizeUnit('33 cl')).toEqual({ unit: '33cl' });

@@ -41,6 +41,8 @@ export function normalizeUnit(raw: string): {
   if (unit in GRAMS) {
     const grams =
       Math.round(count * GRAMS[unit as keyof typeof GRAMS] * 1000) / 1000;
+    // Too small to keep (« 0,0001 g »): the text stays as typed.
+    if (grams === 0) return { unit: raw.trim().replace(/\s+/g, ' ') };
     return {
       unit: grams < 1000 ? `${french(grams)}g` : `${french(grams / 1000)}kg`,
       weightKg: grams / 1000,
@@ -49,5 +51,6 @@ export function normalizeUnit(raw: string): {
   const cl =
     Math.round(count * CENTILITRES[unit as keyof typeof CENTILITRES] * 100) /
     100;
+  if (cl === 0) return { unit: raw.trim().replace(/\s+/g, ' ') };
   return { unit: cl < 100 ? `${french(cl)}cl` : `${french(cl / 100)}l` };
 }

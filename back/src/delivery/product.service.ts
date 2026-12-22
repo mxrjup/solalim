@@ -51,6 +51,14 @@ function decimal(value: string | null | undefined) {
     : new Prisma.Decimal(value);
 }
 
+/** The weight (kg, 3 decimals) a unit like « 500g » stands for; none when the unit has no weight or it rounds to 0. */
+function weightOfUnit(unit: string): Prisma.Decimal | undefined {
+  const kg = normalizeUnit(unit).weightKg;
+  const weight = kg === undefined ? undefined : new Prisma.Decimal(kg);
+  const rounded = weight?.toDecimalPlaces(3);
+  return rounded?.isZero() ? undefined : rounded;
+}
+
 /** Products of a delivery (P11, ADR 0008, section 3). The rights are those of the delivery. */
 @Injectable()
 export class ProductService {
@@ -112,6 +120,8 @@ export class ProductService {
           name,
           priceCents,
           unit: data.unit ?? unit,
+          // A weight that is sent wins over the one of the unit.
+          unitWeight: data.unitWeight ?? weightOfUnit(unit),
           deliveryId,
           position: (last._max.position ?? -1) + 1,
         },
@@ -128,16 +138,25 @@ export class ProductService {
   ): Promise<ProductDto> {
     const { deliveryId } = await this.writableProduct(user, id);
     const data = this.fields(dto);
-    return this.write(deliveryId, user, async (tx) =>
-      this.toDto(
+    return this.write(deliveryId, user, async (tx) => {
+      // A unit that changes brings its own weight (null when it has none); the same unit leaves a weight typed by hand alone. A weight that is sent wins.
+      if (dto.unit !== undefined && data.unitWeight === undefined) {
+        const current = await tx.product.findUnique({
+          where: { id },
+          select: { unit: true },
+        });
+        if (current && current.unit !== data.unit)
+          data.unitWeight = weightOfUnit(dto.unit) ?? null;
+      }
+      return this.toDto(
         await tx.product.update({
           // `write` locks the delivery and checks its state: a freeze meanwhile makes this a 409.
           where: { id },
           data,
           select,
         }),
-      ),
-    );
+      );
+    });
   }
 
   async delete(user: AuthUser, id: number): Promise<void> {
@@ -234,7 +253,7 @@ export class ProductService {
       );
   }
 
-  /** The columns a request sets; the unit is normalised, and its weight fills `unitWeight` unless the request sends one (on update too: a new unit replaces the old weight). */
+  /** The columns a request sets; the unit is normalised. `unitWeight` is only what the request sends: the weight of the unit is added by `create` and `update`. */
   private fields(dto: ProductRequestDto) {
     const normalized =
       dto.unit === undefined ? undefined : normalizeUnit(dto.unit);
@@ -251,14 +270,8 @@ export class ProductService {
       packageQuantity: decimal(dto.packageQuantity),
       quota: decimal(dto.quota),
       quantum: dto.quantum === undefined ? undefined : decimal(dto.quantum),
-      // `null` clears the weight; a weight that is sent wins over the one of the unit.
-      unitWeight:
-        dto.unitWeight === null
-          ? null
-          : (decimal(dto.unitWeight) ??
-            (normalized?.weightKg === undefined
-              ? undefined
-              : new Prisma.Decimal(normalized.weightKg))),
+      // `null` clears the weight.
+      unitWeight: decimal(dto.unitWeight),
       description: dto.description,
     };
   }
@@ -309,12 +322,15 @@ export class ProductService {
 
   /** Removes the object unless another product or a network still points at it (copies share a key, ADR 0008, section 3). */
   private async removeImage(key: string) {
-    const [products, networks] = await Promise.all([
-      this.prisma.product.count({ where: { imageKey: key } }),
-      this.prisma.network.count({ where: { imageKey: key } }),
-    ]);
-    // shortcut: a cleanup that fails leaves an orphan object, not an error for the caller; a purge job comes later.
-    if (!products && !networks)
-      await this.minio.remove(key).catch(() => undefined);
+    // shortcut: a cleanup that fails leaves an orphan object, not an error for the caller (the write is done); a purge job comes later.
+    try {
+      const [products, networks] = await Promise.all([
+        this.prisma.product.count({ where: { imageKey: key } }),
+        this.prisma.network.count({ where: { imageKey: key } }),
+      ]);
+      if (!products && !networks) await this.minio.remove(key);
+    } catch {
+      // see the shortcut above
+    }
   }
 }
