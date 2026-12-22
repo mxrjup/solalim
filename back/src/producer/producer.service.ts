@@ -130,10 +130,15 @@ export class ProducerService {
     return this.get(id, user);
   }
 
-  /** 404 for an account that is no producer; 403 unless it is the caller, or the caller may edit one of its networks. */
+  /** 404 for an account that is no producer, an inactive one, or one the caller may not edit; the caller itself, or whoever may edit one of its networks, passes. */
   private async assertCanEdit(user: AuthUser, id: number): Promise<void> {
     const memberships = await this.prisma.networkMembership.findMany({
-      where: { userId: id, isProducer: true, validUntil: null },
+      where: {
+        userId: id,
+        isProducer: true,
+        validUntil: null,
+        user: { active: true },
+      },
       select: { network: { select: { id: true, communeId: true } } },
     });
     if (!memberships.length) throw new NotFoundException('Producer not found');
@@ -146,7 +151,8 @@ export class ProducerService {
         if (!(error instanceof ForbiddenException)) throw error;
       }
     }
-    throw new ForbiddenException('Forbidden');
+    // 404 like an account that is no producer: a 403 would tell who is one.
+    throw new NotFoundException('Producer not found');
   }
 
   /** The columns of a position, from a Plus Code or from coordinates; none when the request says nothing. */
@@ -227,15 +233,18 @@ export class ProducerService {
     };
   }
 
-  /** Removes the object unless a network or another profile still points at it. */
+  /** Removes the object unless a product, a network or another profile still points at it. */
   private async removeImage(key: string) {
-    // shortcut: the images of products are not looked at (P11 is not merged yet); do it when images are copied between them.
-    const [networks, profiles] = await Promise.all([
-      this.prisma.network.count({ where: { imageKey: key } }),
-      this.prisma.producerProfile.count({ where: { imageKey: key } }),
-    ]);
-    // shortcut: a cleanup that fails leaves an orphan object, not an error for the caller.
-    if (!networks && !profiles)
-      await this.minio.remove(key).catch(() => undefined);
+    // shortcut: a cleanup that fails leaves an orphan object, not an error for the caller (the write is done); a purge job comes later.
+    try {
+      const [products, networks, profiles] = await Promise.all([
+        this.prisma.product.count({ where: { imageKey: key } }),
+        this.prisma.network.count({ where: { imageKey: key } }),
+        this.prisma.producerProfile.count({ where: { imageKey: key } }),
+      ]);
+      if (!products && !networks && !profiles) await this.minio.remove(key);
+    } catch {
+      // see the shortcut above
+    }
   }
 }

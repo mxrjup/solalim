@@ -28,6 +28,7 @@ describe('Producer routes (HTTP, real guards)', () => {
     },
     networkMembership: { findMany: jest.fn(), count: jest.fn() },
     network: { count: jest.fn() },
+    product: { count: jest.fn() },
     commune: { count: jest.fn() },
   };
   const minio = {
@@ -116,6 +117,7 @@ describe('Producer routes (HTTP, real guards)', () => {
     });
     prisma.producerProfile.count.mockResolvedValue(0);
     prisma.network.count.mockResolvedValue(0);
+    prisma.product.count.mockResolvedValue(0);
     minio.uploadImage.mockResolvedValue('new.png');
     minio.remove.mockResolvedValue(undefined);
   });
@@ -259,8 +261,8 @@ describe('Producer routes (HTTP, real guards)', () => {
       await put({ description: 'Bio' }, 9, 'NATIONAL_ADMIN').expect(200);
     });
 
-    it('refuses another account, even a producer of the same network', async () => {
-      await put({ description: 'Bio' }).expect(403);
+    it('answers 404, not 403, to an account that may not write it (nobody learns who is a producer)', async () => {
+      await put({ description: 'Bio' }).expect(404);
       expect(prisma.producerProfile.upsert).not.toHaveBeenCalled();
     });
 
@@ -293,7 +295,8 @@ describe('Producer routes (HTTP, real guards)', () => {
       expect(prisma.producerProfile.upsert).not.toHaveBeenCalled();
     });
 
-    it('refuses a text that is too long, and a field that is not in the contract', async () => {
+    it('refuses a null text, a text that is too long, and a field that is not in the contract', async () => {
+      await put({ description: null }, 9, 'NONE', 9).expect(400);
       await put({ description: 'a'.repeat(20_001) }, 9, 'NONE', 9).expect(400);
       await put({ imageKey: 'x.png' }, 9, 'NONE', 9).expect(400);
     });
@@ -324,6 +327,12 @@ describe('Producer routes (HTTP, real guards)', () => {
       expect(minio.remove).not.toHaveBeenCalled();
     });
 
+    it('keeps the old object when a product still uses it', async () => {
+      prisma.product.count.mockResolvedValue(1);
+      await send(9).expect(201);
+      expect(minio.remove).not.toHaveBeenCalled();
+    });
+
     it('removes the new object when the write fails', async () => {
       prisma.producerProfile.upsert.mockRejectedValue(new Error('down'));
       await send(9).expect(500);
@@ -332,7 +341,7 @@ describe('Producer routes (HTTP, real guards)', () => {
 
     it('refuses a file that is not an image, and an account without the right', async () => {
       await send(9, Buffer.from('not an image')).expect(400);
-      await send(8).expect(403);
+      await send(8).expect(404);
       expect(minio.uploadImage).not.toHaveBeenCalled();
     });
   });

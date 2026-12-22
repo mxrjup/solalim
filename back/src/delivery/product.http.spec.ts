@@ -35,6 +35,7 @@ describe('Product routes (HTTP, real guards)', () => {
     },
     networkMembership: { findMany: jest.fn(), count: jest.fn() },
     commune: { count: jest.fn() },
+    producerProfile: { count: jest.fn() },
     journalEntry: { create: jest.fn() },
     $queryRaw: jest.fn(),
     $transaction: jest.fn(),
@@ -156,6 +157,7 @@ describe('Product routes (HTTP, real guards)', () => {
     prisma.product.update.mockResolvedValue(row);
     prisma.product.count.mockResolvedValue(0);
     prisma.network.count.mockResolvedValue(0);
+    prisma.producerProfile.count.mockResolvedValue(0);
     minio.uploadImage.mockResolvedValue('new.png');
     minio.remove.mockResolvedValue(undefined);
   });
@@ -241,6 +243,19 @@ describe('Product routes (HTTP, real guards)', () => {
           data: expect.objectContaining({
             unitWeight: new Prisma.Decimal('0.45'),
           }) as unknown,
+        }),
+      );
+    });
+
+    it('keeps a weight of null, even when the unit has one', async () => {
+      is.referent = true;
+      await call('post', '/delivery/5/product', 'NONE', {
+        ...body,
+        unitWeight: null,
+      }).expect(201);
+      expect(prisma.product.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({ unitWeight: null }) as unknown,
         }),
       );
     });

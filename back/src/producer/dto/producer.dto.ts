@@ -6,6 +6,7 @@ import {
   Max,
   MaxLength,
   Min,
+  ValidateIf,
 } from 'class-validator';
 import { RICH_TEXT_MAX, richText } from '../../common/rich-text';
 
@@ -15,7 +16,8 @@ import { RICH_TEXT_MAX, richText } from '../../common/rich-text';
  * `null` clears it.
  */
 export class ProducerProfileRequestDto {
-  @IsOptional()
+  // Not @IsOptional: it lets null through, and the column has no null.
+  @ValidateIf((_, value) => value !== undefined)
   @Transform(richText)
   @IsString()
   @MaxLength(RICH_TEXT_MAX)
