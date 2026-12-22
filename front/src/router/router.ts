@@ -40,6 +40,16 @@ export const routes: RouteRecordRaw[] = [
     meta: { title: "Pages d'information", parity: true },
   },
   {
+    path: '/nouvelle-page',
+    component: () => import('../modules/page/views/PageContentEdit.vue'),
+    meta: { title: 'Créer une page', parity: true, permission: 'editPages' },
+  },
+  {
+    path: '/pages/:slug/modifier',
+    component: () => import('../modules/page/views/PageContentEdit.vue'),
+    meta: { title: 'Modifier une page', parity: true, permission: 'editPages' },
+  },
+  {
     path: '/pages/:slug',
     component: () => import('../modules/page/views/PageContent.vue'),
     meta: { title: "Page d'information", parity: true },

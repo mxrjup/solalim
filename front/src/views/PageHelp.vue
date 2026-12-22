@@ -20,6 +20,7 @@
         <li v-if="parityEnabled"><a href="#membres">Gérer les membres d'un réseau</a></li>
         <li v-if="parityEnabled"><a href="#annuaire">Voir l'annuaire d'un réseau</a></li>
         <li><a href="#comptes">Pour gérer les comptes</a></li>
+        <li v-if="parityEnabled"><a href="#pages">Écrire les pages d'information</a></li>
         <li v-if="parityEnabled"><a href="#journal">Voir le journal des actions</a></li>
         <li><a href="#roles">Qui peut faire quoi ?</a></li>
       </ul>
@@ -390,6 +391,31 @@
           Pour arrêter un compte sans le perdre, désactivez-le.
         </li>
       </ul>
+    </section>
+
+    <section v-if="parityEnabled" id="pages" aria-labelledby="pages-titre">
+      <h2 id="pages-titre">Écrire les pages d'information</h2>
+      <p>Pour l'admin national seulement.</p>
+      <ol>
+        <li>En bas de l'écran, cliquez sur « Pages d'information ».</li>
+        <li>
+          Pour ajouter une page, cliquez sur « Créer une page ». Pour changer le texte de l'accueil,
+          cliquez sur « Modifier le texte d'accueil ». Pour changer une autre page, ouvrez-la, puis
+          cliquez sur « Modifier cette page ».
+        </li>
+        <li>
+          Écrivez le titre et le texte. Pour mettre en forme, sélectionnez du texte, puis cliquez
+          sur un bouton : gras, titre, liste, lien.
+        </li>
+        <li>Cliquez sur « Enregistrer ». La page est tout de suite visible par tout le monde.</li>
+        <li>
+          Pour supprimer, cliquez sur « Supprimer la page », puis sur « Supprimer définitivement ».
+          Si vous supprimez le texte d'accueil, le texte d'origine revient.
+        </li>
+      </ol>
+      <p>
+        Au clavier : la touche Tab sort du texte. Les boutons de mise en forme sont avant le texte.
+      </p>
     </section>
 
     <section v-if="parityEnabled" id="journal" aria-labelledby="journal-titre">

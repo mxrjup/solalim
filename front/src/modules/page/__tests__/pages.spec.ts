@@ -1,10 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import { createMemoryHistory, createRouter } from 'vue-router'
+import { createPinia, setActivePinia } from 'pinia'
 import { AxiosError, AxiosHeaders } from 'axios'
 import { pageApi } from '../services/page.api'
 import PageContent from '../views/PageContent.vue'
 import PageContentList from '../views/PageContentList.vue'
+import { user } from '@/modules/auth/__tests__/fixtures'
+import { useAuthStore } from '@/modules/auth/store'
 import PageHome from '@/views/PageHome.vue'
 
 const flags = vi.hoisted(() => ({ parityEnabled: true }))
@@ -44,6 +47,7 @@ async function open(component: object, path: string) {
 beforeEach(() => {
   vi.resetAllMocks()
   flags.parityEnabled = true
+  setActivePinia(createPinia())
 })
 
 describe('PageContent', () => {
@@ -67,6 +71,23 @@ describe('PageContent', () => {
 
     expect(wrapper.text()).toContain(text)
     expect(wrapper.find('a[href="/pages"]').exists()).toBe(true)
+  })
+})
+
+describe('Editing links (A9)', () => {
+  it.each([
+    ['NATIONAL_ADMIN', true],
+    ['REGIONAL_ADMIN', false],
+  ] as const)('%s: %s', async (role, seen) => {
+    useAuthStore().user = user(role)
+    vi.mocked(pageApi.list).mockResolvedValue([])
+    vi.mocked(pageApi.get).mockRejectedValue(httpError(404))
+    const list = await open(PageContentList, '/pages')
+    const missing = await open(PageContent, '/pages/mentions-legales')
+
+    expect(list.find('a[href="/nouvelle-page"]').exists()).toBe(seen)
+    expect(list.find('a[href="/pages/accueil/modifier"]').exists()).toBe(seen)
+    expect(missing.find('a[href="/pages/mentions-legales/modifier"]').exists()).toBe(seen)
   })
 })
 

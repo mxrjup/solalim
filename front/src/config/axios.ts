@@ -31,6 +31,8 @@ const FIELDS: Record<string, string> = {
   globalRole: 'Rôle global',
   regionIds: 'Régions',
   referentNetworkIds: 'Réseaux du référent',
+  title: 'Titre',
+  body: 'Texte',
 }
 
 // One rule per class-validator or Nest message of the API. "f" is the field label.
