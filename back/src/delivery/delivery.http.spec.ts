@@ -9,9 +9,11 @@ import { setupApp } from '../app.setup';
 import type { AuthRequest, AuthUser } from '../auth/auth.types';
 import { PermissionService } from '../auth/permission.service';
 import { WriteRightsGuard } from '../auth/write-rights.guard';
+import { MinioService } from '../minio/minio.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { DeliveryController } from './delivery.controller';
 import { DeliveryService } from './delivery.service';
+import { ProductService } from './product.service';
 
 /** Real controller, services and guards; the account comes from headers. */
 describe('Delivery routes (HTTP, real guards)', () => {
@@ -37,6 +39,7 @@ describe('Delivery routes (HTTP, real guards)', () => {
       delete: jest.fn(),
       deleteMany: jest.fn(),
     },
+    product: { findMany: jest.fn() },
     networkMembership: { findMany: jest.fn(), count: jest.fn() },
     commune: { count: jest.fn() },
     journalEntry: { create: jest.fn() },
@@ -70,6 +73,11 @@ describe('Delivery routes (HTTP, real guards)', () => {
       controllers: [DeliveryController],
       providers: [
         DeliveryService,
+        ProductService,
+        {
+          provide: MinioService,
+          useValue: { publicUrl: (key: string) => `/img/${key}` },
+        },
         PermissionService,
         { provide: PrismaService, useValue: prisma },
         { provide: ConfigService, useValue: { get: () => parity } },
@@ -117,6 +125,7 @@ describe('Delivery routes (HTTP, real guards)', () => {
     );
     prisma.commune.count.mockResolvedValue(0);
     prisma.delivery.findUnique.mockResolvedValue(row);
+    prisma.product.findMany.mockResolvedValue([]);
     prisma.delivery.findMany.mockResolvedValue([row]);
     prisma.delivery.count.mockResolvedValue(1);
     prisma.delivery.create.mockResolvedValue(row);

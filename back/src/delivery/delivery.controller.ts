@@ -22,12 +22,17 @@ import {
   DeliveryStateDto,
 } from './dto/delivery.dto';
 import { DeliveryService } from './delivery.service';
+import type { ProductDto } from './dto/product.dto';
+import { ProductService } from './product.service';
 
 /** Hidden until the parity release (P00). */
 @Parity()
 @Controller()
 export class DeliveryController {
-  constructor(private readonly deliveries: DeliveryService) {}
+  constructor(
+    private readonly deliveries: DeliveryService,
+    private readonly products: ProductService,
+  ) {}
 
   @Get('network/:id/delivery')
   list(
@@ -39,11 +44,12 @@ export class DeliveryController {
   }
 
   @Get('delivery/:id')
-  get(
+  async get(
     @CurrentUser() user: AuthUser,
     @Param('id', PositiveIntPipe) id: number,
-  ): Promise<DeliveryDto> {
-    return this.deliveries.get(user, id);
+  ): Promise<DeliveryDto & { products: ProductDto[] }> {
+    const delivery = await this.deliveries.get(user, id);
+    return { ...delivery, products: await this.products.list(id) };
   }
 
   @Post('network/:id/delivery')
