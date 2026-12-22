@@ -216,12 +216,7 @@ export class NetworkService {
       dto.active !== current.active &&
       !(await this.permissions.isNetworkAdmin(user, current.communeId))
     )
-      throw coded(
-        403,
-        'Field not allowed',
-        'Forbidden',
-        'FIELD_NOT_ALLOWED',
-      );
+      throw coded(403, 'Field not allowed', 'Forbidden', 'FIELD_NOT_ALLOWED');
     const found = await this.findCommune(dto.communeCode);
     // A new commune is checked like a creation: an admin of its region or a national admin.
     // A referent cannot move their network, and nobody moves one out of their regions.
