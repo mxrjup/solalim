@@ -32,6 +32,14 @@ export const deliveryApi = {
     return data
   },
 
+  /** A new delivery with the name, description and products of `from` (G5, P2). */
+  async copy(networkId: number, from: number): Promise<DeliveryDto> {
+    const { data } = await api.post<DeliveryDto>(`/network/${networkId}/delivery`, {
+      copyFromId: from,
+    })
+    return data
+  },
+
   async update(id: number, body: DeliveryRequestDto): Promise<DeliveryDto> {
     const { data } = await api.put<DeliveryDto>(`/delivery/${id}`, body)
     return data

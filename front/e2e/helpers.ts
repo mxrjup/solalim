@@ -1,5 +1,5 @@
 import AxeBuilder from '@axe-core/playwright'
-import { expect, type Page, type Route } from '@playwright/test'
+import { expect, type Cookie, type Page, type Route } from '@playwright/test'
 
 /** Password of the seeded accounts: SEED_PASSWORD of the e2e job in ci.yml and of local.mjs. */
 export const SEED_PASSWORD = process.env.SEED_PASSWORD ?? 'ci-seed-password-12'
@@ -23,6 +23,22 @@ export async function login(page: Page, email: string, password: string) {
   await page.getByLabel('Adresse e-mail').fill(email)
   await page.getByLabel(PASSWORD_FIELD).fill(password)
   await page.getByRole('button', { name: 'Se connecter' }).click()
+}
+
+let adminCookies: Cookie[] | undefined
+
+/**
+ * Opens the home page as the national admin. One login per worker, then the same session: the API
+ * allows 5 logins per account in 15 minutes. A test that logs out or starts a support session uses `login`.
+ */
+export async function openAsNationalAdmin(page: Page) {
+  if (adminCookies) {
+    await page.context().addCookies(adminCookies)
+    await page.goto('/')
+  } else await login(page, NATIONAL_ADMIN, SEED_PASSWORD)
+  await expect(page).toHaveURL('/')
+  await expect(page.getByRole('button', { name: 'Déconnexion' })).toBeVisible()
+  adminCookies = await page.context().cookies()
 }
 
 const json = (route: Route, body: unknown, status = 200) =>

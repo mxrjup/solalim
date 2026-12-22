@@ -164,7 +164,7 @@ describe('PageDeliveryEdit', () => {
     const { wrapper } = await open(producer())
 
     expect(memberApi.list).not.toHaveBeenCalled()
-    expect(wrapper.find('select').exists()).toBe(false)
+    expect(wrapper.find('#etat, #producteur').exists()).toBe(false)
     await wrapper.find('.base-form').trigger('submit')
     await flushPromises()
     expect(vi.mocked(deliveryApi.update).mock.calls[0]![1]).not.toHaveProperty('producerId')

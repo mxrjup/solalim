@@ -24,6 +24,14 @@ export const productApi = {
     return data
   },
 
+  /** Copies products of other deliveries at the end of this one, in this order, without quota (G6). */
+  async import(deliveryId: number, productIds: number[]): Promise<ProductDto[]> {
+    const { data } = await api.post<ProductDto[]>(`/delivery/${deliveryId}/product/import`, {
+      productIds,
+    })
+    return data
+  },
+
   async setImage(id: number, image: Blob): Promise<ProductDto> {
     const form = new FormData()
     form.append('image', image, 'produit.jpg')

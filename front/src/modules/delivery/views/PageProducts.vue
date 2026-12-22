@@ -302,6 +302,11 @@
       <h2 ref="listTitle" tabindex="-1">Liste des produits</h2>
       <p role="status" class="done">{{ status }}</p>
       <p v-if="failure" role="alert" class="error">{{ failure }}</p>
+      <p v-if="editable">
+        <RouterLink :to="`/commandes/${id}/importer`"
+          >Importer des produits d'une autre commande</RouterLink
+        >
+      </p>
       <p v-if="!products.length">Aucun produit.</p>
       <ol v-else class="products">
         <li v-for="(p, index) in products" :key="p.id" class="product">

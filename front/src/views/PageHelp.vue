@@ -357,6 +357,43 @@
         </li>
         <li>Une commande gelée ou terminée ne se modifie plus.</li>
       </ol>
+      <h3>Copier une ancienne commande</h3>
+      <ol>
+        <li>Ouvrez l'ancienne commande : elle est sous le réseau, ou dans « Archives ».</li>
+        <li>
+          Sous « Copier cette commande », choisissez le réseau. Pour un autre réseau, cliquez
+          d'abord sur « Voir mes autres réseaux ».
+        </li>
+        <li>Cliquez sur « Créer la copie ». La nouvelle commande s'ouvre, en préparation.</li>
+        <li>Les quotas, les dates, le producteur et les achats ne sont pas copiés.</li>
+      </ol>
+      <h3>Gérer les produits d'une commande</h3>
+      <ol>
+        <li>Sur la page de la commande, cliquez sur « Gérer les produits ».</li>
+        <li>
+          Pour ajouter un produit, remplissez au moins le nom, le prix et l'unité, puis cliquez sur
+          « Ajouter ». L'unité est simplifiée : « kilo » devient « kg », « 0,5 kg » devient « 500g »
+          et le poids est rempli. Si vous changez l'unité plus tard, le poids change aussi :
+          vérifiez-le.
+        </li>
+        <li>
+          Le quota est la quantité maximale que tous les acheteurs peuvent commander ensemble. Sans
+          quota, il n'y a pas de limite. La fraction commandable permet de commander une partie
+          d'une unité : 0,5 pour une demi-unité.
+        </li>
+        <li>
+          Pour reprendre des produits d'une autre commande, cliquez sur « Importer des produits
+          d'une autre commande ». Choisissez la commande, cochez les produits, puis cliquez sur «
+          Importer les produits cochés ».
+        </li>
+        <li>L'image est coupée en carré et réduite avant l'envoi.</li>
+        <li>« Monter » et « Descendre » changent l'ordre des produits.</li>
+        <li>
+          « Modifier » ouvre le produit dans le formulaire, sous la liste. « Supprimer » demande de
+          confirmer.
+        </li>
+        <li>Une commande gelée ou terminée ne se modifie plus.</li>
+      </ol>
       <h3>Changer l'état d'une commande</h3>
       <ul>
         <li><strong>En préparation</strong> : les acheteurs ne voient pas la commande.</li>
@@ -536,6 +573,7 @@
           », puis sur « Supprimer définitivement ». Un producteur change seulement ses propres
           messages.
         </li>
+        <li>Admin régional : pour changer les messages d'un réseau, ouvrez d'abord ce réseau.</li>
       </ol>
       <h3>Écrire à tout le monde</h3>
       <p>
