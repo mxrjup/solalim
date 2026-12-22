@@ -23,7 +23,14 @@ solalim.exemple.fr {
 
 Avec cet exemple, mettre `HTTP_PORT=8080` dans `.env`. Ne jamais publier d'autre port que celui de nginx : le back (3001), la base (5432) et MinIO (9000) restent dans le réseau Docker.
 
-Point ouvert : avec un proxy devant nginx, le back voit l'adresse du proxy pour tous les visiteurs. La limite d'essais de connexion est alors partagée par tous. Le réglage (module `real_ip` de nginx) est suivi dans la tâche de déploiement en recette (#136). Voir l'ADR 0005, section « IP réelle ».
+Avec un proxy devant nginx, il faut dire à nginx quel proxy il peut croire, sinon le back voit l'adresse du proxy pour tous les visiteurs et la limite d'essais de connexion (30 en 15 minutes) est partagée par tout le site.
+
+1. Trouver l'adresse que nginx voit pour le proxy. Pour un proxy installé sur le serveur (comme Caddy ci-dessus), c'est la passerelle du réseau Docker : `docker network inspect <dossier>_app-network --format '{{(index .IPAM.Config 0).Gateway}}'` (par exemple `172.18.0.1`). Pour un proxy dans un autre conteneur ou sur une autre machine, c'est son adresse.
+2. Mettre cette adresse (ou un réseau, `172.18.0.0/16`) dans `.env` : `TRUSTED_PROXY=172.18.0.1`. Une seule valeur.
+3. `make deploy REF=...` (ou `make build-prod start-prod`). nginx lit alors `X-Forwarded-For` **seulement** pour une requête qui vient de cette adresse, et prend l'adresse la plus à droite qui n'est pas celle du proxy. Une valeur écrite par un visiteur n'est jamais utilisée.
+4. Vérifier (`docs/recette.md`, section 3) : deux personnes sur deux réseaux n'ont pas la même limite.
+
+Sans proxy devant nginx, laisser `TRUSTED_PROXY` absent : la valeur par défaut (`127.0.0.1`) ne correspond à aucune requête venue de l'extérieur. Voir l'ADR 0005, section « IP réelle ».
 
 ## 3. Fichier `.env`
 
