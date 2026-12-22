@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import type { RouteLocationNormalized, RouteRecordRaw } from 'vue-router'
-import { checkAccess, visibleRoutes } from '../router'
+import { checkAccess, createRouter, routes, visibleRoutes } from '../router'
 import type { Permission } from '@/modules/auth/permissions'
 import { user } from '@/modules/auth/__tests__/fixtures'
+import { useAuthStore } from '@/modules/auth/store'
+import { createPinia, setActivePinia } from 'pinia'
 
 const mvp: RouteRecordRaw = { path: '/network', component: {} }
 const parity: RouteRecordRaw = { path: '/commandes', component: {}, meta: { parity: true } }
@@ -54,5 +56,24 @@ describe('checkAccess', () => {
     expect(checkAccess(page('/network'), temp)).toBe('/mot-de-passe')
     expect(checkAccess(page('/mot-de-passe', 'session'), temp)).toBeUndefined()
     expect(checkAccess(page('/connexion'), temp)).toBeUndefined()
+  })
+})
+
+describe('page titles (RGAA 8.6)', () => {
+  it('gives every page its own title', () => {
+    const titles = routes.filter((r) => !r.redirect).map((r) => r.meta?.title)
+    expect(titles.every(Boolean)).toBe(true)
+    expect(new Set(titles).size).toBe(titles.length)
+  })
+
+  it('sets the title of the page shown, not of the page asked for', async () => {
+    setActivePinia(createPinia())
+    const auth = useAuthStore()
+    auth.isLoaded = true
+    const router = createRouter()
+    await router.push('/aide')
+    expect(document.title).toBe('Aide, Solalim')
+    await router.push('/comptes')
+    expect(document.title).toBe('Connexion, Solalim')
   })
 })

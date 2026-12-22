@@ -5,6 +5,7 @@ import { createMemoryHistory, createRouter } from 'vue-router'
 import { networkApi } from '../services/network.api'
 import PageNetworkDetail from '../views/PageNetworkDetail.vue'
 import { montpellier, network } from './fixtures'
+import { useNetworkStore } from '../store'
 import type { NetworkResponseDto } from '../types/NetworkResponseDto'
 import { user } from '@/modules/auth/__tests__/fixtures'
 import { useAuthStore } from '@/modules/auth/store'
@@ -36,6 +37,7 @@ afterAll(() => {
 })
 
 async function mountPage(me: AuthMeDto | null = user('NATIONAL_ADMIN'), shown = network(3)) {
+  document.title = ''
   setActivePinia(createPinia())
   useAuthStore().user = me
   vi.mocked(networkApi.getOne).mockResolvedValue(shown)
@@ -106,8 +108,22 @@ describe('PageNetworkDetail', () => {
     expect(wrapper.find('.location').text()).toBe('Montpellier, département 34, Occitanie')
     expect(wrapper.find('.states').text()).toBe('Masqué, Inactif')
     expect(wrapper.find('.short').text()).toBe('Paniers bio')
+    expect(document.title).toBe('Réseau 3, Solalim')
     // Parity flag off (P00): no candidacy yet.
     expect(wrapper.text()).not.toContain('Votre adhésion')
+  })
+
+  it('never renames the next page with a late answer', async () => {
+    const { wrapper } = await mountPage()
+    let answer!: (network: NetworkResponseDto) => void
+    vi.mocked(networkApi.getOne).mockReturnValue(new Promise((done) => (answer = done)))
+    const late = useNetworkStore().fetchNetwork(3)
+    wrapper.unmount()
+    document.title = 'Aide, Solalim'
+    answer(network(3))
+    await late
+    await flushPromises()
+    expect(document.title).toBe('Aide, Solalim')
   })
 
   it('asks for confirmation and deletes nothing on cancel, then gives the focus back', async () => {

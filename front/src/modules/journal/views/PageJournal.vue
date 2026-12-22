@@ -72,9 +72,12 @@
 
   function targetText(entry: JournalEntryDto): string {
     const kind =
-      { Network: 'réseau', User: 'compte', NetworkSubgroup: 'sous-groupe' }[
-        entry.targetType ?? ''
-      ] ?? entry.targetType
+      {
+        Network: 'réseau',
+        User: 'compte',
+        NetworkSubgroup: 'sous-groupe',
+        ContentPage: 'page',
+      }[entry.targetType ?? ''] ?? entry.targetType
     return `${kind} n° ${entry.targetId}`
   }
 

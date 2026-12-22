@@ -20,6 +20,9 @@
     "e2e:mock": "playwright test --config playwright.mock.config.ts"
   },
   "dependencies": {
+    "@tiptap/pm": "^3.35.2",
+    "@tiptap/starter-kit": "^3.35.2",
+    "@tiptap/vue-3": "^3.35.2",
     "axios": "^1.4.0",
     "leaflet": "^1.9.4",
     "pinia": "^2.0.34",
