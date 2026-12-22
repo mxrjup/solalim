@@ -452,6 +452,17 @@
         </li>
         <li>Les quotas s'appliquent. Une commande gelée ou terminée ne se modifie plus.</li>
       </ol>
+      <h3>Voir le récapitulatif d'une commande</h3>
+      <ol>
+        <li>Dans « Achats des membres », cliquez sur « Voir le récapitulatif ».</li>
+        <li>
+          Le premier tableau donne, par produit, la quantité, le nombre de cartons à commander, le
+          poids et le montant. Le second donne les produits, le poids et le montant de chaque
+          acheteur.
+        </li>
+        <li>Si le réseau a des sous-groupes, choisissez-en un pour voir ses totaux seulement.</li>
+        <li>Cochez la case pour voir aussi les produits et les acheteurs sans achat.</li>
+      </ol>
       <h3>Changer l'état d'une commande</h3>
       <ul>
         <li><strong>En préparation</strong> : les acheteurs ne voient pas la commande.</li>

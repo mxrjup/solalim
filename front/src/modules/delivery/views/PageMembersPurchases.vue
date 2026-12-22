@@ -155,6 +155,9 @@
           >Elle est gelée ou terminée : ses achats ne changent plus.</template
         >
       </p>
+      <p>
+        <RouterLink :to="`/commandes/${id}/recapitulatif`">Voir le récapitulatif</RouterLink>
+      </p>
       <p v-if="!grid.users.length">Aucun acheteur.</p>
       <p v-else-if="!grid.products.length">Cette commande n'a pas encore de produit.</p>
       <template v-else>
@@ -259,6 +262,10 @@
     padding: var(--space-2);
     border-bottom: 1px solid var(--color-border);
     text-align: left;
+  }
+
+  a:not(.custom-button) {
+    color: var(--color-primary);
   }
 
   .close {

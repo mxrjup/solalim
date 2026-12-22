@@ -88,6 +88,20 @@ test('a buyer orders, is limited by the quota, cancels, then reads a frozen orde
   await expect(status).toHaveText('Lucas Blanc : Achats enregistrés.')
   await expect(row).toContainText('14,00 €')
 
+  // G11: the totals by product and by buyer.
+  await page.getByRole('link', { name: 'Voir le récapitulatif' }).click()
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Récapitulatif de la commande')
+  await expect(status).toHaveText('Total : 14,00 €, 0 kg')
+  const byProduct = page.getByRole('region', { name: 'Par produit' })
+  await expect(byProduct.getByRole('row', { name: /^Miel/ })).toContainText('14,00 €')
+  await expect(byProduct.getByRole('row', { name: /^Pommes/ })).toHaveCount(0)
+  await expect(
+    page.getByRole('region', { name: 'Par acheteur' }).getByRole('row', { name: /^Lucas Blanc/ }),
+  ).toContainText('Miel : 2, soit 14,00 €')
+  await page.getByLabel('Montrer aussi les produits et les acheteurs sans achat').check()
+  await expect(byProduct.getByRole('row', { name: /^Pommes/ })).toBeVisible()
+  await expectAccessible(page)
+
   await call('post', `/delivery/${id}/state`, { state: 'FROZEN' })
   await page.goto(`/commandes/${id}/achats`)
   await expect(page.getByRole('row', { name: /^Miel/ })).toContainText('14,00 €')
