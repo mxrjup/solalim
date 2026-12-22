@@ -80,7 +80,7 @@
     busy.value = true
     try {
       await auth.impersonate(props.user.id)
-      await router.push('/')
+      window.location.assign('/')
     } catch (e) {
       error.value = (e as Error).message
     } finally {
@@ -135,7 +135,7 @@
     <template v-if="mayImpersonate">
       <p>
         Pour aider la personne, voyez Solalim comme elle pendant une heure au plus. Vous pouvez lire,
-        mais rien changer. Le journal garde cette action.
+        mais pas modifier. Le journal garde cette action.
       </p>
       <CustomButton variant="white" :disabled="busy" @click="impersonate">
         Voir Solalim comme cette personne

@@ -33,15 +33,13 @@ export const authApi = {
   },
 
   /** Support (A6): the admin's session is replaced by a read-only one as this account. */
-  async impersonate(userId: number): Promise<AuthMeDto> {
-    const { data } = await api.post<AuthMeDto>(`/auth/impersonate/${userId}`)
-    return data
+  async impersonate(userId: number): Promise<void> {
+    await api.post(`/auth/impersonate/${userId}`)
   },
 
   /** Gives the admin a normal session back. */
-  async stopImpersonation(): Promise<AuthMeDto> {
-    const { data } = await api.post<AuthMeDto>('/auth/impersonate/stop')
-    return data
+  async stopImpersonation(): Promise<void> {
+    await api.post('/auth/impersonate/stop')
   },
 
   async changePassword(currentPassword: string, newPassword: string): Promise<void> {
