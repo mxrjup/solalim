@@ -24,6 +24,11 @@ describe('CommunesController (HTTP)', () => {
 
   const http = () => request(app.getHttpServer());
 
+  it('answers 400 to a NUL character, before the database (#387)', async () => {
+    await http().get('/communes?q=a%00b').expect(400);
+    expect(prisma.commune.findMany).not.toHaveBeenCalled();
+  });
+
   it('searches by start of name, case ignored, or of INSEE code', async () => {
     const found = [
       {
