@@ -1,4 +1,4 @@
-import { strFromU8, unzipSync } from 'fflate';
+import { strFromU8, unzipSync, unzlibSync } from 'fflate';
 import type { PurchaseSummaryDto } from './dto/summary.dto';
 import { cardsPdf, money, summaryPdf } from './summary-pdf';
 import { summaryXlsx } from './summary-xlsx';
@@ -58,6 +58,26 @@ const summary: PurchaseSummaryDto = {
   totals: { weightKg: '2.250', amountCents: 1500 },
 };
 
+/** The text of a PDF made by pdfkit: the Flate streams, then the hex strings of the `TJ` operators (WinAnsi). */
+const pdfText = (pdf: Buffer): string => {
+  const raw = pdf.toString('latin1');
+  const parts: string[] = [];
+  for (const m of raw.matchAll(/stream\r?\n/g)) {
+    const start = m.index + m[0].length;
+    try {
+      const content = strFromU8(
+        unzlibSync(pdf.subarray(start, raw.indexOf('endstream', start))),
+        true,
+      );
+      for (const t of content.matchAll(/<([0-9a-f]+)>/g))
+        parts.push(Buffer.from(t[1], 'hex').toString('latin1'));
+    } catch {
+      // Not a Flate stream (a font, for instance).
+    }
+  }
+  return parts.join('|');
+};
+
 describe('summaryXlsx', () => {
   const sheet = () =>
     strFromU8(
@@ -90,6 +110,14 @@ describe('summaryXlsx', () => {
       unzipSync(summaryXlsx('Odd', odd))['xl/worksheets/sheet1.xml'],
     );
     expect(xml).toContain('>ABC😀D</t>');
+  });
+
+  it('keeps the products and buyers with no purchase when asked', () => {
+    const xml = strFromU8(
+      unzipSync(summaryXlsx('Tout', summary, true))['xl/worksheets/sheet1.xml'],
+    );
+    expect(xml).toContain('Œufs');
+    expect(xml).toContain('Sans Achat');
   });
 
   it('writes plain values, without formula, when nobody bought anything', () => {
@@ -128,6 +156,30 @@ describe('PDF exports', () => {
     // 3 cards (40 + 40 + 20 lines), one per page or two.
     expect((pdf.match(/\/Type \/Page\b/g) ?? []).length).toBeGreaterThanOrEqual(
       3,
+    );
+  });
+
+  it('keeps the quantity readable on a card when the name is very long', async () => {
+    const name = 'Panier de légumes de saison bio '.repeat(4).slice(0, 100);
+    const long: PurchaseSummaryDto = {
+      ...summary,
+      products: [{ ...summary.products[0], name }],
+      buyers: [
+        {
+          ...summary.buyers[0],
+          lines: [{ productId: 1, quantity: '3.000', amountCents: 300 }],
+        },
+      ],
+    };
+    const text = pdfText(await cardsPdf('Commande', long));
+    expect(text).toContain('3 pot');
+    expect(text).toContain('3,00');
+  });
+
+  it('lists the empty products and buyers in the PDF when asked', async () => {
+    expect(pdfText(await summaryPdf('C', summary))).not.toContain('Sans Achat');
+    expect(pdfText(await summaryPdf('C', summary, true))).toContain(
+      'Sans Achat',
     );
   });
 

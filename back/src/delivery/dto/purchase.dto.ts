@@ -3,6 +3,7 @@ import {
   ArrayMaxSize,
   ArrayUnique,
   IsArray,
+  IsBoolean,
   IsInt,
   IsOptional,
   Matches,
@@ -56,6 +57,16 @@ export class PurchaseGridQueryDto {
   @Min(1)
   @Max(MAX_INT)
   subgroupId?: number;
+}
+
+/** Query of the Excel and PDF exports: the same as the grid, and `empty=true` keeps the products and buyers with no purchase. */
+export class ExportQueryDto extends PurchaseGridQueryDto {
+  @Transform(({ value }: { value: unknown }) =>
+    value === 'true' ? true : value === 'false' ? false : value,
+  )
+  @IsOptional()
+  @IsBoolean()
+  empty?: boolean;
 }
 
 /** What one member ordered of one product. */

@@ -15,6 +15,7 @@ import { PositiveIntPipe } from '../common/positive-int.pipe';
 import { Parity } from '../config/parity.guard';
 import {
   type MyPurchaseDto,
+  ExportQueryDto,
   PurchaseGridQueryDto,
   type PurchaseGridDto,
   PurchaseRequestDto,
@@ -70,18 +71,18 @@ export class PurchaseController {
   async summaryXlsx(
     @CurrentUser() user: AuthUser,
     @Param('id', PositiveIntPipe) id: number,
-    @Query() query: PurchaseGridQueryDto,
+    @Query() query: ExportQueryDto,
   ): Promise<StreamableFile> {
-    const { name, summary } = await this.purchases.summaryExport(
+    const { name, summary, partial } = await this.purchases.summaryExport(
       user,
       id,
       query,
     );
     return file(
-      summaryXlsx(name, summary),
+      summaryXlsx(name, summary, query.empty),
       'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
       id,
-      'recapitulatif.xlsx',
+      `recapitulatif${partial ? '-extrait' : ''}.xlsx`,
     );
   }
 
@@ -91,18 +92,18 @@ export class PurchaseController {
   async summaryPdf(
     @CurrentUser() user: AuthUser,
     @Param('id', PositiveIntPipe) id: number,
-    @Query() query: PurchaseGridQueryDto,
+    @Query() query: ExportQueryDto,
   ): Promise<StreamableFile> {
-    const { name, summary } = await this.purchases.summaryExport(
+    const { name, summary, partial } = await this.purchases.summaryExport(
       user,
       id,
       query,
     );
     return file(
-      await summaryPdf(name, summary),
+      await summaryPdf(name, summary, query.empty),
       'application/pdf',
       id,
-      'recapitulatif.pdf',
+      `recapitulatif${partial ? '-extrait' : ''}.pdf`,
     );
   }
 
@@ -112,18 +113,18 @@ export class PurchaseController {
   async cardsPdf(
     @CurrentUser() user: AuthUser,
     @Param('id', PositiveIntPipe) id: number,
-    @Query() query: PurchaseGridQueryDto,
+    @Query() query: ExportQueryDto,
   ): Promise<StreamableFile> {
-    const { name, summary } = await this.purchases.summaryExport(
+    const { name, summary, partial } = await this.purchases.summaryExport(
       user,
       id,
       query,
     );
     return file(
-      await cardsPdf(name, summary),
+      await cardsPdf(name, summary, query.empty),
       'application/pdf',
       id,
-      'cartes.pdf',
+      `cartes${partial ? '-extrait' : ''}.pdf`,
     );
   }
 
