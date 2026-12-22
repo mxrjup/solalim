@@ -11,6 +11,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { DeliveryService } from './delivery.service';
 import type {
   ProductDto,
+  ProductImportDto,
   ProductOrderDto,
   ProductRequestDto,
 } from './dto/product.dto';
@@ -128,6 +129,80 @@ export class ProductService {
         select,
       });
       return this.toDto(created);
+    });
+  }
+
+  /**
+   * Copies products of other deliveries into this one (G6, P12): same fields, no quota, the image
+   * is shared. The caller must manage the network of each source delivery, or be its producer.
+   * The copies come after the products already there, in the order asked.
+   */
+  async import(
+    user: AuthUser,
+    deliveryId: number,
+    dto: ProductImportDto,
+  ): Promise<ProductDto[]> {
+    const delivery = await this.deliveries.writable(user, deliveryId);
+    this.assertEditable(delivery.state);
+    const sources = await this.prisma.product.findMany({
+      where: { id: { in: dto.productIds } },
+      select: { ...select, deliveryId: true },
+    });
+    if (sources.length !== dto.productIds.length)
+      throw new NotFoundException('Product not found');
+    for (const id of new Set(sources.map((p) => p.deliveryId)))
+      await this.deliveries.writable(user, id).catch((error: unknown) => {
+        throw error instanceof NotFoundException
+          ? new NotFoundException('Product not found')
+          : error;
+      });
+    return this.write(deliveryId, user, async (tx) => {
+      // Lock the sources, then read them: a source deleted or changed meanwhile waits for this transaction, so its image
+      // is not removed under the copy (the target delivery is locked by `write`, not the sources). `FOR SHARE` locks do not
+      // block each other, and the order by id keeps two imports from waiting on each other.
+      await tx.$queryRaw`SELECT id FROM "Product" WHERE id IN (${Prisma.join(dto.productIds)}) ORDER BY id FOR SHARE`;
+      const fresh = await tx.product.findMany({
+        where: { id: { in: dto.productIds } },
+        select,
+      });
+      if (fresh.length !== dto.productIds.length)
+        throw new NotFoundException('Product not found');
+      const byId = new Map(fresh.map((p) => [p.id, p]));
+      const count = await tx.product.count({ where: { deliveryId } });
+      if (count + dto.productIds.length > MAX_PRODUCTS)
+        throw new BadRequestException([
+          `a delivery has ${MAX_PRODUCTS} products at most`,
+        ]);
+      const last = await tx.product.aggregate({
+        where: { deliveryId },
+        _max: { position: true },
+      });
+      const first = (last._max.position ?? -1) + 1;
+      const copies: ProductDto[] = [];
+      for (const [i, id] of dto.productIds.entries()) {
+        // Every id is in the map: the lengths were compared above.
+        const from = byId.get(id)!;
+        copies.push(
+          this.toDto(
+            await tx.product.create({
+              data: {
+                deliveryId,
+                position: first + i,
+                name: from.name,
+                priceCents: from.priceCents,
+                unit: from.unit,
+                packageQuantity: from.packageQuantity,
+                quantum: from.quantum,
+                unitWeight: from.unitWeight,
+                description: from.description,
+                imageKey: from.imageKey,
+              },
+              select,
+            }),
+          ),
+        );
+      }
+      return copies;
     });
   }
 
