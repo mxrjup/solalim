@@ -69,6 +69,21 @@ describe('PageArchives', () => {
     expect(deliveryApi.list).toHaveBeenLastCalledWith(2, ['TERMINATED'], 2)
   })
 
+  it('goes back to the first page when the asked one is empty', async () => {
+    vi.mocked(deliveryApi.list)
+      .mockResolvedValueOnce(pageOf(11, delivery(5, 1)))
+      .mockResolvedValueOnce(pageOf(10))
+      .mockResolvedValueOnce(pageOf(10, delivery(6, 1)))
+    const wrapper = await open(member('REFERENT'))
+    await wrapper
+      .findAll('button')
+      .find((b) => b.text() === 'Suivant')!
+      .trigger('click')
+    await flushPromises()
+    expect(deliveryApi.list).toHaveBeenLastCalledWith(2, ['TERMINATED'], 1)
+    expect(wrapper.find('.orders a').attributes('href')).toBe('/commandes/6')
+  })
+
   it('deletes the empty ones after a confirmation, then loads the list again', async () => {
     vi.mocked(deliveryApi.removeEmpty).mockResolvedValue({ deleted: 2 })
     const wrapper = await open()
