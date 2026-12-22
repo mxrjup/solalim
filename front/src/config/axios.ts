@@ -36,6 +36,7 @@ const FIELDS: Record<string, string> = {
   freezeDate: 'Date de gel',
   distributionDate: 'Date de distribution',
   title: 'Titre',
+  subject: 'Objet',
   body: 'Texte',
   priceCents: 'Prix',
   unit: 'Unité',

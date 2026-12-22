@@ -349,6 +349,9 @@
             >Voir les achats des membres</RouterLink
           >
         </p>
+        <p v-if="manages && delivery.state === 'FROZEN'">
+          <RouterLink :to="`/commandes/${id}/e-mail`">Écrire aux acheteurs</RouterLink>
+        </p>
       </section>
 
       <CopyDelivery class="card" :delivery-id="id" :network="network" />

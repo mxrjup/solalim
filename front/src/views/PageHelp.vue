@@ -467,6 +467,20 @@
           distribution. Le fichier suit vos choix : le sous-groupe et la case.
         </li>
       </ol>
+      <h3>Envoyer leurs achats aux acheteurs</h3>
+      <p>Pour ceux qui gèrent le réseau, quand la commande est gelée.</p>
+      <ol>
+        <li>Sur la page de la commande, cliquez sur « Écrire aux acheteurs ».</li>
+        <li>Décochez les personnes qui ne doivent rien recevoir.</li>
+        <li>
+          Changez l'objet et le texte si besoin. Les mots entre doubles accolades sont remplacés
+          pour chaque acheteur, par exemple par la liste de ses achats.
+        </li>
+        <li>
+          Cliquez sur « Envoyer ». La page montre le texte envoyé. Pour la même commande, attendez
+          une heure avant un nouvel envoi.
+        </li>
+      </ol>
       <h3>Changer l'état d'une commande</h3>
       <ul>
         <li><strong>En préparation</strong> : les acheteurs ne voient pas la commande.</li>
