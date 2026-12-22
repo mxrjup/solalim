@@ -877,5 +877,156 @@ describe('Purchase routes (HTTP, real guards)', () => {
     it('answers 400 for an unknown state', async () => {
       await call('get', '/network/2/crosstab?state=NOPE').expect(400);
     });
+
+    describe('rights, with two deliveries and purchases', () => {
+      const bea = { id: 20, firstName: 'Béa', lastName: 'Arnaud' };
+      const zoe = { id: 21, firstName: 'Zoé', lastName: 'Zola' };
+      // 6 is linked to the caller (id 7), 5 to someone else.
+      const d5 = { ...delivery, id: 5, name: 'Janvier', producerId: 9 };
+      const d6 = { ...delivery, id: 6, name: 'Février', producerId: 7 };
+      const members = [
+        { subgroupId: 4, user: bea },
+        { subgroupId: null, user: zoe },
+      ];
+      // Béa ordered 1 pot at 5,00 €, Zoé 2 pots, in each delivery.
+      const bought = [
+        { userId: 20, productId: 1, quantity: d('1'), user: bea },
+        { userId: 21, productId: 1, quantity: d('2'), user: zoe },
+      ];
+
+      const setup = (memberships: object[]) => {
+        is.memberships = memberships;
+        prisma.delivery.findMany.mockResolvedValue([d6, d5]);
+        prisma.delivery.count.mockResolvedValue(2);
+        prisma.delivery.findUnique.mockImplementation(
+          ({ where }: { where: { id: number } }) =>
+            Promise.resolve(where.id === 6 ? d6 : d5),
+        );
+        // The counts of purchases of the list: nothing.
+        prisma.$queryRaw.mockResolvedValue([]);
+        // The context of the caller has no `user` filter; the buyers of the grid have one.
+        prisma.networkMembership.findMany.mockImplementation(
+          ({
+            where,
+          }: {
+            where: { user?: object; subgroupId?: { in: number[] } };
+          }) =>
+            Promise.resolve(
+              where.user
+                ? members.filter(
+                    (m) =>
+                      !where.subgroupId ||
+                      (m.subgroupId !== null &&
+                        where.subgroupId.in.includes(m.subgroupId)),
+                  )
+                : is.memberships,
+            ),
+        );
+        prisma.product.findMany.mockResolvedValue([
+          {
+            id: 1,
+            name: 'Miel',
+            priceCents: 500,
+            unit: 'pot',
+            packageQuantity: null,
+            quota: null,
+            quantum: d('1'),
+            unitWeight: null,
+            description: '',
+            imageKey: null,
+            position: 1,
+          },
+        ]);
+        prisma.purchase.findMany.mockImplementation(
+          ({ where }: { where: { userId?: { in: number[] } } }) =>
+            Promise.resolve(
+              bought.filter(
+                (p) => !where.userId || where.userId.in.includes(p.userId),
+              ),
+            ),
+        );
+      };
+      const table = async () =>
+        body(await call('get', '/network/2/crosstab').expect(200));
+
+      it('answers 403 to a plain buyer', async () => {
+        setup([buyer]);
+        await call('get', '/network/2/crosstab').expect(403);
+        await call('get', '/network/2/crosstab/pdf').expect(403);
+      });
+
+      it('gives a manager every delivery and every buyer', async () => {
+        is.referent = true;
+        setup([]);
+        const data = await table();
+        expect((data.deliveries as { id: number }[]).map((x) => x.id)).toEqual([
+          6, 5,
+        ]);
+        expect(data.buyers).toEqual([
+          {
+            userId: 20,
+            firstName: 'Béa',
+            lastName: 'Arnaud',
+            amounts: [500, 500],
+            totalCents: 1000,
+          },
+          {
+            userId: 21,
+            firstName: 'Zoé',
+            lastName: 'Zola',
+            amounts: [1000, 1000],
+            totalCents: 2000,
+          },
+        ]);
+        expect(data.totals).toEqual({
+          amounts: [1500, 1500],
+          totalCents: 3000,
+        });
+      });
+
+      it('limits a regulator to the buyers of their subgroup, in each delivery', async () => {
+        setup([
+          {
+            isBuyer: false,
+            isProducer: false,
+            isRegulator: true,
+            subgroupId: 4,
+          },
+        ]);
+        const data = await table();
+        expect((data.deliveries as { id: number }[]).map((x) => x.id)).toEqual([
+          6, 5,
+        ]);
+        expect(data.buyers).toEqual([
+          {
+            userId: 20,
+            firstName: 'Béa',
+            lastName: 'Arnaud',
+            amounts: [500, 500],
+            totalCents: 1000,
+          },
+        ]);
+        expect(data.totals).toEqual({ amounts: [500, 500], totalCents: 1000 });
+      });
+
+      it('gives a producer only their own deliveries', async () => {
+        setup([
+          {
+            isBuyer: false,
+            isProducer: true,
+            isRegulator: false,
+            subgroupId: null,
+          },
+        ]);
+        const data = await table();
+        expect((data.deliveries as { id: number }[]).map((x) => x.id)).toEqual([
+          6,
+        ]);
+        expect(data.totals).toEqual({ amounts: [1500], totalCents: 1500 });
+        expect(
+          (data.buyers as { amounts: number[] }[]).map((b) => b.amounts),
+        ).toEqual([[500], [1000]]);
+      });
+    });
   });
 });
