@@ -9,6 +9,7 @@ import { DeliveryModule } from './delivery/delivery.module';
 import { HealthModule } from './health/health.module';
 import { JournalApiModule } from './journal/journal-api.module';
 import { MemberModule } from './member/member.module';
+import { MessageModule } from './message/message.module';
 import { NetworkModule } from './network/network.module';
 import { PageModule } from './page/page.module';
 import { PrismaModule } from './prisma/prisma.module';
@@ -31,6 +32,7 @@ import { UserModule } from './user/user.module';
     MemberModule,
     CandidacyModule,
     DeliveryModule,
+    MessageModule,
     CommunesModule,
     UserModule,
     JournalApiModule,
