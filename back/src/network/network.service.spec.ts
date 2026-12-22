@@ -79,8 +79,10 @@ function setup() {
     publicUrl: (key: string) => `/image/network/${key}`,
   };
   const commune = { findUnique: jest.fn().mockResolvedValue(montpellier) };
+  // The log goes through `tx` only: the line written outside the transaction is a separate mock.
   const journalEntry = { create: jest.fn() };
-  // The transaction runs its callback with the same mocks: nothing is rolled back here.
+  const outsideJournal = { create: jest.fn() };
+  // The transaction runs its callback at once: nothing is rolled back here.
   const $transaction = jest.fn((fn: (tx: unknown) => unknown) =>
     fn({ network, journalEntry }),
   );
@@ -96,7 +98,7 @@ function setup() {
     {
       network,
       commune,
-      journalEntry,
+      journalEntry: outsideJournal,
       $transaction,
     } as unknown as PrismaService,
     minio as unknown as MinioService,
@@ -109,6 +111,7 @@ function setup() {
     minio,
     permissions,
     journalEntry,
+    outsideJournal,
     $transaction,
   };
 }
@@ -659,12 +662,14 @@ describe('NetworkService', () => {
       );
 
     it('writes NETWORK_CREATED in the transaction of the creation', async () => {
-      const { service, network, journalEntry, $transaction } = setup();
+      const { service, network, journalEntry, outsideJournal, $transaction } =
+        setup();
       network.create.mockResolvedValue({ ...row, id: 9 });
 
       await service.create(user, { name: 'Réseau' }, imageFile());
 
       expect($transaction).toHaveBeenCalledTimes(1);
+      expect(outsideJournal.create).not.toHaveBeenCalled();
       expect(logged(journalEntry)).toEqual([
         {
           action: 'NETWORK_CREATED',
@@ -696,6 +701,53 @@ describe('NetworkService', () => {
           details: { changed: ['name', 'visible', 'image'] },
         }),
       ]);
+    });
+
+    it('names the position and the commune when they change, and an empty text equal to null is no change', async () => {
+      const { service, network, journalEntry } = setup();
+      network.findFirst.mockResolvedValue({ ...row, communeId: 5 });
+      network.update.mockResolvedValue(row);
+
+      await service.update(user, 1, {
+        name: row.name,
+        description: '',
+        communeCode: '34172',
+      });
+
+      expect(logged(journalEntry)).toEqual([
+        expect.objectContaining({
+          details: { changed: ['communeId', 'latitude', 'longitude'] },
+        }),
+      ]);
+
+      journalEntry.create.mockClear();
+      await service.update(user, 1, {
+        name: row.name,
+        latitude: 1.5,
+        longitude: 2.5,
+      });
+      expect(logged(journalEntry)).toEqual([
+        expect.objectContaining({
+          details: { changed: ['latitude', 'longitude'] },
+        }),
+      ]);
+    });
+
+    it('removes the new image and keeps the old one when the log line fails', async () => {
+      const { service, network, journalEntry, minio } = setup();
+      network.findFirst.mockResolvedValue(row);
+      network.create.mockResolvedValue(row);
+      network.update.mockResolvedValue(row);
+      journalEntry.create.mockRejectedValue(new Error('journal down'));
+
+      await expect(
+        service.create(user, { name: 'Réseau' }, imageFile()),
+      ).rejects.toThrow('journal down');
+      await expect(
+        service.update(user, 1, { name: 'Nouveau' }, imageFile()),
+      ).rejects.toThrow('journal down');
+
+      expect(minio.remove.mock.calls).toEqual([['new.png'], ['new.png']]);
     });
 
     it('writes nothing when no field changes', async () => {

@@ -3,6 +3,7 @@ import { APP_GUARD } from '@nestjs/core';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import { App } from 'supertest/types';
+import { Prisma } from '../../generated/prisma/client';
 import { png } from 'test/images';
 import { setupApp } from '../app.setup';
 import type { AuthRequest, AuthUser } from '../auth/auth.types';
@@ -186,12 +187,31 @@ describe('Network write rights (HTTP, real guards)', () => {
       'NETWORK_DELETED',
     ]);
 
+    // Only the names of the changed fields, and no line when nothing changes.
+    expect(prisma.journalEntry.create.mock.calls[1]).toMatchObject([
+      { data: { details: { changed: ['name'] } } },
+    ]);
     prisma.journalEntry.create.mockClear();
+    await put('NATIONAL_ADMIN').expect(200); // same name as the row
+    expect(prisma.journalEntry.create).not.toHaveBeenCalled();
     await post('NONE').expect(403);
     await put('NONE').expect(403);
     await del('NONE').expect(403);
     prisma.network.findFirst.mockResolvedValue(null);
     await put('NATIONAL_ADMIN').expect(404);
+    await del('NATIONAL_ADMIN').expect(404);
+    prisma.network.findFirst.mockResolvedValue(row);
+    prisma.network.update.mockRejectedValue(
+      new Prisma.PrismaClientKnownRequestError('taken', {
+        code: 'P2002',
+        clientVersion: 'test',
+      }),
+    );
+    await http()
+      .put('/network/3')
+      .set('x-role', 'NATIONAL_ADMIN')
+      .field('name', 'Pris')
+      .expect(409);
     expect(prisma.journalEntry.create).not.toHaveBeenCalled();
   });
 
