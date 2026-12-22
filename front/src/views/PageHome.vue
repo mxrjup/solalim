@@ -1,9 +1,29 @@
-<script setup lang="ts"></script>
+<script setup lang="ts">
+  import { onMounted, ref } from 'vue'
+  import { parityEnabled } from '@/config/features'
+  import RichText from '@/modules/basic/RichText.vue'
+  import { pageApi } from '@/modules/page/services/page.api'
+  import { HOME_SLUG, type PageDto } from '@/modules/page/types'
+
+  // Home text edited by a national admin (V1). Without one, or when the API fails: the text below.
+  const text = ref<PageDto | null>(null)
+  const isReady = ref(!parityEnabled)
+
+  onMounted(async () => {
+    if (!parityEnabled) return
+    text.value = await pageApi.get(HOME_SLUG).catch(() => null)
+    isReady.value = true
+  })
+</script>
 
 <template>
   <h1>Circuit court Civam</h1>
   <div class="home">
-    <div class="text">
+    <div v-if="text" class="text">
+      <h2>{{ text.title }}</h2>
+      <RichText :html="text.body" />
+    </div>
+    <div v-else class="text" :class="{ waiting: !isReady }">
       <h2>Bienvenue !</h2>
       <div class="description">
         <p>
@@ -51,6 +71,11 @@
     flex: 1;
   }
 
+  /* Keeps its place while the edited text loads: no jump, no text that changes under the reader. */
+  .waiting {
+    visibility: hidden;
+  }
+
   .basket-img {
     width: 45%;
     height: auto;
@@ -58,7 +83,8 @@
     box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
   }
 
-  p {
+  p,
+  .text :deep(.rich-text) {
     font-size: 1.2rem;
     line-height: 1.6;
     color: var(--color-4);
