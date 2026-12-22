@@ -75,8 +75,8 @@ Alternatives pour le modèle : voir « Alternatives écartées ».
 | Voir la liste et le détail des réseaux (`visible` et `active`) | oui | oui | oui | oui |
 | Voir les réseaux non visibles ou inactifs (404 pour le visiteur) | non | ses réseaux | son périmètre | tous |
 | Créer un réseau | non | non | dans ses régions | partout |
-| Modifier un réseau | non | ses réseaux : nom, descriptions, image, position | son périmètre : tout | tout |
-| Changer `visible`, `active` ou la commune d'un réseau | non | non | son périmètre (la nouvelle commune doit rester dans ses régions) | tout |
+| Modifier un réseau | non | ses réseaux : nom, descriptions, image, position, `visible` | son périmètre : tout | tout |
+| Changer `active` ou la commune d'un réseau | non | non | son périmètre (la nouvelle commune doit rester dans ses régions) | tout |
 | Supprimer un réseau | non | non | son périmètre | tout |
 | Lister les comptes | non | non | les référents de son périmètre | tous |
 | Créer un compte | non | non | un référent, pour des réseaux de son périmètre | tout rôle |
@@ -90,7 +90,7 @@ Règles :
 - Les filtres de lecture des réseaux (`visible` et `active`, périmètre) s'appliquent à `GET /network/page/:page`, à son `total` et à `GET /network/:id`.
 - Un admin régional agit seulement sur un compte dont `globalRole = NONE` et qui ont **au moins une** adhésion référent, **toutes** dans son périmètre. Un compte sans aucune adhésion référent (« orphelin ») n'est visible et modifiable que par l'admin national. Un admin régional qui crée un compte doit donner `referentNetworkIds` non vide. Un référent de deux régions ne dépend donc que de l'admin national. `referentNetworkIds` ne touche que les réseaux du périmètre de l'appelant : les autres adhésions restent intactes.
 - `globalRole` et `regionIds` ne changent que par un admin national, aussi dans `PUT /user/:id`.
-- Un référent qui envoie `communeId`, `visible` ou `active` dans `PUT /network/:id` avec une valeur **différente de l'actuelle** reçoit un **403** `Field not allowed` (une valeur inchangée est acceptée : un formulaire qui renvoie tous les champs passe) (DTO d'entrée unique, le service refuse le champ). La création et le changement de commune vérifient la commune **du corps de la requête** contre les régions de l'appelant.
+- Un référent qui envoie `active` avec une valeur **différente de l'actuelle** reçoit un **403** `FIELD_NOT_ALLOWED` (une valeur inchangée est acceptée : un formulaire qui renvoie tous les champs passe ; le service refuse le champ, #382). Il peut changer `visible` (inventaire G3 ; `active` est réservé à l'admin, A3). Une nouvelle commune est refusée par un 403 `FORBIDDEN` : la création et le changement de commune vérifient la commune **du corps de la requête** contre les régions de l'appelant.
 - Le droit est vérifié **avant** tout envoi d'image vers MinIO (garde ou début de service).
 - Les droits se calculent dans un service unique (`PermissionService`), testé par une table rôle × action × région.
 
@@ -211,7 +211,7 @@ interface NetworkResponseDto {            // T22 : remplace `location` par la co
 | `GET /commune?q=&limit=20` (public, T22, `limit` de 1 à 50) | `q` : au moins 2 caractères | 200 `CommuneDto[]` | 400 |
 | `GET /region` (public) | | 200 `RegionDto[]` | |
 | `POST /network` | multipart : `name`, `description?`, `shortDescription?`, `communeId`, `latitude?`, `longitude?`, `visible`, `active` (texte `"true"` ou `"false"`), `file` (image) | 201 `NetworkResponseDto` | 400 par champ ; 401 ; 403 (commune hors des régions de l'appelant) ; 409 nom déjà pris |
-| `PUT /network/:id` | mêmes champs, tous facultatifs sauf `name` | 200 `NetworkResponseDto` | 400 ; 401 ; 403 `Forbidden` (réseau visible et actif hors périmètre) ou `Field not allowed` (référent qui change `communeId`, `visible` ou `active`) ; 404 ; 409 |
+| `PUT /network/:id` | mêmes champs, tous facultatifs sauf `name` | 200 `NetworkResponseDto` | 400 ; 401 ; 403 `Forbidden` (réseau visible et actif hors périmètre) ou `FIELD_NOT_ALLOWED` (référent qui change `active`) ou `FORBIDDEN` (référent qui change la commune) ; 404 ; 409 |
 | `DELETE /network/:id` | | 204 | 401 ; 403 ; 404 |
 
 T11 ajoute dès maintenant les champs `open` et `openedAt` de `RegionDto`, car l'option A du parcours national (valeur par défaut au 18 janvier) en a besoin ; sans effet tant qu'elle n'est pas choisie. Sans connexion, `GET /network/options` répond 401, `POST`, `PUT` et `DELETE` aussi. Les routes publiques `GET /commune` et `GET /network/*` ont une limite par IP (60 requêtes par minute, `@nestjs/throttler`). Côté NestJS, `GET /network/map` et `GET /network/options` sont déclarées **avant** `GET /network/:id`, sinon `map` passe dans le `ParseIntPipe` et donne un 400. Le 409 « nom déjà pris » d'un réseau porte le `code` `NETWORK_NAME_TAKEN`.

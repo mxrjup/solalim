@@ -125,6 +125,9 @@ describe('FormNetwork', () => {
     )
     expect(wrapper.find('input[type=search]').exists()).toBe(false)
     expect(wrapper.find('.commune').text()).toContain('Montpellier (34172), Occitanie')
+    // A referent may hide the network but not switch it off (A3): only « Visible » is offered.
+    expect(wrapper.find('.switches').text()).toContain('Visible')
+    expect(wrapper.find('.switches').text()).not.toContain('Actif')
 
     await wrapper.find('form').trigger('submit')
     await flushPromises()
@@ -132,6 +135,11 @@ describe('FormNetwork', () => {
     const data = sent(vi.mocked(networkApi.update).mock.calls[0]![1])
     expect(data).not.toHaveProperty('communeCode')
     expect(data).toMatchObject({ visible: 'false', active: 'true' })
+  })
+
+  it('offers « Actif » to an admin', async () => {
+    const { wrapper } = await mountForm(user('NATIONAL_ADMIN'))
+    expect(wrapper.find('.switches').text()).toContain('Actif')
   })
 
   it('searches on Enter instead of sending the form', async () => {

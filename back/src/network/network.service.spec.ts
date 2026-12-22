@@ -81,6 +81,7 @@ function setup() {
   const commune = { findUnique: jest.fn().mockResolvedValue(montpellier) };
   const permissions = {
     assertNetwork: jest.fn().mockResolvedValue(undefined),
+    isNetworkAdmin: jest.fn().mockResolvedValue(true),
     networkScope: jest.fn().mockReturnValue(scope),
     assertManagesUsers: jest.fn(),
     managedNetworks: jest.fn().mockReturnValue({ managed: true }),
@@ -528,6 +529,48 @@ describe('NetworkService', () => {
         [user, 'edit', { ...row, communeId: 5 }],
         [user, 'create', { communeId: 11 }],
       ]);
+    });
+
+    it('refuses a referent who changes `active` with 403 FIELD_NOT_ALLOWED, and writes nothing', async () => {
+      const { service, network, permissions, minio } = setup();
+      network.findFirst.mockResolvedValue(row);
+      permissions.isNetworkAdmin.mockResolvedValue(false);
+
+      const error = await service
+        .update(user, 1, { name: 'Réseau', active: false })
+        .catch((e: unknown) => e);
+
+      expect(error).toMatchObject({
+        status: 403,
+        response: { code: 'FIELD_NOT_ALLOWED' },
+      });
+      expect(network.update).not.toHaveBeenCalled();
+      expect(minio.uploadImage).not.toHaveBeenCalled();
+    });
+
+    it('lets a referent send `active` back unchanged, and change `visible`', async () => {
+      const { service, network, permissions } = setup();
+      network.findFirst.mockResolvedValue(row);
+      network.update.mockResolvedValue(row);
+      permissions.isNetworkAdmin.mockResolvedValue(false);
+
+      await service.update(user, 1, {
+        name: 'Réseau',
+        active: true,
+        visible: false,
+      });
+
+      expect(network.update).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not check the role when `active` is not sent', async () => {
+      const { service, network, permissions } = setup();
+      network.findFirst.mockResolvedValue(row);
+      network.update.mockResolvedValue(row);
+
+      await service.update(user, 1, { name: 'Réseau', visible: false });
+
+      expect(permissions.isNetworkAdmin).not.toHaveBeenCalled();
     });
 
     it('does not check again when the commune stays the same', async () => {

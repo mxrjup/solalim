@@ -23,6 +23,8 @@ describe('Network write rights (HTTP, real guards)', () => {
     location: null,
     communeId: 11,
     imageKey: 'old.png',
+    visible: true,
+    active: true,
   };
   const prisma = {
     network: {
@@ -140,6 +142,21 @@ describe('Network write rights (HTTP, real guards)', () => {
     await move('REGIONAL_ADMIN').expect(403);
     expect(prisma.network.update).not.toHaveBeenCalled();
     await move('NATIONAL_ADMIN').expect(200);
+  });
+
+  it('lets a referent change `visible` but not `active` (A3, G3); admins change both', async () => {
+    prisma.networkMembership.count.mockResolvedValue(1); // referent only: commune.count stays 0
+    const res = await put('NONE').field('active', 'false').expect(403);
+    expect((res.body as { code: string }).code).toBe('FIELD_NOT_ALLOWED');
+    expect(prisma.network.update).not.toHaveBeenCalled();
+    await put('NONE').field('active', 'true').expect(200); // unchanged value
+    await put('NONE').field('visible', 'false').expect(200);
+
+    prisma.commune.count.mockResolvedValue(1);
+    await put('REGIONAL_ADMIN').field('active', 'false').expect(200);
+    prisma.commune.count.mockResolvedValue(0); // a region that is not theirs
+    await put('REGIONAL_ADMIN').field('active', 'false').expect(403);
+    await put('NATIONAL_ADMIN').field('active', 'false').expect(200);
   });
 
   it('lets a regional admin create a network in a commune of their regions only', async () => {
