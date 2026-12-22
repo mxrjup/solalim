@@ -66,6 +66,7 @@ function table(
 export function summaryPdf(
   name: string,
   summary: PurchaseSummaryDto,
+  empty = false,
 ): Promise<Buffer> {
   return render((doc) => {
     doc.font('Helvetica-Bold').fontSize(16).text(name, MARGIN, MARGIN);
@@ -77,7 +78,7 @@ export function summaryPdf(
       ['Produit', 'Prix', 'Quantité', 'Cartons', 'Poids (kg)', 'Montant'],
       [
         ...summary.products
-          .filter((p) => Number(p.quantity) > 0)
+          .filter((p) => empty || Number(p.quantity) > 0)
           .map((p) => [
             p.name,
             money(p.priceCents),
@@ -107,7 +108,7 @@ export function summaryPdf(
       doc,
       ['Acheteur', 'Poids (kg)', 'Montant'],
       summary.buyers
-        .filter((b) => b.lines.length > 0)
+        .filter((b) => empty || b.lines.length > 0)
         .map((b) => [
           `${b.firstName} ${b.lastName}`,
           decimal(b.weightKg),
@@ -122,11 +123,12 @@ export function summaryPdf(
 export function cardsPdf(
   name: string,
   summary: PurchaseSummaryDto,
+  empty = false,
 ): Promise<Buffer> {
   const products = new Map(summary.products.map((p) => [p.productId, p]));
   const width = 595.28 - 2 * MARGIN;
   return render((doc) => {
-    const buyers = summary.buyers.filter((b) => b.lines.length > 0);
+    const buyers = summary.buyers.filter((b) => empty || b.lines.length > 0);
     // A card holds 40 lines at most (it must fit on a page): a longer purchase goes on a second card.
     const cards = buyers.flatMap((b) => {
       const parts = Math.max(1, Math.ceil(b.lines.length / CARD_LINES));
@@ -160,11 +162,24 @@ export function cardsPdf(
       lines.forEach((l, i) => {
         const p = products.get(l.productId);
         const y = top + 6 + (i + 2) * LINE;
+        // The name is cut if it is long; the quantity has a column of its own, so it is always readable.
+        doc.text(p?.name ?? '', MARGIN + 8, y, {
+          width: width - 200,
+          lineBreak: false,
+          height: 14,
+          ellipsis: true,
+        });
         doc.text(
-          `${p?.name ?? ''} — ${decimal(l.quantity)} ${p?.unit ?? ''}`,
-          MARGIN + 8,
+          `${decimal(l.quantity)} ${p?.unit ?? ''}`,
+          MARGIN + width - 190,
           y,
-          { width: width - 100, lineBreak: false, height: 14, ellipsis: true },
+          {
+            width: 100,
+            align: 'right',
+            lineBreak: false,
+            height: 14,
+            ellipsis: true,
+          },
         );
         doc.text(money(l.amountCents), MARGIN + width - 90, y, {
           width: 82,

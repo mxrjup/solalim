@@ -34,14 +34,14 @@ const euros = (cents: number): number => cents / 100;
 
 type Style = 1;
 type Cell =
-  | { text: string }
+  | { text: string; bold?: boolean }
   | { value: number; style?: Style }
   | { formula: string; value: number; style?: Style };
 
 const cellXml = (ref: string, cell: Cell | undefined): string => {
   if (!cell) return '';
   if ('text' in cell)
-    return `<c r="${ref}" t="inlineStr"><is><t xml:space="preserve">${escape(cell.text)}</t></is></c>`;
+    return `<c r="${ref}"${cell.bold ? ' s="2"' : ''} t="inlineStr"><is><t xml:space="preserve">${escape(cell.text)}</t></is></c>`;
   const style = cell.style ? ` s="${cell.style}"` : '';
   if ('formula' in cell)
     return `<c r="${ref}"${style}><f>${escape(cell.formula)}</f><v>${cell.value}</v></c>`;
@@ -64,9 +64,16 @@ const SHEET = 'application/vnd.openxmlformats-officedocument.spreadsheetml';
 export function summaryXlsx(
   name: string,
   summary: PurchaseSummaryDto,
+  empty = false,
 ): Uint8Array {
-  const products = summary.products.filter((p) => num(p.quantity) > 0);
-  const buyers = summary.buyers.filter((b) => b.lines.length > 0);
+  const products = summary.products.filter((p) => empty || num(p.quantity) > 0);
+  const buyers = summary.buyers.filter((b) => empty || b.lines.length > 0);
+  const lineOf = new Map(
+    buyers.map((b) => [
+      b.userId,
+      new Map(b.lines.map((l) => [l.productId, l])),
+    ]),
+  );
   const n = products.length;
   // Columns: A product, B price, C unit, then the buyers, then quantity, cartons, weight, amount.
   const first = 3;
@@ -78,14 +85,17 @@ export function summaryXlsx(
 
   const rows: (Cell | undefined)[][] = [
     [
-      { text: name },
-      { text: 'Prix (€)' },
-      { text: 'Unité' },
-      ...buyers.map((b) => ({ text: `${b.firstName} ${b.lastName}` })),
-      { text: 'Quantité' },
-      { text: 'Cartons' },
-      { text: 'Poids (kg)' },
-      { text: 'Montant (€)' },
+      { text: name, bold: true },
+      { text: 'Prix (€)', bold: true },
+      { text: 'Unité', bold: true },
+      ...buyers.map((b) => ({
+        text: `${b.firstName} ${b.lastName}`,
+        bold: true,
+      })),
+      { text: 'Quantité', bold: true },
+      { text: 'Cartons', bold: true },
+      { text: 'Poids (kg)', bold: true },
+      { text: 'Montant (€)', bold: true },
     ],
   ];
   products.forEach((p, i) => {
@@ -96,7 +106,7 @@ export function summaryXlsx(
       { value: euros(p.priceCents), style: 1 },
       { text: p.unit },
       ...buyers.map((b) => {
-        const line = b.lines.find((l) => l.productId === p.productId);
+        const line = lineOf.get(b.userId)?.get(p.productId);
         return line ? { value: num(line.quantity) } : undefined;
       }),
       calc(`SUM(${range})`, num(p.quantity)),
@@ -152,7 +162,7 @@ export function summaryXlsx(
     '_rels/.rels': `${XML}<Relationships xmlns="${PKG}"><Relationship Id="rId1" Type="${REL}/officeDocument" Target="xl/workbook.xml"/></Relationships>`,
     'xl/workbook.xml': `${XML}<workbook xmlns="${NS}" xmlns:r="${REL}"><sheets><sheet name="Récapitulatif" sheetId="1" r:id="rId1"/></sheets><calcPr fullCalcOnLoad="1"/></workbook>`,
     'xl/_rels/workbook.xml.rels': `${XML}<Relationships xmlns="${PKG}"><Relationship Id="rId1" Type="${REL}/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="${REL}/styles" Target="styles.xml"/></Relationships>`,
-    // Style 1: two decimals.
+    // Style 1: two decimals; style 2: bold.
     'xl/styles.xml': `${XML}<styleSheet xmlns="${NS}"><numFmts count="1"><numFmt numFmtId="164" formatCode="0.00"/></numFmts><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="3"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="164" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/><xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/></cellXfs></styleSheet>`,
     'xl/worksheets/sheet1.xml': `${XML}<worksheet xmlns="${NS}"><sheetViews><sheetView workbookViewId="0"><pane xSplit="3" ySplit="1" topLeftCell="D2" activePane="bottomRight" state="frozen"/></sheetView></sheetViews><cols><col min="1" max="1" width="30" customWidth="1"/></cols><sheetData>${sheetRows}</sheetData></worksheet>`,
   };

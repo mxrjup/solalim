@@ -186,10 +186,17 @@ export class PurchaseService {
     user: AuthUser,
     deliveryId: number,
     query: PurchaseGridQueryDto,
-  ): Promise<{ name: string; summary: PurchaseSummaryDto }> {
+  ): Promise<{ name: string; summary: PurchaseSummaryDto; partial: boolean }> {
     const { row, ctx } = await this.deliveries.visible(user, deliveryId);
     const grid = await this.readGrid(user, row, ctx, query);
-    return { name: row.name, summary: summarize(grid) };
+    // Only some subgroups: a regulator, or a manager who asked for one. The file says so.
+    const partial =
+      this.scope(user, row, ctx) !== 'all' || query.subgroupId !== undefined;
+    return {
+      name: partial ? `${row.name} (extrait : sous-groupes)` : row.name,
+      summary: summarize(grid),
+      partial,
+    };
   }
 
   /**

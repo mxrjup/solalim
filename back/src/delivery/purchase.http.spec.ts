@@ -764,6 +764,34 @@ describe('Purchase routes (HTTP, real guards)', () => {
       }
     });
 
+    it('says that a file is partial for a regulator, and checks the empty option (G11)', async () => {
+      is.memberships = [
+        { isBuyer: true, isProducer: false, isRegulator: true, subgroupId: 4 },
+      ];
+      prisma.networkMembership.findMany
+        .mockResolvedValueOnce(is.memberships)
+        .mockResolvedValueOnce([]);
+      prisma.purchase.findMany.mockResolvedValue([]);
+      prisma.product.findMany.mockResolvedValue([]);
+      const res = await call(
+        'get',
+        '/delivery/5/purchase/summary.xlsx?empty=true',
+      )
+        .buffer(true)
+        .parse((r, done) => {
+          const chunks: Buffer[] = [];
+          r.on('data', (c: Buffer) => chunks.push(c));
+          r.on('end', () => done(null, Buffer.concat(chunks)));
+        })
+        .expect(200);
+      expect(res.headers['content-disposition']).toContain(
+        'recapitulatif-extrait.xlsx',
+      );
+      await call('get', '/delivery/5/purchase/summary.xlsx?empty=maybe').expect(
+        400,
+      );
+    });
+
     it('answers 403 on the Excel and PDF files to a plain buyer (G11)', async () => {
       is.memberships = [buyer];
       await call('get', '/delivery/5/purchase/summary.xlsx').expect(403);
