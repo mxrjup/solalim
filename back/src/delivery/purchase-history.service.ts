@@ -23,7 +23,7 @@ export const lineCents = (quantity: Prisma.Decimal, priceCents: number) =>
 
 /**
  * The totals of the ranking, one row per account: the sum of `quantity × price`, rounded to the cent line by line, over
- * the deliveries that are frozen or finished (ADR 0008, section 7). Same rounding as `lineCents`.
+ * the deliveries that are frozen or finished, for active accounts (ADR 0008, section 7). Same rounding as `lineCents`.
  */
 const TOTALS = Prisma.sql`
   SELECT pu."userId" AS "userId",
@@ -31,7 +31,8 @@ const TOTALS = Prisma.sql`
   FROM "Purchase" pu
     JOIN "Product" p ON p.id = pu."productId"
     JOIN "Delivery" d ON d.id = p."deliveryId"
-  WHERE d.state::text IN ('FROZEN', 'TERMINATED')
+    JOIN "User" au ON au.id = pu."userId"
+  WHERE d.state::text IN ('FROZEN', 'TERMINATED') AND au.active
   GROUP BY pu."userId"`;
 
 /** Purchase history of the caller (C9) and ranking of the buyers (C10, A8). */

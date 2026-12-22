@@ -1,7 +1,6 @@
 import { Type } from 'class-transformer';
 import { IsInt, IsOptional, Max, Min } from 'class-validator';
 import type { DeliveryState } from '../../../generated/prisma/client';
-import { MAX_INT } from '../../common/positive-int.pipe';
 
 /** Query of GET /ranking. */
 export class RankingQueryDto {
@@ -9,7 +8,7 @@ export class RankingQueryDto {
   @Type(() => Number)
   @IsInt()
   @Min(1)
-  @Max(MAX_INT)
+  @Max(10000)
   page?: number;
 }
 

@@ -108,6 +108,16 @@ describe('Purchase history and ranking routes (HTTP)', () => {
         line(5, 2, '3', 11, 100),
       ]);
       const res = await get('/purchase/history').expect(200);
+      // The newest delivery (highest id) comes first: the order is the one asked of the database.
+      expect(prisma.purchase.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          orderBy: [
+            { product: { delivery: { id: 'desc' } } },
+            { product: { position: 'asc' } },
+            { product: { id: 'asc' } },
+          ],
+        }),
+      );
       expect(res.body).toEqual({
         totalCents: 500 + 500 + 300,
         networks: [
@@ -170,6 +180,10 @@ describe('Purchase history and ranking routes (HTTP)', () => {
       ]);
       const res = await get('/ranking/me').expect(200);
       expect(res.body).toEqual({ rank: 3, totalCents: 4200 });
+      // The SQL itself is checked on a real database, not here: only the parameters are.
+      const [, ...values] = prisma.$queryRaw.mock.calls[0] as unknown[];
+      expect(values).toContain(7);
+      expect(JSON.stringify(values)).toContain("'FROZEN', 'TERMINATED'");
     });
 
     it('gives no rank to an account with nothing counted', async () => {
@@ -223,6 +237,7 @@ describe('Purchase history and ranking routes (HTTP)', () => {
       await get('/ranking', 'REGIONAL_ADMIN').expect(403);
       expect(prisma.$queryRaw).not.toHaveBeenCalled();
       await get('/ranking?page=0', 'NATIONAL_ADMIN').expect(400);
+      await get('/ranking?page=10001', 'NATIONAL_ADMIN').expect(400);
       await get('/ranking?page=abc', 'NATIONAL_ADMIN').expect(400);
     });
   });
