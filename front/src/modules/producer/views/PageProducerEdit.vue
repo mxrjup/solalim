@@ -59,7 +59,8 @@
       throw new Error("Image : ce fichier n'est pas une image lisible. Choisissez-en une autre.")
     const RIGHTS = "Vous n'avez pas le droit de modifier cette fiche, ou elle n'existe plus."
     try {
-      await producerApi.update(id, { description: description.value, ...place })
+      // Kept: after a failed image, the next « Enregistrer » compares the position with what is saved now.
+      producer.value = await producerApi.update(id, { description: description.value, ...place })
     } catch (e) {
       throw new Error(
         apiErrorMessage(e, "La fiche n'a pas pu être enregistrée. Réessayez.", {

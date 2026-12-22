@@ -176,6 +176,22 @@ describe('PageProducerEdit', () => {
     expect(router.currentRoute.value.path).toBe('/producteurs/1')
   })
 
+  it('still clears a position that was saved just before a failed image', async () => {
+    vi.mocked(producerApi.get).mockResolvedValue(producer({ latitude: null, longitude: null }))
+    vi.mocked(squareImage).mockResolvedValue(new Blob(['y']))
+    vi.mocked(producerApi.setImage).mockRejectedValueOnce(axiosError(503))
+    const { submit, pick, field } = await open('/producteurs/1/modifier', PRODUCER)
+    await field('Position').setValue('43.6119, 3.8772')
+    await pick()
+    await submit()
+    await field('Position').setValue('')
+    await submit()
+    expect(producerApi.update).toHaveBeenLastCalledWith(
+      1,
+      expect.objectContaining({ latitude: null, longitude: null }),
+    )
+  })
+
   it('saves nothing when the browser cannot read the image', async () => {
     vi.mocked(squareImage).mockRejectedValue(new Error('x'))
     const { submit, pick, wrapper } = await open('/producteurs/1/modifier', PRODUCER)
