@@ -16,7 +16,9 @@ const UNIT_OF = new Map(
 const GRAMS = { kg: 1000, g: 1 } as const;
 const CENTILITRES = { l: 100, cl: 1, ml: 0.1 } as const;
 
-const french = (n: number) => String(n).replace('.', ',');
+/** Three digits at most after the point: `0.07 * 1000` is 70.00000000000001 in JavaScript. */
+const french = (n: number) =>
+  String(Math.round(n * 1000) / 1000).replace('.', ',');
 
 /**
  * Cleans the unit typed for a product (T4). « kilo » gives « kg »; « 0,5 kg » gives « 500g » and a
@@ -29,7 +31,7 @@ export function normalizeUnit(raw: string): {
   weightKg?: number;
 } {
   const text = raw.trim().toLowerCase().replace(/\s+/g, ' ');
-  const match = /^(\d+(?:[.,]\d+)?)? ?([a-zé]+)$/.exec(text);
+  const match = /^(\d{1,7}(?:[.,]\d{1,3})?)? ?([a-zé]+)$/.exec(text);
   const unit = match && UNIT_OF.get(match[2]);
   if (!match || !unit) return { unit: raw.trim().replace(/\s+/g, ' ') };
   const count =
@@ -37,7 +39,8 @@ export function normalizeUnit(raw: string): {
   if (count === undefined) return { unit };
   if (!(count > 0)) return { unit: raw.trim().replace(/\s+/g, ' ') };
   if (unit in GRAMS) {
-    const grams = count * GRAMS[unit as keyof typeof GRAMS];
+    const grams =
+      Math.round(count * GRAMS[unit as keyof typeof GRAMS] * 1000) / 1000;
     return {
       unit: grams < 1000 ? `${french(grams)}g` : `${french(grams / 1000)}kg`,
       weightKg: grams / 1000,

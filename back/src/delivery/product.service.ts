@@ -33,8 +33,9 @@ const select = {
 type Row = Prisma.ProductGetPayload<{ select: typeof select }>;
 
 /** The states in which products change (ADR 0008, section 3): A, B and C. */
-const EDITABLE: DeliveryState[] = ['PREPARATION', 'OPEN', 'ADMINS'];
-const stateFilter = { delivery: { state: { in: EDITABLE } } };
+const EDITABLE: DeliveryState[] = ['PREPARATION', 'OPEN', 'ADMINS']; // the same three are in the SQL of `write`
+/** Products of a delivery at most: `order` takes them all in one list. */
+const MAX_PRODUCTS = 500;
 
 const fixed = (value: Prisma.Decimal | null) =>
   value === null ? null : value.toFixed(3);
@@ -97,6 +98,10 @@ export class ProductService {
       throw new BadRequestException(['name, priceCents and unit are required']);
     const data = this.fields(dto);
     return this.write(deliveryId, user, async (tx) => {
+      if ((await tx.product.count({ where: { deliveryId } })) >= MAX_PRODUCTS)
+        throw new BadRequestException([
+          `a delivery has ${MAX_PRODUCTS} products at most`,
+        ]);
       const last = await tx.product.aggregate({
         where: { deliveryId },
         _max: { position: true },
@@ -127,7 +132,7 @@ export class ProductService {
       this.toDto(
         await tx.product.update({
           // The state is in the filter: a freeze meanwhile makes this a 409.
-          where: { id, ...stateFilter },
+          where: { id },
           data,
           select,
         }),
@@ -139,7 +144,7 @@ export class ProductService {
     const { deliveryId, imageKey } = await this.writableProduct(user, id);
     // shortcut: no purchase exists yet; P15 (#167) refuses the delete with 409 PRODUCT_HAS_PURCHASES.
     await this.write(deliveryId, user, async (tx) => {
-      await tx.product.delete({ where: { id, ...stateFilter } });
+      await tx.product.delete({ where: { id } });
     });
     if (imageKey) await this.removeImage(imageKey);
   }
@@ -167,10 +172,7 @@ export class ProductService {
           'productIds must list every product of the delivery once',
         ]);
       for (const [position, id] of dto.productIds.entries())
-        await tx.product.update({
-          where: { id, ...stateFilter },
-          data: { position },
-        });
+        await tx.product.update({ where: { id }, data: { position } });
     });
     return this.list(deliveryId);
   }
@@ -183,22 +185,24 @@ export class ProductService {
   ): Promise<ProductDto> {
     const { deliveryId, imageKey: old } = await this.writableProduct(user, id);
     const imageKey = await this.minio.uploadImage(file);
+    let dto: ProductDto;
     try {
-      const dto = await this.write(deliveryId, user, async (tx) =>
+      dto = await this.write(deliveryId, user, async (tx) =>
         this.toDto(
           await tx.product.update({
-            where: { id, ...stateFilter },
+            where: { id },
             data: { imageKey },
             select,
           }),
         ),
       );
-      if (old) await this.removeImage(old);
-      return dto;
     } catch (error) {
       await this.removeImage(imageKey);
       throw error;
     }
+    // shortcut: two uploads at once read the same old key; one new object can stay orphan (a purge job comes later).
+    if (old) await this.removeImage(old);
+    return dto;
   }
 
   /** The product and its delivery, when the caller may change them (404, 403, 409 DELIVERY_STATE). */
@@ -247,16 +251,23 @@ export class ProductService {
       packageQuantity: decimal(dto.packageQuantity),
       quota: decimal(dto.quota),
       quantum: dto.quantum === undefined ? undefined : decimal(dto.quantum),
+      // `null` clears the weight; a weight that is sent wins over the one of the unit.
       unitWeight:
-        decimal(dto.unitWeight) ??
-        (normalized?.weightKg === undefined
-          ? undefined
-          : new Prisma.Decimal(normalized.weightKg)),
+        dto.unitWeight === null
+          ? null
+          : (decimal(dto.unitWeight) ??
+            (normalized?.weightKg === undefined
+              ? undefined
+              : new Prisma.Decimal(normalized.weightKg))),
       description: dto.description,
     };
   }
 
-  /** One transaction with the journal line; a state or a row that changed meanwhile is a 409. */
+  /**
+   * One transaction with the journal line. The delivery row is locked first and must still be in
+   * state A, B or C (else 409 `DELIVERY_STATE`, also when a freeze comes meanwhile): no write slips
+   * into a frozen delivery and two writes on one delivery follow each other. A product gone meanwhile is a 404.
+   */
   private async write<T>(
     deliveryId: number,
     user: AuthUser,
@@ -264,6 +275,17 @@ export class ProductService {
   ): Promise<T> {
     try {
       return await this.prisma.$transaction(async (tx) => {
+        const locked = await tx.$queryRaw<{ id: number }[]>`
+          SELECT id FROM "Delivery"
+          WHERE id = ${deliveryId} AND state::text IN ('PREPARATION', 'OPEN', 'ADMINS')
+          FOR UPDATE`;
+        if (!locked.length)
+          throw coded(
+            409,
+            'The delivery changed meanwhile: reload it',
+            'Conflict',
+            'DELIVERY_STATE',
+          );
         const result = await work(tx);
         await tx.journalEntry.create({
           data: {
@@ -280,12 +302,7 @@ export class ProductService {
         error instanceof Prisma.PrismaClientKnownRequestError &&
         error.code === 'P2025'
       )
-        throw coded(
-          409,
-          'The delivery changed meanwhile: reload it',
-          'Conflict',
-          'DELIVERY_STATE',
-        );
+        throw new NotFoundException('Product not found');
       throw error;
     }
   }

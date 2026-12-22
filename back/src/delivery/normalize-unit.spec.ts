@@ -26,6 +26,11 @@ describe('normalizeUnit (T4)', () => {
     expect(normalizeUnit('1,5 litres')).toEqual({ unit: '1,5l' });
   });
 
+  it('does not leave float noise, and keeps a too long number as text', () => {
+    expect(normalizeUnit('0,07 kg')).toEqual({ unit: '70g', weightKg: 0.07 });
+    expect(normalizeUnit('99999999999 kg')).toEqual({ unit: '99999999999 kg' });
+  });
+
   it('keeps any other text, trimmed', () => {
     expect(normalizeUnit('  pièce ')).toEqual({ unit: 'pièce' });
     expect(normalizeUnit('pot  de 500g')).toEqual({ unit: 'pot de 500g' });
