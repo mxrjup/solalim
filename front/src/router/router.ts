@@ -130,6 +130,11 @@ export const routes: RouteRecordRaw[] = [
     meta: { title: 'Produits de la commande', parity: true, permission: 'dashboard' },
   },
   {
+    path: '/commandes/:id(\\d+)/importer',
+    component: () => import('../modules/delivery/views/PageProductImport.vue'),
+    meta: { title: 'Importer des produits', parity: true, permission: 'dashboard' },
+  },
+  {
     path: '/comptes',
     component: () => import('../modules/user/views/PageUsers.vue'),
     meta: { title: 'Comptes', permission: 'manageUsers' },
