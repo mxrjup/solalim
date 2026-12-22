@@ -89,14 +89,20 @@ export class ProducerService {
     dto: ProducerProfileRequestDto,
   ): Promise<ProducerDto> {
     await this.assertCanEdit(user, id);
-    const data = {
-      description: dto.description,
-      ...this.position(dto),
-    };
-    await this.prisma.producerProfile.upsert({
-      where: { userId: id },
-      create: { userId: id, ...data },
-      update: data,
+    const position = this.position(dto);
+    const data = { description: dto.description, ...position };
+    const changed = [
+      ...(dto.description !== undefined ? ['description'] : []),
+      // `position` holds undefined values when the request says nothing about it.
+      ...(position.latitude !== undefined ? ['position'] : []),
+    ];
+    await this.prisma.$transaction(async (tx) => {
+      await tx.producerProfile.upsert({
+        where: { userId: id },
+        create: { userId: id, ...data },
+        update: data,
+      });
+      await this.log(tx, user, id, changed);
     });
     return this.get(id, user);
   }
@@ -116,10 +122,13 @@ export class ProducerService {
     )?.imageKey;
     const imageKey = await this.minio.uploadImage(file);
     try {
-      await this.prisma.producerProfile.upsert({
-        where: { userId: id },
-        create: { userId: id, imageKey },
-        update: { imageKey },
+      await this.prisma.$transaction(async (tx) => {
+        await tx.producerProfile.upsert({
+          where: { userId: id },
+          create: { userId: id, imageKey },
+          update: { imageKey },
+        });
+        await this.log(tx, user, id, ['image']);
       });
     } catch (error) {
       await this.removeImage(imageKey);
@@ -128,6 +137,28 @@ export class ProducerService {
     // shortcut: two uploads at once read the same old key; one new object can stay orphan (a purge job comes later).
     if (old) await this.removeImage(old);
     return this.get(id, user);
+  }
+
+  /**
+   * One line in the action log for each write of a profile (ADR 0008, section 11): who, which producer, and the
+   * names of the fields only. A position is often a home address: the log tells who wrote it.
+   */
+  private async log(
+    tx: Prisma.TransactionClient,
+    user: AuthUser,
+    producerId: number,
+    changed: string[],
+  ): Promise<void> {
+    if (!changed.length) return;
+    await tx.journalEntry.create({
+      data: {
+        action: 'PRODUCER_PROFILE_UPDATED',
+        authorId: user.id,
+        targetType: 'User',
+        targetId: producerId,
+        details: { changed },
+      },
+    });
   }
 
   /** 404 for an account that is no producer, an inactive one, or one the caller may not edit; the caller itself, or whoever may edit one of its networks, passes. */

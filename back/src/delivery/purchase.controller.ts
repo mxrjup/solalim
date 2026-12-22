@@ -78,6 +78,11 @@ export class PurchaseController {
       id,
       query,
     );
+    await this.purchases.logExport(
+      user,
+      { type: 'Delivery', id },
+      'summary.xlsx',
+    );
     return file(
       summaryXlsx(name, summary, query.empty),
       'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
@@ -98,6 +103,11 @@ export class PurchaseController {
       user,
       id,
       query,
+    );
+    await this.purchases.logExport(
+      user,
+      { type: 'Delivery', id },
+      'summary.pdf',
     );
     return file(
       await summaryPdf(name, summary, query.empty),
@@ -120,6 +130,7 @@ export class PurchaseController {
       id,
       query,
     );
+    await this.purchases.logExport(user, { type: 'Delivery', id }, 'cards.pdf');
     return file(
       await cardsPdf(name, summary, query.empty),
       'application/pdf',

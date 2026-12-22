@@ -30,6 +30,8 @@ describe('Producer routes (HTTP, real guards)', () => {
     network: { count: jest.fn() },
     product: { count: jest.fn() },
     commune: { count: jest.fn() },
+    journalEntry: { create: jest.fn() },
+    $transaction: jest.fn(),
   };
   const minio = {
     publicUrl: (key: string) => `/img/${key}`,
@@ -111,6 +113,9 @@ describe('Producer routes (HTTP, real guards)', () => {
       Promise.resolve(Number(is.referent)),
     );
     prisma.commune.count.mockResolvedValue(0);
+    prisma.$transaction.mockImplementation((work: (tx: unknown) => unknown) =>
+      work(prisma),
+    );
     prisma.producerProfile.upsert.mockResolvedValue({});
     prisma.producerProfile.findUnique.mockResolvedValue({
       imageKey: 'old.png',
@@ -296,6 +301,30 @@ describe('Producer routes (HTTP, real guards)', () => {
       is.referent = true;
       await put({ latitude: 43.6, longitude: 3.87 }).expect(200);
       expect(prisma.producerProfile.upsert).toHaveBeenCalled();
+      // The log tells who wrote the position, and the names of the fields only.
+      expect(prisma.journalEntry.create).toHaveBeenCalledWith({
+        data: {
+          action: 'PRODUCER_PROFILE_UPDATED',
+          authorId: 7,
+          targetType: 'User',
+          targetId: 9,
+          details: { changed: ['position'] },
+        },
+      });
+    });
+
+    it('logs the text and the position of one write, and nothing for an empty write', async () => {
+      await put({ description: 'Bio', plusCode: null }, 9, 'NONE', 9).expect(
+        200,
+      );
+      expect(prisma.journalEntry.create).toHaveBeenLastCalledWith({
+        data: expect.objectContaining({
+          details: { changed: ['description', 'position'] },
+        }) as unknown,
+      });
+      prisma.journalEntry.create.mockClear();
+      await put({}, 9, 'NONE', 9).expect(200);
+      expect(prisma.journalEntry.create).not.toHaveBeenCalled();
     });
 
     it('lets a national admin write it', async () => {
@@ -383,6 +412,12 @@ describe('Producer routes (HTTP, real guards)', () => {
         update: { imageKey: 'new.png' },
       });
       expect(minio.remove).toHaveBeenCalledWith('old.png');
+      expect(prisma.journalEntry.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({
+          action: 'PRODUCER_PROFILE_UPDATED',
+          details: { changed: ['image'] },
+        }) as unknown,
+      });
     });
 
     it('keeps the old object when a network or a profile still uses it', async () => {

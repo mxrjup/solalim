@@ -33,6 +33,8 @@
     DELIVERY_DELETED: 'Commande supprimée',
     PURCHASES_UPDATED: "Achats d'un membre modifiés",
     PURCHASE_REDUCED: "Achat d'un membre réduit par un quota",
+    EXPORT_DOWNLOADED: 'Fichier téléchargé',
+    PRODUCER_PROFILE_UPDATED: "Fiche d'un producteur modifiée",
     INVOICE_MAIL_QUEUED: "E-mail aux acheteurs d'une commande",
     MESSAGE_CREATED: 'Message publié',
     MESSAGE_UPDATED: 'Message modifié',
@@ -81,7 +83,11 @@
   function targetLink(entry: JournalEntryDto): string | null {
     if (entry.targetId === null || entry.action.endsWith('_DELETED')) return null
     if (entry.targetType === 'Network') return `/network/${entry.targetId}`
-    if (entry.targetType === 'User') return `/comptes/${entry.targetId}`
+    if (entry.targetType === 'User')
+      return entry.action === 'PRODUCER_PROFILE_UPDATED'
+        ? `/producteurs/${entry.targetId}`
+        : `/comptes/${entry.targetId}`
+    if (entry.targetType === 'Delivery') return `/commandes/${entry.targetId}`
     return null
   }
 
@@ -89,12 +95,35 @@
     const kind =
       {
         Network: 'réseau',
-        User: 'compte',
+        User: entry.action === 'PRODUCER_PROFILE_UPDATED' ? 'producteur' : 'compte',
         NetworkSubgroup: 'sous-groupe',
         ContentPage: 'page',
         Delivery: 'commande',
       }[entry.targetType ?? ''] ?? entry.targetType
     return `${kind} n° ${entry.targetId}`
+  }
+
+  // What the back writes in `details`: file names and field names only, never a name of a person.
+  const FILES: Record<string, string> = {
+    'summary.xlsx': 'récapitulatif Excel',
+    'summary.pdf': 'récapitulatif PDF',
+    'cards.pdf': 'cartes PDF',
+    'crosstab.pdf': 'tableau croisé PDF',
+  }
+  const FIELDS: Record<string, string> = {
+    description: 'texte',
+    position: 'position',
+    image: 'image',
+  }
+
+  /** « (récapitulatif Excel) » or « (texte, position) », or '' when the action has no detail to show. */
+  function detailText(entry: JournalEntryDto): string {
+    const details = (entry.details ?? {}) as { file?: unknown; changed?: unknown }
+    if (entry.action === 'EXPORT_DOWNLOADED' && typeof details.file === 'string')
+      return ` (${FILES[details.file] ?? details.file})`
+    if (entry.action === 'PRODUCER_PROFILE_UPDATED' && Array.isArray(details.changed))
+      return ` (${details.changed.map((f) => FIELDS[String(f)] ?? String(f)).join(', ')})`
+    return ''
   }
 
   onMounted(async () => {
@@ -135,7 +164,7 @@
             <RouterLink v-if="targetLink(entry)" :to="targetLink(entry)!">{{
               targetText(entry)
             }}</RouterLink>
-            <template v-else>{{ targetText(entry) }}</template></template
+            <template v-else>{{ targetText(entry) }}</template>{{ detailText(entry) }}</template
           >. Auteur :
           <RouterLink v-if="entry.author" :to="`/comptes/${entry.author.id}`"
             >{{ entry.author.firstName }} {{ entry.author.lastName }}</RouterLink

@@ -39,6 +39,11 @@ export class PurchaseCrosstabController {
     @Query() query: DeliveryListQueryDto,
   ): Promise<StreamableFile> {
     const data = await this.purchases.crosstab(user, id, query);
+    await this.purchases.logExport(
+      user,
+      { type: 'Network', id },
+      'crosstab.pdf',
+    );
     return new StreamableFile(await crosstabPdf(`Réseau ${id}`, data), {
       type: 'application/pdf',
       disposition: `attachment; filename="reseau-${id}-tableau-croise.pdf"`,
