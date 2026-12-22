@@ -37,9 +37,9 @@ Pour chaque point : la question, la réponse recommandée, et l'effet de chaque 
 2. La session de support est en lecture seule (A6) : l'admin voit ce que voit la personne, mais n'écrit pas à sa place. Raison : le journal doit dire qui a fait quoi.
 3. Une commande qui a des achats ne se supprime pas du tout (G10). Dans l'app actuelle, seul l'admin de la base pouvait la supprimer. On la termine.
 4. Pas d'accès direct à la base (A10) : tout passe par l'application. Les sous-groupes se créent dans l'écran du réseau, ce qui n'était possible que par l'admin de la base.
+5. Une connexion refusée n'écrit que l'identifiant du compte quand il existe, jamais l'adresse saisie (T14) : une faute de frappe pourrait être un mot de passe.
 **Recommandé.** Accepter les cinq.
 **Effet.** *Refus d'un point* : une PR pour le point refusé (le 2 et le 3 sont les plus chers).
-5. Une connexion refusée n'écrit que l'identifiant du compte quand il existe, jamais l'adresse saisie (T14) : une faute de frappe pourrait être un mot de passe.
 **Source.** ADR 0005 (section 9 et ligne sur T14), ADR 0008 sections 1, 2 et 7. Le classement (écart 1 ci-dessus) est « à confirmer par l'agent M » dans l'ADR ; on le montre aussi à Sabine parce qu'il change la page du classement.
 
 ### 7. Inscription sans vérification de l'adresse e-mail
