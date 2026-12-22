@@ -136,6 +136,66 @@ export class Env {
   )
   @IsString()
   E2E_FAKE_STORAGE_DIR?: string;
+
+  /** SMTP server for the e-mails (ADR 0009). Empty: nothing is sent, the back only logs that it did not send. */
+  @IsOptional()
+  @Transform(({ obj }: { obj: Record<string, unknown> }) =>
+    obj.SMTP_HOST === '' ? undefined : obj.SMTP_HOST,
+  )
+  @IsString()
+  SMTP_HOST?: string;
+
+  @IsOptional()
+  @Transform(({ obj }: { obj: Record<string, unknown> }) =>
+    obj.SMTP_PORT === '' ? undefined : Number(obj.SMTP_PORT),
+  )
+  @IsInt()
+  @Min(1)
+  @Max(65535)
+  SMTP_PORT: number;
+
+  /** True: TLS from the first byte (port 465). False: STARTTLS when the server offers it. */
+  @IsOptional()
+  @Transform(({ obj }: { obj: Record<string, unknown> }) =>
+    obj.SMTP_SECURE === 'true'
+      ? true
+      : obj.SMTP_SECURE === 'false' || obj.SMTP_SECURE === ''
+        ? false
+        : obj.SMTP_SECURE,
+  )
+  @IsBoolean()
+  SMTP_SECURE: boolean;
+
+  @IsOptional()
+  @Transform(({ obj }: { obj: Record<string, unknown> }) =>
+    obj.SMTP_USER === '' ? undefined : obj.SMTP_USER,
+  )
+  @IsString()
+  SMTP_USER?: string;
+
+  @IsOptional()
+  @Transform(({ obj }: { obj: Record<string, unknown> }) =>
+    obj.SMTP_PASSWORD === '' ? undefined : obj.SMTP_PASSWORD,
+  )
+  @IsString()
+  SMTP_PASSWORD?: string;
+
+  /** Sender address, e.g. "Solalim <noreply@solalim.example>". Required when SMTP_HOST is set. */
+  @IsOptional()
+  @Transform(({ obj }: { obj: Record<string, unknown> }) =>
+    obj.SMTP_FROM === '' ? undefined : obj.SMTP_FROM,
+  )
+  @IsString()
+  SMTP_FROM?: string;
+
+  /** Start of every subject (inventory T8). */
+  @IsOptional()
+  @Transform(({ obj }: { obj: Record<string, unknown> }) =>
+    obj.MAIL_SUBJECT_PREFIX === '' ? undefined : obj.MAIL_SUBJECT_PREFIX,
+  )
+  @IsString()
+  @MaxLength(60)
+  MAIL_SUBJECT_PREFIX: string;
 }
 
 export function validateEnv(config: Record<string, unknown>): Env {
@@ -149,5 +209,15 @@ export function validateEnv(config: Record<string, unknown>): Env {
     throw new Error('SEED_PASSWORD is refused when NODE_ENV=production');
   if (env.NODE_ENV === Environment.Production && env.E2E_FAKE_STORAGE_DIR)
     throw new Error('E2E_FAKE_STORAGE_DIR is refused when NODE_ENV=production');
+  // An empty value became undefined above: the defaults are set here.
+  env.SMTP_PORT ??= 587;
+  env.SMTP_SECURE ??= false;
+  env.MAIL_SUBJECT_PREFIX ??= '[Circuits Courts Civam]';
+  if (env.SMTP_HOST && !env.SMTP_FROM)
+    throw new Error('SMTP_FROM is required when SMTP_HOST is set');
+  if (!env.SMTP_USER !== !env.SMTP_PASSWORD)
+    throw new Error('SMTP_USER and SMTP_PASSWORD go together');
+  if (env.SMTP_HOST && /[\r\n]/.test(env.SMTP_FROM ?? ''))
+    throw new Error('SMTP_FROM must be on one line');
   return env;
 }

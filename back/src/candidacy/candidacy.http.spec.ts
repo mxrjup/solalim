@@ -8,6 +8,7 @@ import { setupApp } from '../app.setup';
 import type { AuthRequest, AuthUser } from '../auth/auth.types';
 import { PermissionService } from '../auth/permission.service';
 import { WriteRightsGuard } from '../auth/write-rights.guard';
+import { MailService } from '../mail/mail.service';
 import { MemberService } from '../member/member.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { CandidacyController } from './candidacy.controller';
@@ -24,7 +25,7 @@ describe('Candidacy routes (HTTP, real guards)', () => {
       updateMany: jest.fn(),
     },
     commune: { count: jest.fn() },
-    user: { count: jest.fn() },
+    user: { count: jest.fn(), findUnique: jest.fn() },
     networkSubgroup: { count: jest.fn() },
     networkMembership: {
       count: jest.fn(),
@@ -36,6 +37,9 @@ describe('Candidacy routes (HTTP, real guards)', () => {
     journalEntry: { create: jest.fn() },
     $transaction: jest.fn(),
   };
+  const mail = { send: jest.fn(), link: (p: string) => `https://app.test${p}` };
+  // The e-mail is sent after the answer, without being awaited.
+  const sent = () => new Promise((resolve) => setImmediate(resolve));
   const at = new Date('2027-01-01T00:00:00Z');
   const row = (roles: object = {}) => ({
     id: 40,
@@ -60,6 +64,7 @@ describe('Candidacy routes (HTTP, real guards)', () => {
         MemberService,
         PermissionService,
         { provide: PrismaService, useValue: prisma },
+        { provide: MailService, useValue: mail },
         { provide: ConfigService, useValue: { get: () => parity } },
         {
           provide: APP_GUARD,
@@ -95,9 +100,17 @@ describe('Candidacy routes (HTTP, real guards)', () => {
       communeId: 9,
       autoValidate: false,
     });
-    prisma.network.findUnique.mockResolvedValue({ autoValidate: false });
+    prisma.network.findUnique.mockResolvedValue({
+      autoValidate: false,
+      name: 'Lac et montagne',
+    });
     prisma.commune.count.mockResolvedValue(0);
     prisma.user.count.mockResolvedValue(1);
+    prisma.user.findUnique.mockResolvedValue({
+      email: 'tom@example.org',
+      firstName: 'Tom',
+    });
+    mail.send.mockResolvedValue(true);
     prisma.networkSubgroup.count.mockResolvedValue(1);
     prisma.networkMembership.count.mockResolvedValue(0);
     prisma.networkMembership.findFirst.mockResolvedValue(null);
@@ -156,8 +169,11 @@ describe('Candidacy routes (HTTP, real guards)', () => {
       ]);
     });
 
-    it('makes a buyer at once when the network validates by itself and the account was accepted elsewhere', async () => {
-      prisma.network.findUnique.mockResolvedValue({ autoValidate: true });
+    it('makes a buyer at once when the network validates by itself and the account was accepted elsewhere, and says so by e-mail (C2)', async () => {
+      prisma.network.findUnique.mockResolvedValue({
+        autoValidate: true,
+        name: 'Lac et montagne',
+      });
       prisma.networkMembership.count.mockResolvedValue(1);
       const res = await call('post', '/network/2/candidacy', 'NONE').expect(
         200,
@@ -174,6 +190,14 @@ describe('Candidacy routes (HTTP, real guards)', () => {
           networkId: { not: 2 },
         },
       });
+      await sent();
+      expect(mail.send).toHaveBeenCalledTimes(1);
+      expect(mail.send).toHaveBeenCalledWith(
+        expect.objectContaining({
+          to: 'tom@example.org',
+          subject: 'Candidature acceptée',
+        }),
+      );
     });
 
     it('keeps a candidacy when the account was never accepted elsewhere', async () => {
@@ -182,6 +206,8 @@ describe('Candidacy routes (HTTP, real guards)', () => {
         200,
       );
       expect(res.body).toEqual({ status: 'CANDIDATE' });
+      await sent();
+      expect(mail.send).not.toHaveBeenCalled();
     });
 
     it('reads the automatic validation inside the transaction: switched off meanwhile, a candidate only', async () => {
@@ -364,6 +390,48 @@ describe('Candidacy routes (HTTP, real guards)', () => {
       prisma.networkMembership.create.mockClear();
       await answer('NATIONAL_ADMIN', false).expect(204);
       expect(prisma.networkMembership.create).not.toHaveBeenCalled();
+    });
+
+    it('tells the candidate the answer by e-mail (C15), on one line', async () => {
+      prisma.network.findUnique.mockResolvedValue({
+        autoValidate: false,
+        // A line break typed in the name stays on one line of the e-mail.
+        name: 'Lac\n  et montagne',
+      });
+      prisma.networkMembership.findFirst.mockResolvedValue(
+        row({ userId: 12, isCandidate: true }),
+      );
+      await answer('NATIONAL_ADMIN', true).expect(204);
+      await sent();
+      expect(mail.send).toHaveBeenCalledWith({
+        to: 'tom@example.org',
+        subject: 'Candidature acceptée',
+        text: 'Bonjour,\n\nVotre candidature au réseau « Lac et montagne » est acceptée. Vous pouvez maintenant commander.\n\nhttps://app.test/network/2',
+      });
+      mail.send.mockClear();
+      await answer('NATIONAL_ADMIN', false).expect(204);
+      await sent();
+      expect(mail.send).toHaveBeenCalledWith(
+        expect.objectContaining({
+          subject: 'Candidature refusée',
+          text: expect.stringContaining("n'a pas été retenue") as string,
+        }),
+      );
+    });
+
+    it('keeps the answer when the e-mail cannot be prepared, and sends none when there is no pending candidacy', async () => {
+      prisma.networkMembership.findFirst.mockResolvedValue(
+        row({ userId: 12, isCandidate: true }),
+      );
+      prisma.user.findUnique.mockRejectedValue(new Error('db down'));
+      await answer('NATIONAL_ADMIN', true).expect(204);
+      await sent();
+      expect(opened()).toHaveLength(1);
+      expect(mail.send).not.toHaveBeenCalled();
+      prisma.networkMembership.findFirst.mockResolvedValue(null);
+      await answer('NATIONAL_ADMIN', true).expect(404);
+      await sent();
+      expect(mail.send).not.toHaveBeenCalled();
     });
 
     it("refuses to answer one's own candidacy and a stopped account", async () => {

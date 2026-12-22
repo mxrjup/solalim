@@ -61,6 +61,13 @@ services:
       MINIO_BUCKET: ${MINIO_BUCKET:?set MINIO_BUCKET in .env}
       MINIO_PUBLIC_URL: ${MINIO_PUBLIC_URL:?set MINIO_PUBLIC_URL in .env}
       FEATURE_PARITE: ${FEATURE_PARITE:-false}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-}
+      SMTP_SECURE: ${SMTP_SECURE:-}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_FROM: ${SMTP_FROM:-}
+      MAIL_SUBJECT_PREFIX: ${MAIL_SUBJECT_PREFIX:-}
       # Test accounts of npm run seed. Not in docker-compose.yml: production has no default password (ADR 0005, section 3).
       SEED_PASSWORD: ${SEED_PASSWORD:-}
     # migrate deploy applies the committed migrations; it never writes a new one.
