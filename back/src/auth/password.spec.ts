@@ -36,6 +36,13 @@ describe('password', () => {
     ).toBe(false);
   });
 
+  it('refuses settings that need more than 128 MiB, without computing', async () => {
+    const stored = 'scrypt$1048576$32$1$AAAA$AAAA';
+    const before = Date.now();
+    expect(await verifyPassword('x', stored)).toBe(false);
+    expect(Date.now() - before).toBeLessThan(500);
+  });
+
   it('computes at most 2 hashes at once and then says the server is busy', async () => {
     const results = await Promise.allSettled([
       hashPassword('a'),
