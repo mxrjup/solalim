@@ -20,6 +20,8 @@
     submitLabel: string
     write: (items: PurchaseItem[]) => Promise<void>
     errorMessages: Record<number | string, string>
+    /** Shows the products as a buyer will see them, with nothing to fill in. */
+    preview?: boolean
   }>()
   /** Shown by the page: the form can go away with the end of the orders. */
   const emit = defineEmits<{ (e: 'status', text: string): void }>()
@@ -94,7 +96,7 @@
 </script>
 
 <template>
-  <form novalidate @submit.prevent="save">
+  <component :is="preview ? 'div' : 'form'" :novalidate="!preview" @submit.prevent="save">
     <ul class="products">
       <li v-for="p in products" :key="p.id" class="product">
         <img v-if="p.imageUrl" :src="p.imageUrl" alt="" width="96" height="96" loading="lazy" />
@@ -113,30 +115,34 @@
                 >Se commande par {{ frenchDecimal(p.quantum) }}.</template
               >
             </p>
-            <label :for="`quantite-${p.id}`"
-              >Quantité<span class="visually-hidden"> de {{ p.name }}</span></label
-            >
-            <input
-              :id="`quantite-${p.id}`"
-              v-model="wanted[p.id]"
-              type="text"
-              inputmode="decimal"
-              autocomplete="off"
-              :readonly="isSaving"
-              :aria-invalid="!!errors[p.id]"
-              :aria-describedby="`erreur-${p.id} aide-${p.id}`"
-            />
-            <p :id="`erreur-${p.id}`" class="error">{{ errors[p.id] }}</p>
+            <template v-if="!preview">
+              <label :for="`quantite-${p.id}`"
+                >Quantité<span class="visually-hidden"> de {{ p.name }}</span></label
+              >
+              <input
+                :id="`quantite-${p.id}`"
+                v-model="wanted[p.id]"
+                type="text"
+                inputmode="decimal"
+                autocomplete="off"
+                :readonly="isSaving"
+                :aria-invalid="!!errors[p.id]"
+                :aria-describedby="`erreur-${p.id} aide-${p.id}`"
+              />
+              <p :id="`erreur-${p.id}`" class="error">{{ errors[p.id] }}</p>
+            </template>
           </template>
         </div>
       </li>
     </ul>
-    <p class="total">
-      Total : <strong>{{ priceText(typedTotal) }} €</strong>
-    </p>
-    <CustomButton variant="green" type="submit">{{ submitLabel }}</CustomButton>
-    <p v-if="failure" role="alert" class="error">{{ failure }}</p>
-  </form>
+    <template v-if="!preview">
+      <p class="total">
+        Total : <strong>{{ priceText(typedTotal) }} €</strong>
+      </p>
+      <CustomButton variant="green" type="submit">{{ submitLabel }}</CustomButton>
+      <p v-if="failure" role="alert" class="error">{{ failure }}</p>
+    </template>
+  </component>
 </template>
 
 <style scoped>
