@@ -70,15 +70,19 @@ export class FreezeService implements OnModuleInit, OnModuleDestroy {
   async freezeDue(now = new Date()): Promise<number> {
     try {
       return await this.prisma.$transaction(async (tx) => {
+        const where = {
+          state: 'OPEN' as const,
+          freezeDate: { lt: parisToday(now) },
+        };
         const due = await tx.delivery.findMany({
-          where: { state: 'OPEN', freezeDate: { lt: parisToday(now) } },
+          where,
           select: { id: true },
         });
         let frozen = 0;
         for (const { id } of due) {
-          // The state in the filter: a manager who froze it at the same time is not counted twice.
+          // The same filter again: a manager who froze it, or moved its date, meanwhile keeps it.
           const { count } = await tx.delivery.updateMany({
-            where: { id, state: 'OPEN' },
+            where: { id, ...where },
             data: { state: 'FROZEN' },
           });
           if (!count) continue;
