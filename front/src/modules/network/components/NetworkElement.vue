@@ -4,9 +4,14 @@
   import type { NetworkResponseDto } from '../types/NetworkResponseDto'
   import { placeOf, statesOf } from '../place'
 
-  const props = defineProps<{
-    network: NetworkResponseDto
-  }>()
+  const props = withDefaults(
+    defineProps<{
+      network: NetworkResponseDto
+      /** Level of the name: 3 when the list sits under an h2 of the page (RGAA 9.1). */
+      level?: 2 | 3
+    }>(),
+    { level: 2 },
+  )
 
   // The long description is HTML (ADR 0008): the card shows its text only, never the tags.
   const summary = computed(
@@ -32,7 +37,7 @@
       class="network-logo"
       loading="lazy"
     />
-    <h2>{{ network.name }}</h2>
+    <component :is="`h${level}`" class="name">{{ network.name }}</component>
     <p v-if="statesOf(network).length" class="states">{{ statesOf(network).join(', ') }}</p>
     <div class="lieu">
       <p v-if="!placeOf(network)" class="empty-information">Lieu inconnu</p>
@@ -47,13 +52,14 @@
     </div>
     <div class="button">
       <CustomButton variant="green" :to="`/network/${network.id}`">Voir les détails</CustomButton>
+      <slot />
     </div>
   </div>
 </template>
 
 <style scoped>
-  /* h2 and h3 follow the page h1 (RGAA 9.1); they keep the former h3 and h4 sizes. */
-  h2 {
+  /* The name and the h3 follow the page headings (RGAA 9.1); they keep the former h3 and h4 sizes. */
+  .name {
     font-size: 1.17em;
   }
 
@@ -107,6 +113,10 @@
 
   .button {
     margin-top: 0.5vh;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.5rem;
   }
 
   .empty-information {

@@ -20,6 +20,23 @@ async function networkId(page: Page, name: string): Promise<number> {
   return items.find((n) => n.name === name)!.id
 }
 
+test('the home page of a visitor lists the networks, and « Rejoindre » leads to the login with the way back', async ({
+  page,
+}) => {
+  await page.goto('/')
+  const id = await networkId(page, 'Jardins de la Garonne')
+  await expect(page.getByRole('heading', { level: 2, name: 'Rejoindre un réseau' })).toBeVisible()
+  await expectAccessible(page)
+
+  await page.getByRole('link', { name: 'Rejoindre le réseau Jardins de la Garonne' }).click()
+  await expect(page).toHaveURL(`/connexion?redirect=/network/${id}`)
+  // The registration keeps the way back too (PageLogin).
+  await expect(page.getByRole('link', { name: /créer un compte|inscri/i })).toHaveAttribute(
+    'href',
+    new RegExp(`redirect=.*network.*${id}`),
+  )
+})
+
 test('the network search finds a network by its name, and says when nothing matches', async ({
   page,
 }) => {
