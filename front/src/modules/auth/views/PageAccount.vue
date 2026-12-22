@@ -66,6 +66,7 @@
 
   // The clicked button, not document.activeElement: Safari does not focus a clicked button.
   function askLeave(event: MouseEvent) {
+    if (isLeaving.value) return
     openedFrom = event.currentTarget as HTMLElement
     leaveDialog.value?.showModal()
   }
@@ -74,6 +75,7 @@
     if (isLeaving.value) return
     isLeaving.value = true
     leaveError.value = ''
+    status.value = 'Fermeture en cours...'
     leaveDialog.value?.close()
     try {
       await accountApi.leave()
@@ -81,6 +83,7 @@
       auth.user = null
       await tell('Votre compte est fermé. Vous êtes déconnecté.')
     } catch (e) {
+      status.value = ''
       leaveError.value = apiErrorMessage(e, "Votre compte n'a pas été fermé. Réessayez.", {
         ADMIN_ACCOUNT: "Un compte d'administrateur ne peut pas être fermé ici.",
       })
@@ -104,9 +107,9 @@
         <p role="alert" class="error">{{ loadError }}</p>
         <CustomButton variant="white" @click="load">Réessayer</CustomButton>
       </template>
-      <p v-else-if="!isLoaded">Chargement...</p>
+      <p v-else-if="!isLoaded" role="status">Chargement...</p>
       <template v-else>
-        <p>
+        <p class="email">
           Adresse e-mail : <strong>{{ email }}</strong><br />
           Pour changer cette adresse, demandez à un administrateur.
         </p>
@@ -179,6 +182,10 @@
 
   .status:empty {
     margin: 0;
+  }
+
+  .email {
+    overflow-wrap: anywhere;
   }
 
   .error {
