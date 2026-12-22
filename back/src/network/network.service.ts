@@ -190,9 +190,13 @@ export class NetworkService {
     });
     const imageKey = await this.minio.uploadImage(file);
     try {
-      const network = await this.prisma.network.create({
-        data: { ...fields(dto, commune), imageKey },
-        include: withCommune,
+      const network = await this.prisma.$transaction(async (tx) => {
+        const created = await tx.network.create({
+          data: { ...fields(dto, commune), imageKey },
+          include: withCommune,
+        });
+        await this.log(tx, 'NETWORK_CREATED', user, created.id);
+        return created;
       });
       return this.toResponse(network);
     } catch (error) {
@@ -228,12 +232,26 @@ export class NetworkService {
     // Written only with a new file, so a concurrent image change is never undone.
     const imageKey = file ? await this.minio.uploadImage(file) : undefined;
 
+    const data = { ...fields(dto, commune), imageKey };
+    // Only the names of the fields that really change (ADR 0005, section 8): no line if none does.
+    const changed = Object.entries(data)
+      .filter(
+        ([key, value]) =>
+          value !== undefined && value !== current[key as keyof Network],
+      )
+      .map(([key]) => (key === 'imageKey' ? 'image' : key));
+
     let network: NetworkRow;
     try {
-      network = await this.prisma.network.update({
-        where: { id },
-        data: { ...fields(dto, commune), imageKey },
-        include: withCommune,
+      network = await this.prisma.$transaction(async (tx) => {
+        const updated = await tx.network.update({
+          where: { id },
+          data,
+          include: withCommune,
+        });
+        if (changed.length)
+          await this.log(tx, 'NETWORK_UPDATED', user, id, { changed });
+        return updated;
       });
     } catch (error) {
       if (imageKey) await this.removeImage(imageKey);
@@ -252,7 +270,11 @@ export class NetworkService {
     );
     let network: Network;
     try {
-      network = await this.prisma.network.delete({ where: { id } });
+      network = await this.prisma.$transaction(async (tx) => {
+        const deleted = await tx.network.delete({ where: { id } });
+        await this.log(tx, 'NETWORK_DELETED', user, id);
+        return deleted;
+      });
     } catch (error) {
       // A delivery refers to it (ADR 0008, section 2): the network is deactivated, not deleted.
       if (
@@ -268,6 +290,25 @@ export class NetworkService {
       throw toHttpError(error);
     }
     await this.removeImage(network.imageKey);
+  }
+
+  /** One action log line, in the transaction of the change (ADR 0005, section 8). `details` holds field names only. */
+  private log(
+    tx: Prisma.TransactionClient,
+    action: string,
+    user: AuthUser,
+    targetId: number,
+    details?: Prisma.InputJsonValue,
+  ) {
+    return tx.journalEntry.create({
+      data: {
+        action,
+        authorId: user.id,
+        targetType: 'Network',
+        targetId,
+        details,
+      },
+    });
   }
 
   /** 400 for a code that is not in the table: the front picks it from GET /communes. */

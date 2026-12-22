@@ -36,6 +36,8 @@ describe('Network write rights (HTTP, real guards)', () => {
     },
     commune: { count: jest.fn(), findUnique: jest.fn() },
     networkMembership: { count: jest.fn() },
+    journalEntry: { create: jest.fn() },
+    $transaction: jest.fn(),
   };
   const minio = {
     uploadImage: jest.fn().mockResolvedValue('new.png'),
@@ -90,6 +92,9 @@ describe('Network write rights (HTTP, real guards)', () => {
       longitude: 3.9,
     });
     prisma.networkMembership.count.mockResolvedValue(0);
+    prisma.$transaction.mockImplementation((fn: (tx: unknown) => unknown) =>
+      fn(prisma),
+    );
   });
 
   const http = () => request(app.getHttpServer());
@@ -160,6 +165,34 @@ describe('Network write rights (HTTP, real guards)', () => {
     await put('REGIONAL_ADMIN').field('active', 'false').expect(403);
     await put('REGIONAL_ADMIN').field('visible', 'false').expect(200);
     await put('NATIONAL_ADMIN').field('active', 'false').expect(200);
+  });
+
+  it('writes the action log for an allowed write and nothing for a refused one', async () => {
+    const actions = () =>
+      prisma.journalEntry.create.mock.calls.map(
+        (call: unknown[]) =>
+          (call[0] as { data: { action: string } }).data.action,
+      );
+    await post('NATIONAL_ADMIN').expect(201);
+    await http()
+      .put('/network/3')
+      .set('x-role', 'NATIONAL_ADMIN')
+      .field('name', 'Autre nom')
+      .expect(200);
+    await del('NATIONAL_ADMIN').expect(204);
+    expect(actions()).toEqual([
+      'NETWORK_CREATED',
+      'NETWORK_UPDATED',
+      'NETWORK_DELETED',
+    ]);
+
+    prisma.journalEntry.create.mockClear();
+    await post('NONE').expect(403);
+    await put('NONE').expect(403);
+    await del('NONE').expect(403);
+    prisma.network.findFirst.mockResolvedValue(null);
+    await put('NATIONAL_ADMIN').expect(404);
+    expect(prisma.journalEntry.create).not.toHaveBeenCalled();
   });
 
   it('lets a regional admin create a network in a commune of their regions only', async () => {

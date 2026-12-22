@@ -79,6 +79,11 @@ function setup() {
     publicUrl: (key: string) => `/image/network/${key}`,
   };
   const commune = { findUnique: jest.fn().mockResolvedValue(montpellier) };
+  const journalEntry = { create: jest.fn() };
+  // The transaction runs its callback with the same mocks: nothing is rolled back here.
+  const $transaction = jest.fn((fn: (tx: unknown) => unknown) =>
+    fn({ network, journalEntry }),
+  );
   const permissions = {
     assertNetwork: jest.fn().mockResolvedValue(undefined),
     isNetworkAdmin: jest.fn().mockResolvedValue(true),
@@ -88,11 +93,24 @@ function setup() {
     manageScope: jest.fn().mockReturnValue({ manage: true }),
   };
   const service = new NetworkService(
-    { network, commune } as unknown as PrismaService,
+    {
+      network,
+      commune,
+      journalEntry,
+      $transaction,
+    } as unknown as PrismaService,
     minio as unknown as MinioService,
     permissions as unknown as PermissionService,
   );
-  return { service, network, commune, minio, permissions };
+  return {
+    service,
+    network,
+    commune,
+    minio,
+    permissions,
+    journalEntry,
+    $transaction,
+  };
 }
 
 describe('NetworkService', () => {
@@ -631,6 +649,100 @@ describe('NetworkService', () => {
       ).rejects.toThrow(NotFoundException);
       expect(minio.uploadImage).not.toHaveBeenCalled();
       expect(minio.remove).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('action log (ADR 0005, section 8)', () => {
+    const logged = (journalEntry: { create: jest.Mock }) =>
+      journalEntry.create.mock.calls.map(
+        (call: unknown[]) => (call[0] as { data: unknown }).data,
+      );
+
+    it('writes NETWORK_CREATED in the transaction of the creation', async () => {
+      const { service, network, journalEntry, $transaction } = setup();
+      network.create.mockResolvedValue({ ...row, id: 9 });
+
+      await service.create(user, { name: 'Réseau' }, imageFile());
+
+      expect($transaction).toHaveBeenCalledTimes(1);
+      expect(logged(journalEntry)).toEqual([
+        {
+          action: 'NETWORK_CREATED',
+          authorId: user.id,
+          targetType: 'Network',
+          targetId: 9,
+          details: undefined,
+        },
+      ]);
+    });
+
+    it('writes NETWORK_UPDATED with the names of the changed fields only', async () => {
+      const { service, network, journalEntry } = setup();
+      network.findFirst.mockResolvedValue(row);
+      network.update.mockResolvedValue(row);
+
+      await service.update(
+        user,
+        1,
+        { name: 'Nouveau', visible: false, active: true },
+        imageFile(),
+      );
+
+      expect(logged(journalEntry)).toEqual([
+        expect.objectContaining({
+          action: 'NETWORK_UPDATED',
+          targetId: 1,
+          // `active` is sent back as it is: not a change.
+          details: { changed: ['name', 'visible', 'image'] },
+        }),
+      ]);
+    });
+
+    it('writes nothing when no field changes', async () => {
+      const { service, network, journalEntry } = setup();
+      network.findFirst.mockResolvedValue(row);
+      network.update.mockResolvedValue(row);
+
+      await service.update(user, 1, { name: row.name, visible: true });
+
+      expect(journalEntry.create).not.toHaveBeenCalled();
+    });
+
+    it('writes nothing when the change is refused or fails', async () => {
+      const { service, network, journalEntry, permissions } = setup();
+      network.findFirst.mockResolvedValue(row);
+      network.update.mockRejectedValue(prismaError('P2002'));
+      await expect(
+        service.update(user, 1, { name: 'Pris' }),
+      ).rejects.toMatchObject({ status: 409 });
+
+      permissions.assertNetwork.mockRejectedValue(new Error('403'));
+      await expect(service.update(user, 1, { name: 'x' })).rejects.toThrow();
+      await expect(service.delete(user, 1)).rejects.toThrow();
+
+      network.findFirst.mockResolvedValue(null);
+      await expect(service.update(user, 2, { name: 'x' })).rejects.toThrow(
+        NotFoundException,
+      );
+      expect(journalEntry.create).not.toHaveBeenCalled();
+    });
+
+    it('writes NETWORK_DELETED, but nothing when the delete is refused with 409', async () => {
+      const { service, network, journalEntry } = setup();
+      network.findFirst.mockResolvedValue(row);
+      network.delete.mockResolvedValue(row);
+
+      await service.delete(user, 1);
+      expect(logged(journalEntry)).toEqual([
+        expect.objectContaining({ action: 'NETWORK_DELETED', targetId: 1 }),
+      ]);
+
+      journalEntry.create.mockClear();
+      network.delete.mockRejectedValue(prismaError('P2003'));
+      await expect(service.delete(user, 1)).rejects.toMatchObject({
+        status: 409,
+      });
+      expect(journalEntry.create).not.toHaveBeenCalled();
     });
   });
 
