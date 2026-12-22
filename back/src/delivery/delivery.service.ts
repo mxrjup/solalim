@@ -200,8 +200,9 @@ export class DeliveryService {
         'DELIVERY_STATE',
       );
     if (!ctx.manager) this.assertOwnProducer(user, dto.producerId);
+    // A producer who lost the role stays linked: only a new link is checked.
     const producerId =
-      dto.producerId === undefined
+      dto.producerId === undefined || dto.producerId === row.producerId
         ? undefined
         : await this.checkedProducer(row.networkId, dto.producerId);
     return this.write(
@@ -245,7 +246,12 @@ export class DeliveryService {
     return this.write(() =>
       this.prisma.$transaction(async (tx) => {
         const updated = await tx.delivery.update({
-          where: { id, state: row.state, producerId: row.producerId },
+          where: {
+            id,
+            state: row.state,
+            producerId: row.producerId,
+            freezeDate: row.freezeDate,
+          },
           data: {
             state,
             // Freezing fills an empty freeze date with today (G8).
@@ -300,12 +306,15 @@ export class DeliveryService {
       });
     const memberships = await this.prisma.networkMembership.findMany({
       where: { userId: user.id, networkId, validUntil: null },
-      select: { isProducer: true },
+      select: { isBuyer: true, isRegulator: true, isProducer: true },
     });
     return {
       network,
       manager,
-      member: memberships.length > 0,
+      // A candidate alone (no role yet) is not a member (ADR 0008, section 8).
+      member: memberships.some(
+        (m) => m.isBuyer || m.isRegulator || m.isProducer,
+      ),
       producer: memberships.some((m) => m.isProducer),
     };
   }

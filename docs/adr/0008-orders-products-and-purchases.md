@@ -122,7 +122,7 @@ On garde `JournalEntry` de l'ADR 0005 §8 (aucune donnée personnelle dans `deta
 - Format exact des exports Excel et PDF (G11, G12) et choix de leurs bibliothèques : tâche P18 (#170), avec la même règle (pur JavaScript, peu de dépendances).
 - E-mails (C15, G16) : P26 (#183), après le choix du SMTP.
 - Recherche de réseau (T5) : P30 (#190).
-- Liste des réseaux où l'on est producteur (P1) : `GET /network/page/:page?scope=manage` de l'ADR 0005 inclut, à P10, les réseaux où l'appelant a `isProducer` (changement de contrat noté dans P10).
+- Liste des réseaux où l'on est producteur (P1) : `GET /network/page/:page?scope=manage` de l'ADR 0005 inclut (fait en P10, `PermissionService.manageScope`), les réseaux où l'appelant a `isProducer` (changement de contrat noté dans P10).
 - Route de lecture du journal (A7) : P24, admin national seulement.
 
 ## Contrat d'API

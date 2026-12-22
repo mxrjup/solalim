@@ -46,12 +46,19 @@ describe('NetworkController (HTTP)', () => {
         undefined,
         undefined,
         undefined,
+        undefined,
       );
     });
 
     it('filters by region code and refuses another query', async () => {
       await http().get('/network/page/1?region=76').expect(200);
-      expect(service.list).toHaveBeenCalledWith(1, undefined, '76', undefined);
+      expect(service.list).toHaveBeenCalledWith(
+        1,
+        undefined,
+        '76',
+        undefined,
+        undefined,
+      );
       await http().get('/network/page/1?region=abc').expect(400);
       await http().get('/network/page/1?other=1').expect(400);
     });
@@ -63,10 +70,23 @@ describe('NetworkController (HTTP)', () => {
         undefined,
         undefined,
         'hérault',
+        undefined,
       );
       await http()
         .get(`/network/page/1?q=${'a'.repeat(101)}`)
         .expect(400);
+    });
+
+    it('passes scope=manage and refuses another scope', async () => {
+      await http().get('/network/page/1?scope=manage').expect(200);
+      expect(service.list).toHaveBeenLastCalledWith(
+        1,
+        undefined,
+        undefined,
+        undefined,
+        'manage',
+      );
+      await http().get('/network/page/1?scope=all').expect(400);
     });
 
     it('rejects page 0 and a non numeric page', async () => {

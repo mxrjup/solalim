@@ -4,6 +4,7 @@ import {
   Injectable,
   Logger,
   NotFoundException,
+  UnauthorizedException,
 } from '@nestjs/common';
 import { Network, Prisma } from '../../generated/prisma/client';
 import type { AuthUser } from '../auth/auth.types';
@@ -64,10 +65,14 @@ export class NetworkService {
     user?: AuthUser,
     region?: string,
     q?: string,
+    scope?: 'manage',
   ): Promise<NetworkPageDto> {
+    if (scope && !user) throw new UnauthorizedException();
     const where: Prisma.NetworkWhereInput = {
       AND: [
-        this.permissions.networkScope(user),
+        scope && user
+          ? this.permissions.manageScope(user)
+          : this.permissions.networkScope(user),
         region ? { commune: { region: { code: region } } } : {},
       ],
     };

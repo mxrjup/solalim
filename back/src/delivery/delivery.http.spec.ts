@@ -18,7 +18,14 @@ describe('Delivery routes (HTTP, real guards)', () => {
   let app: INestApplication<App>;
   let parity = true;
   /** What the account is in network 2: referent, and the roles of its current membership (none = not a member). */
-  let is: { referent: boolean; memberships: { isProducer: boolean }[] };
+  let is: {
+    referent: boolean;
+    memberships: {
+      isProducer: boolean;
+      isBuyer?: boolean;
+      isCandidate?: boolean;
+    }[];
+  };
   const prisma = {
     network: { findFirst: jest.fn() },
     delivery: {
@@ -128,7 +135,10 @@ describe('Delivery routes (HTTP, real guards)', () => {
       .set('Origin', 'http://localhost')
       .send(payload);
   const producer = () => (is.memberships = [{ isProducer: true }]);
-  const buyer = () => (is.memberships = [{ isProducer: false }]);
+  const buyer = () => (is.memberships = [{ isProducer: false, isBuyer: true }]);
+  /** A pending candidacy: a current membership with no role yet. */
+  const candidate = () =>
+    (is.memberships = [{ isProducer: false, isCandidate: true }]);
   const logged = (action: string, details?: object) =>
     expect(prisma.journalEntry.create).toHaveBeenCalledWith({
       data: {
@@ -206,6 +216,12 @@ describe('Delivery routes (HTTP, real guards)', () => {
       await call('get', '/delivery/5', 'NATIONAL_ADMIN').expect(404);
     });
 
+    it('answers 404 to a candidate who is not accepted yet (list and detail)', async () => {
+      candidate();
+      await call('get', '/network/2/delivery').expect(404);
+      await call('get', '/delivery/5').expect(404);
+    });
+
     it('hides a state A delivery from a buyer and from another producer', async () => {
       prisma.delivery.findUnique.mockResolvedValue({
         ...row,
@@ -240,6 +256,24 @@ describe('Delivery routes (HTTP, real guards)', () => {
   });
 
   describe('create', () => {
+    it('names the delivery after the month in Paris, not in UTC', async () => {
+      jest.useFakeTimers({
+        now: new Date('2027-01-31T23:30:00Z'),
+        advanceTimers: true,
+      });
+      try {
+        await call('post', '/network/2/delivery', 'NATIONAL_ADMIN', {}).expect(
+          201,
+        );
+      } finally {
+        jest.useRealTimers();
+      }
+      const { data } = (
+        prisma.delivery.create.mock.calls[0] as [{ data: { name: string } }]
+      )[0];
+      expect(data.name).toBe('Février 2027');
+    });
+
     it('names the delivery after the month by default, and journals it', async () => {
       await call('post', '/network/2/delivery', 'NATIONAL_ADMIN', {}).expect(
         201,
@@ -274,6 +308,8 @@ describe('Delivery routes (HTTP, real guards)', () => {
       buyer();
       await call('post', '/network/2/delivery', 'NONE', {}).expect(403);
       is.memberships = [];
+      await call('post', '/network/2/delivery', 'NONE', {}).expect(404);
+      candidate();
       await call('post', '/network/2/delivery', 'NONE', {}).expect(404);
       expect(prisma.delivery.create).not.toHaveBeenCalled();
     });
@@ -399,6 +435,26 @@ describe('Delivery routes (HTTP, real guards)', () => {
       await call('delete', '/delivery/5', 'NONE').expect(204);
     });
 
+    it('does not check a producer link that does not change (G7)', async () => {
+      // The linked producer lost the role: a form that sends every field still renames the delivery.
+      prisma.networkMembership.count.mockResolvedValue(0);
+      await call('put', '/delivery/5', 'NATIONAL_ADMIN', {
+        ...edit,
+        producerId: 7,
+      }).expect(200);
+      const { data } = (
+        prisma.delivery.update.mock.calls[0] as [
+          { data: { producerId?: number } },
+        ]
+      )[0];
+      expect(data.producerId).toBeUndefined();
+      // A new link is still checked.
+      await call('put', '/delivery/5', 'NATIONAL_ADMIN', {
+        ...edit,
+        producerId: 8,
+      }).expect(400);
+    });
+
     it('lets the linked producer change it in state A and C, but not once a producer no more', async () => {
       producer();
       for (const state of ['PREPARATION', 'ADMINS']) {
@@ -490,7 +546,12 @@ describe('Delivery routes (HTTP, real guards)', () => {
       await go('PREPARATION', 'NATIONAL_ADMIN').expect(200);
       expect(update()).toHaveBeenCalledWith(
         expect.objectContaining({
-          where: { id: 5, state: 'TERMINATED', producerId: 7 },
+          where: {
+            id: 5,
+            state: 'TERMINATED',
+            producerId: 7,
+            freezeDate: row.freezeDate,
+          },
           data: { state: 'PREPARATION' },
         }),
       );
@@ -506,13 +567,20 @@ describe('Delivery routes (HTTP, real guards)', () => {
         ...row,
         freezeDate: null,
       });
-      await go('FROZEN', 'NATIONAL_ADMIN').expect(200);
+      // 00:30 on 11 January in Paris, still the 10th in UTC.
+      jest.useFakeTimers({
+        now: new Date('2027-01-10T23:30:00Z'),
+        advanceTimers: true,
+      });
+      try {
+        await go('FROZEN', 'NATIONAL_ADMIN').expect(200);
+      } finally {
+        jest.useRealTimers();
+      }
       const { data } = (
         update().mock.calls[0] as [{ data: { freezeDate: Date } }]
       )[0];
-      expect(data.freezeDate.toISOString().slice(0, 10)).toMatch(
-        /^\d{4}-\d{2}-\d{2}$/,
-      );
+      expect(data.freezeDate.toISOString().slice(0, 10)).toBe('2027-01-11');
       prisma.delivery.findUnique.mockResolvedValue(row);
       update().mockClear();
       await go('FROZEN', 'NATIONAL_ADMIN').expect(200);

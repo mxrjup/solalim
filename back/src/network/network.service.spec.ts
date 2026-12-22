@@ -4,6 +4,7 @@ import {
   ForbiddenException,
   Logger,
   NotFoundException,
+  UnauthorizedException,
 } from '@nestjs/common';
 import { imageFile } from 'test/images';
 import { Network, Prisma } from '../../generated/prisma/client';
@@ -83,6 +84,7 @@ function setup() {
     networkScope: jest.fn().mockReturnValue(scope),
     assertManagesUsers: jest.fn(),
     managedNetworks: jest.fn().mockReturnValue({ managed: true }),
+    manageScope: jest.fn().mockReturnValue({ manage: true }),
   };
   const service = new NetworkService(
     { network, commune } as unknown as PrismaService,
@@ -132,6 +134,21 @@ describe('NetworkService', () => {
           where: { AND: [scope, { commune: { region: { code: '76' } } }] },
         }),
       );
+    });
+
+    it('lists only what the account manages or produces for with scope=manage, and needs a session', async () => {
+      const { service, network, permissions } = setup();
+      network.findMany.mockResolvedValue([]);
+
+      await service.list(1, user, undefined, undefined, 'manage');
+
+      expect(permissions.manageScope).toHaveBeenCalledWith(user);
+      expect(network.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({ where: { AND: [{ manage: true }, {}] } }),
+      );
+      await expect(
+        service.list(1, undefined, undefined, undefined, 'manage'),
+      ).rejects.toBeInstanceOf(UnauthorizedException);
     });
 
     it('searches every word in name, short description, commune and department, ignoring accents', async () => {
