@@ -175,7 +175,7 @@
               ? ''
               : 'Chargement des commandes...'
             : others.length
-              ? `Commandes de ${network.name}, page ${page}.`
+              ? `Commandes de ${network.name}.`
               : 'Aucune autre commande sur cette page.'
         }}
       </p>
