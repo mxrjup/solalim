@@ -38,6 +38,8 @@ describe('Candidacy routes (HTTP, real guards)', () => {
     $transaction: jest.fn(),
   };
   const mail = { send: jest.fn(), link: (p: string) => `https://app.test${p}` };
+  // The e-mail is sent after the answer, without being awaited.
+  const sent = () => new Promise((resolve) => setImmediate(resolve));
   const at = new Date('2027-01-01T00:00:00Z');
   const row = (roles: object = {}) => ({
     id: 40,
@@ -167,8 +169,11 @@ describe('Candidacy routes (HTTP, real guards)', () => {
       ]);
     });
 
-    it('makes a buyer at once when the network validates by itself and the account was accepted elsewhere', async () => {
-      prisma.network.findUnique.mockResolvedValue({ autoValidate: true });
+    it('makes a buyer at once when the network validates by itself and the account was accepted elsewhere, and says so by e-mail (C2)', async () => {
+      prisma.network.findUnique.mockResolvedValue({
+        autoValidate: true,
+        name: 'Lac et montagne',
+      });
       prisma.networkMembership.count.mockResolvedValue(1);
       const res = await call('post', '/network/2/candidacy', 'NONE').expect(
         200,
@@ -185,6 +190,14 @@ describe('Candidacy routes (HTTP, real guards)', () => {
           networkId: { not: 2 },
         },
       });
+      await sent();
+      expect(mail.send).toHaveBeenCalledTimes(1);
+      expect(mail.send).toHaveBeenCalledWith(
+        expect.objectContaining({
+          to: 'tom@example.org',
+          subject: 'Candidature acceptée',
+        }),
+      );
     });
 
     it('keeps a candidacy when the account was never accepted elsewhere', async () => {
@@ -193,6 +206,8 @@ describe('Candidacy routes (HTTP, real guards)', () => {
         200,
       );
       expect(res.body).toEqual({ status: 'CANDIDATE' });
+      await sent();
+      expect(mail.send).not.toHaveBeenCalled();
     });
 
     it('reads the automatic validation inside the transaction: switched off meanwhile, a candidate only', async () => {
@@ -377,9 +392,6 @@ describe('Candidacy routes (HTTP, real guards)', () => {
       expect(prisma.networkMembership.create).not.toHaveBeenCalled();
     });
 
-    // The e-mail is sent after the answer, without being awaited.
-    const sent = () => new Promise((resolve) => setImmediate(resolve));
-
     it('tells the candidate the answer by e-mail (C15), on one line', async () => {
       prisma.network.findUnique.mockResolvedValue({
         autoValidate: false,
@@ -394,7 +406,7 @@ describe('Candidacy routes (HTTP, real guards)', () => {
       expect(mail.send).toHaveBeenCalledWith({
         to: 'tom@example.org',
         subject: 'Candidature acceptée',
-        text: 'Bonjour Tom,\n\nVotre candidature au réseau « Lac et montagne » est acceptée. Vous pouvez maintenant commander.\n\nhttps://app.test/network/2',
+        text: 'Bonjour,\n\nVotre candidature au réseau « Lac et montagne » est acceptée. Vous pouvez maintenant commander.\n\nhttps://app.test/network/2',
       });
       mail.send.mockClear();
       await answer('NATIONAL_ADMIN', false).expect(204);

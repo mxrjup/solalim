@@ -42,6 +42,11 @@ describe('MailService', () => {
     expect(await make({ SMTP_HOST: undefined }).send(mail)).toBe(false);
   });
 
+  it('says whether it can send', () => {
+    expect(make().enabled).toBe(true);
+    expect(make({ SMTP_HOST: undefined }).enabled).toBe(false);
+  });
+
   it('builds an absolute link', () => {
     expect(make().link('/network/2')).toBe('https://solalim.example/network/2');
   });

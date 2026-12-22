@@ -30,14 +30,14 @@ export class CandidacyService {
 
   /**
    * C2. Becomes a candidate. If the network validates by itself and the account was accepted in
-   * another network before, it becomes a buyer at once (no e-mail before P26).
+   * another network before, it becomes a buyer at once, and the e-mail of the answer leaves at once (C2, C15).
    */
   async apply(
     caller: AuthUser,
     networkId: number,
   ): Promise<CandidacyStatusDto> {
     await this.visible(caller, networkId);
-    return this.write(() =>
+    const result = await this.write(() =>
       this.prisma.$transaction(async (tx) => {
         const current = await this.current(tx, networkId, caller.id);
         if (current?.isBuyer)
@@ -79,6 +79,8 @@ export class CandidacyService {
         };
       }),
     );
+    if (result.status === 'MEMBER') this.notify(networkId, caller.id, true);
+    return result;
   }
 
   /** C3. Withdraws a pending candidacy: 404 if there is none. Allowed on a network that became hidden: one can always take back one's own data. */
@@ -179,7 +181,11 @@ export class CandidacyService {
       (c) => !!c?.isCandidate,
       'No pending candidacy',
     );
-    // Not awaited: a slow mail server must not hold the answer of the manager, and a failure must not turn it into a 500.
+    this.notify(networkId, userId, accept);
+  }
+
+  /** Not awaited: a slow mail server must not hold the answer, and a failure must not turn it into a 500. */
+  private notify(networkId: number, userId: number, accept: boolean): void {
     void this.tellAnswer(networkId, userId, accept).catch((error: unknown) =>
       this.logger.error(
         `C15 e-mail failed: ${error instanceof Error ? error.message : 'unknown error'}`,
@@ -196,7 +202,7 @@ export class CandidacyService {
     const [user, network] = await Promise.all([
       this.prisma.user.findUnique({
         where: { id: userId },
-        select: { email: true, firstName: true },
+        select: { email: true },
       }),
       this.prisma.network.findUnique({
         where: { id: networkId },
@@ -208,7 +214,8 @@ export class CandidacyService {
       to: user.email,
       subject: accept ? 'Candidature acceptée' : 'Candidature refusée',
       text: [
-        `Bonjour ${oneLine(user.firstName)},`,
+        // No first name: the account may be one made with another person's address (not verified).
+        'Bonjour,',
         '',
         accept
           ? `Votre candidature au réseau « ${oneLine(network.name)} » est acceptée. Vous pouvez maintenant commander.`

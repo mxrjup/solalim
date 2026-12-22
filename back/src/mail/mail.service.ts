@@ -48,6 +48,11 @@ export class MailService {
       : null;
   }
 
+  /** False without SMTP_HOST: nothing leaves (ADR 0009, point 3). */
+  get enabled(): boolean {
+    return this.transport !== null;
+  }
+
   /** Absolute address of a page of the app, for a link in an e-mail. */
   link(path: string): string {
     return `${this.origin}${path}`;
@@ -56,7 +61,8 @@ export class MailService {
   /** True when the server accepted the e-mail. Logs the failure (without the text) and returns false otherwise. */
   async send({ to, subject, text }: Mail): Promise<boolean> {
     if (!this.transport) {
-      this.logger.warn(`E-mail not sent (no SMTP server set): "${subject}"`);
+      // Never the subject: it may carry names or amounts (ADR 0009).
+      this.logger.warn('E-mail not sent (no SMTP server set)');
       return false;
     }
     try {
@@ -69,7 +75,7 @@ export class MailService {
       return true;
     } catch (error) {
       this.logger.error(
-        `E-mail "${subject}" failed: ${error instanceof Error ? error.message : 'unknown error'}`,
+        `E-mail failed: ${error instanceof Error ? error.message : 'unknown error'}`,
       );
       return false;
     }
