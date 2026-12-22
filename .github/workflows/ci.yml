@@ -105,11 +105,18 @@ jobs:
       - run: docker compose -f docker-compose.dev.yml config -q
       - run: docker compose -f docker-compose.yml build
 
+  # Two stacks: parity flag on (all screens) and off (the MVP as delivered, issue #392).
   e2e:
+    name: e2e (parity ${{ matrix.parity }})
     runs-on: ubuntu-latest
     timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        parity: ['true', 'false']
     env:
       E2E_BASE_URL: http://localhost:8080
+      E2E_PARITY: ${{ matrix.parity }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -123,8 +130,9 @@ jobs:
         run: |
           cp .env.example .env
           sed -i 's|^HTTP_PORT=.*|HTTP_PORT=8080|; s|^APP_ORIGIN=.*|APP_ORIGIN=http://localhost:8080|' .env
-          # Parity screens on, so that parity.e2e.ts tests them (issue #305).
-          sed -i 's|^FEATURE_PARITE=.*|FEATURE_PARITE=true|; s|^VITE_FEATURE_PARITE=.*|VITE_FEATURE_PARITE=true|' .env
+          # Parity on: parity.e2e.ts tests the screens (issue #305). Off: the MVP as delivered, only the MVP tests
+          # and parity-off.e2e.ts run (issue #392). The two lines hold the matrix value, never a user input.
+          sed -i "s|^FEATURE_PARITE=.*|FEATURE_PARITE=${E2E_PARITY}|; s|^VITE_FEATURE_PARITE=.*|VITE_FEATURE_PARITE=${E2E_PARITY}|" .env
       - name: Start the stack (nginx, back, database, storage)
         run: docker compose up -d --build --wait --wait-timeout 300
       # The back image applies the migrations when it starts. The seed refuses production, so it runs with NODE_ENV=test.
