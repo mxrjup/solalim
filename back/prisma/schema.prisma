@@ -74,6 +74,7 @@ model User {
   deliveries                 Delivery[]
   messages                   Message[]
   producerProfile            ProducerProfile?
+  purchases                  Purchase[]
 }
 
 model Session {
@@ -258,8 +259,26 @@ model Product {
   /// Clé MinIO, comme Network.imageKey. Une copie peut partager la clé.
   imageKey        String?
   position        Int
+  purchases       Purchase[]
 
   @@index([deliveryId, position])
+}
+
+/// Achat d'un membre : une quantité d'un produit (ADR 0008, section 4). Un seul par produit et par membre.
+model Purchase {
+  id        Int      @id @default(autoincrement())
+  productId Int
+  product   Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  /// Effacement RGPD d'un compte : ses achats partent avec lui.
+  userId    Int
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// Multiple du quantum du produit, au-dessus de 0 (une quantité à 0 supprime l'achat).
+  quantity  Decimal  @db.Decimal(10, 3)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([productId, userId])
+  @@index([userId])
 }
 
 /// Journal des actions. Aucune donnée personnelle dans details : une personne n'apparaît que dans

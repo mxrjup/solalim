@@ -37,6 +37,13 @@ describe('Product routes (HTTP, real guards)', () => {
     commune: { count: jest.fn() },
     producerProfile: { count: jest.fn() },
     journalEntry: { create: jest.fn() },
+    purchase: {
+      groupBy: jest.fn(),
+      count: jest.fn(),
+      findMany: jest.fn(),
+      update: jest.fn(),
+      delete: jest.fn(),
+    },
     $queryRaw: jest.fn(),
     $transaction: jest.fn(),
   };
@@ -145,6 +152,9 @@ describe('Product routes (HTTP, real guards)', () => {
     );
     prisma.commune.count.mockResolvedValue(0);
     prisma.$queryRaw.mockResolvedValue([{ id: 5 }]);
+    prisma.purchase.groupBy.mockResolvedValue([]);
+    prisma.purchase.count.mockResolvedValue(0);
+    prisma.purchase.findMany.mockResolvedValue([]);
     prisma.delivery.findUnique.mockResolvedValue(delivery);
     prisma.product.findUnique.mockResolvedValue({
       deliveryId: 5,
@@ -341,6 +351,94 @@ describe('Product routes (HTTP, real guards)', () => {
       journal();
     });
 
+    it('subtracts what is ordered from the quota', async () => {
+      is.referent = true;
+      prisma.purchase.groupBy.mockResolvedValue([
+        { productId: 11, _sum: { quantity: new Prisma.Decimal('4.5') } },
+      ]);
+      const res = await call('put', '/product/11', 'NONE', {
+        name: 'Poires',
+      }).expect(200);
+      expect((res.body as { remaining: string }).remaining).toBe('7.500');
+    });
+
+    it('reduces the most recent purchases when the quota goes below the total, and journals each change (C7)', async () => {
+      is.referent = true;
+      prisma.product.update.mockResolvedValue({
+        ...row,
+        quota: new Prisma.Decimal('3'),
+        quantum: new Prisma.Decimal('1'),
+      });
+      // Newest first: 2 + 2 + 2 ordered, quota 3.
+      prisma.purchase.findMany.mockResolvedValue([
+        { id: 3, userId: 30, quantity: new Prisma.Decimal('2') },
+        { id: 2, userId: 20, quantity: new Prisma.Decimal('2') },
+        { id: 1, userId: 10, quantity: new Prisma.Decimal('2') },
+      ]);
+      await call('put', '/product/11', 'NONE', { quota: 3 }).expect(200);
+      expect(prisma.purchase.delete).toHaveBeenCalledWith({ where: { id: 3 } });
+      expect(prisma.purchase.update).toHaveBeenCalledWith({
+        where: { id: 2 },
+        data: { quantity: new Prisma.Decimal('1') },
+      });
+      expect(prisma.purchase.delete).toHaveBeenCalledTimes(1);
+      expect(prisma.purchase.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          orderBy: [{ updatedAt: 'desc' }, { id: 'desc' }],
+        }),
+      );
+      expect(prisma.journalEntry.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({
+          targetId: 20,
+          details: {
+            deliveryId: 5,
+            productId: 11,
+            from: '2.000',
+            to: '1.000',
+          },
+        }) as unknown,
+      });
+      expect(prisma.journalEntry.create).toHaveBeenCalledWith({
+        data: {
+          action: 'PURCHASE_REDUCED',
+          authorId: 7,
+          targetType: 'User',
+          targetId: 30,
+          details: {
+            deliveryId: 5,
+            productId: 11,
+            from: '2.000',
+            to: '0.000',
+          },
+        },
+      });
+    });
+
+    it('keeps the quantum while the product has purchases, and lets it change without', async () => {
+      is.referent = true;
+      prisma.product.findUnique.mockResolvedValue({
+        deliveryId: 5,
+        imageKey: 'a.png',
+        unit: '500g',
+        quantum: new Prisma.Decimal('0.5'),
+      });
+      // The same value again (the screen sends the whole form): no check.
+      prisma.purchase.count.mockResolvedValue(2);
+      await call('put', '/product/11', 'NONE', { quantum: '0,5' }).expect(200);
+      const res = await call('put', '/product/11', 'NONE', {
+        quantum: 1,
+      }).expect(409);
+      expect((res.body as { code: string }).code).toBe('PRODUCT_HAS_PURCHASES');
+      prisma.purchase.count.mockResolvedValue(0);
+      await call('put', '/product/11', 'NONE', { quantum: 1 }).expect(200);
+    });
+
+    it('leaves the purchases alone when the quota is not in the request', async () => {
+      is.referent = true;
+      await call('put', '/product/11', 'NONE', { name: 'Poires' }).expect(200);
+      expect(prisma.purchase.findMany).not.toHaveBeenCalled();
+    });
+
     it('answers 404 for an unknown product, 403 for a stranger, 409 once frozen or changed meanwhile', async () => {
       is.referent = true;
       prisma.product.findUnique.mockResolvedValue(null);
@@ -452,6 +550,15 @@ describe('Product routes (HTTP, real guards)', () => {
       });
       journal();
       expect(minio.remove).toHaveBeenCalledWith('a.png');
+    });
+
+    it('refuses a product that has purchases (409 PRODUCT_HAS_PURCHASES)', async () => {
+      is.referent = true;
+      prisma.purchase.count.mockResolvedValue(2);
+      const res = await call('delete', '/product/11', 'NONE').expect(409);
+      expect((res.body as { code: string }).code).toBe('PRODUCT_HAS_PURCHASES');
+      expect(prisma.product.delete).not.toHaveBeenCalled();
+      expect(minio.remove).not.toHaveBeenCalled();
     });
 
     it('keeps the image a copy or a network still uses', async () => {

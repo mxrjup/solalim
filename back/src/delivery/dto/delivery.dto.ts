@@ -121,7 +121,7 @@ export interface DeliveryDto {
   /** AAAA-MM-JJ. */
   freezeDate: string | null;
   distributionDate: string | null;
-  /** Always 0 until the purchases exist (P15, #167). */
+  /** The purchases of the delivery (a delivery with some is not deleted). */
   purchaseCount: number;
 }
 

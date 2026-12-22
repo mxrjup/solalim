@@ -16,6 +16,9 @@ import { DeliveryService } from './delivery.service';
 import { ProductService } from './product.service';
 
 /** Real controller, services and guards; the account comes from headers. */
+/** The filter of a delivery with no purchase (ADR 0008, section 2). */
+const NO_PURCHASE = { none: { purchases: { some: {} } } };
+
 describe('Delivery routes (HTTP, real guards)', () => {
   let app: INestApplication<App>;
   let parity = true;
@@ -44,6 +47,7 @@ describe('Delivery routes (HTTP, real guards)', () => {
     commune: { count: jest.fn() },
     journalEntry: { create: jest.fn() },
     $transaction: jest.fn(),
+    purchase: { groupBy: jest.fn() },
     $queryRaw: jest.fn(),
   };
   const row = {
@@ -112,6 +116,9 @@ describe('Delivery routes (HTTP, real guards)', () => {
     prisma.$transaction.mockImplementation((work: (tx: unknown) => unknown) =>
       work(prisma),
     );
+    // No purchase: the count of purchases and the row lock answer nothing.
+    prisma.$queryRaw.mockResolvedValue([]);
+    prisma.purchase.groupBy.mockResolvedValue([]);
     prisma.network.findFirst.mockResolvedValue({
       id: 2,
       communeId: 9,
@@ -269,6 +276,14 @@ describe('Delivery routes (HTTP, real guards)', () => {
       candidate();
       await call('get', '/network/2/delivery').expect(404);
       await call('get', '/delivery/5').expect(404);
+    });
+
+    it('gives the number of purchases of a delivery', async () => {
+      prisma.$queryRaw.mockResolvedValue([{ deliveryId: 5, count: BigInt(3) }]);
+      const res = await call('get', '/delivery/5', 'NATIONAL_ADMIN').expect(
+        200,
+      );
+      expect((res.body as { purchaseCount: number }).purchaseCount).toBe(3);
     });
 
     it('hides a state A delivery from a buyer and from another producer', async () => {
@@ -799,6 +814,18 @@ describe('Delivery routes (HTTP, real guards)', () => {
   });
 
   describe('delete', () => {
+    it('refuses a delivery that has purchases, after locking its row (409 DELIVERY_NOT_EMPTY)', async () => {
+      prisma.$queryRaw
+        .mockResolvedValueOnce([{ id: 5 }])
+        .mockResolvedValueOnce([{ deliveryId: 5, count: BigInt(2) }]);
+      const res = await call('delete', '/delivery/5', 'NATIONAL_ADMIN').expect(
+        409,
+      );
+      expect((res.body as { code: string }).code).toBe('DELIVERY_NOT_EMPTY');
+      expect(prisma.delivery.delete).not.toHaveBeenCalled();
+      expect(prisma.journalEntry.create).not.toHaveBeenCalled();
+    });
+
     it('lets a manager and the linked producer delete, with a journal line', async () => {
       await call('delete', '/delivery/5', 'NATIONAL_ADMIN').expect(204);
       expect(prisma.delivery.delete).toHaveBeenCalledWith({
@@ -832,12 +859,17 @@ describe('Delivery routes (HTTP, real guards)', () => {
         .expect(200)
         .expect({ deleted: 2 });
       expect(prisma.delivery.findMany).toHaveBeenCalledWith({
-        where: { networkId: 2, state: 'TERMINATED' },
+        where: { networkId: 2, state: 'TERMINATED', products: NO_PURCHASE },
         select: { id: true },
       });
       expect(prisma.delivery.deleteMany).toHaveBeenCalledTimes(2);
       expect(prisma.delivery.deleteMany).toHaveBeenCalledWith({
-        where: { AND: [{ networkId: 2, state: 'TERMINATED' }, { id: 5 }] },
+        where: {
+          AND: [
+            { networkId: 2, state: 'TERMINATED', products: NO_PURCHASE },
+            { id: 5 },
+          ],
+        },
       });
       logged('DELIVERY_DELETED');
       expect(prisma.journalEntry.create).toHaveBeenCalledTimes(2);
@@ -868,7 +900,12 @@ describe('Delivery routes (HTTP, real guards)', () => {
         .expect(200)
         .expect({ deleted: 1 });
       expect(prisma.delivery.findMany).toHaveBeenCalledWith({
-        where: { networkId: 2, state: 'TERMINATED', producerId: 7 },
+        where: {
+          networkId: 2,
+          state: 'TERMINATED',
+          producerId: 7,
+          products: NO_PURCHASE,
+        },
         select: { id: true },
       });
     });

@@ -16,6 +16,7 @@ import type {
   ProductRequestDto,
 } from './dto/product.dto';
 import { normalizeUnit } from './normalize-unit';
+import { reduceToQuota } from './purchase-quota';
 
 const select = {
   id: true,
@@ -40,6 +41,8 @@ const MAX_PRODUCTS = 500;
 
 const fixed = (value: Prisma.Decimal | null) =>
   value === null ? null : value.toFixed(3);
+
+const NOTHING = new Prisma.Decimal(0);
 
 /** `null` and `undefined` pass; a text becomes a Decimal. */
 function decimal(value: string): Prisma.Decimal;
@@ -69,7 +72,20 @@ export class ProductService {
     private readonly minio: MinioService,
   ) {}
 
-  private toDto = (row: Row): ProductDto => ({
+  /** What is ordered of each product: the sum of its purchases. */
+  private async bought(
+    db: Pick<PrismaService, 'purchase'>,
+    ids: number[],
+  ): Promise<Map<number, Prisma.Decimal>> {
+    const sums = await db.purchase.groupBy({
+      by: ['productId'],
+      where: { productId: { in: ids } },
+      _sum: { quantity: true },
+    });
+    return new Map(sums.map((r) => [r.productId, r._sum.quantity ?? NOTHING]));
+  }
+
+  private toDto = (row: Row, bought: Prisma.Decimal = NOTHING): ProductDto => ({
     id: row.id,
     name: row.name,
     priceCents: row.priceCents,
@@ -81,8 +97,10 @@ export class ProductService {
     description: row.description,
     imageUrl: row.imageKey ? this.minio.publicUrl(row.imageKey) : null,
     position: row.position,
-    // shortcut: no purchase exists yet; P15 (#167) subtracts what is ordered.
-    remaining: fixed(row.quota),
+    remaining:
+      row.quota === null
+        ? null
+        : fixed(Prisma.Decimal.max(row.quota.minus(bought), NOTHING)),
   });
 
   /** For `GET /delivery/:id`: the products, in their order. The caller already saw the delivery. */
@@ -92,7 +110,11 @@ export class ProductService {
       select,
       orderBy: [{ position: 'asc' }, { id: 'asc' }],
     });
-    return rows.map(this.toDto);
+    const bought = await this.bought(
+      this.prisma,
+      rows.map((r) => r.id),
+    );
+    return rows.map((row) => this.toDto(row, bought.get(row.id)));
   }
 
   async create(
@@ -217,6 +239,24 @@ export class ProductService {
     const { deliveryId } = await this.writableProduct(user, id);
     const data = this.fields(dto);
     return this.write(deliveryId, user, async (tx) => {
+      // Purchases are multiples of the quantum: it does not change under them.
+      if (data.quantum !== undefined) {
+        const current = await tx.product.findUnique({
+          where: { id },
+          select: { quantum: true },
+        });
+        if (
+          current &&
+          !current.quantum.eq(data.quantum) &&
+          (await tx.purchase.count({ where: { productId: id } }))
+        )
+          throw coded(
+            409,
+            'The quantum cannot change while the product has purchases',
+            'Conflict',
+            'PRODUCT_HAS_PURCHASES',
+          );
+      }
       // A unit that changes brings its own weight (null when it has none); the same unit leaves a weight typed by hand alone. A weight that is sent wins.
       if (dto.unit !== undefined && data.unitWeight === undefined) {
         const current = await tx.product.findUnique({
@@ -226,21 +266,69 @@ export class ProductService {
         if (current && current.unit !== data.unit)
           data.unitWeight = weightOfUnit(dto.unit) ?? null;
       }
-      return this.toDto(
-        await tx.product.update({
-          // `write` locks the delivery and checks its state: a freeze meanwhile makes this a 409.
-          where: { id },
-          data,
-          select,
-        }),
-      );
+      const updated = await tx.product.update({
+        // `write` locks the delivery and checks its state: a freeze meanwhile makes this a 409.
+        where: { id },
+        data,
+        select,
+      });
+      if (dto.quota !== undefined && updated.quota !== null)
+        await this.reduceToQuota(tx, user, deliveryId, updated.quota, updated);
+      return this.toDto(updated, (await this.bought(tx, [id])).get(id));
     });
+  }
+
+  /**
+   * A quota below the total ordered: the most recent purchases are reduced, then removed (C7, `set_limit` of the
+   * current app). Each change is journaled. The delivery row is locked by `write`, as in every purchase write.
+   */
+  private async reduceToQuota(
+    tx: Prisma.TransactionClient,
+    user: AuthUser,
+    deliveryId: number,
+    quota: Prisma.Decimal,
+    product: { id: number; quantum: Prisma.Decimal },
+  ) {
+    const purchases = await tx.purchase.findMany({
+      where: { productId: product.id },
+      orderBy: [{ updatedAt: 'desc' }, { id: 'desc' }],
+      select: { id: true, userId: true, quantity: true },
+    });
+    for (const c of reduceToQuota(purchases, quota, product.quantum)) {
+      if (c.to.isZero()) await tx.purchase.delete({ where: { id: c.id } });
+      else
+        await tx.purchase.update({
+          where: { id: c.id },
+          data: { quantity: c.to },
+        });
+      await tx.journalEntry.create({
+        data: {
+          action: 'PURCHASE_REDUCED',
+          authorId: user.id,
+          targetType: 'User',
+          targetId: c.userId,
+          details: {
+            deliveryId,
+            productId: product.id,
+            from: c.from.toFixed(3),
+            to: c.to.toFixed(3),
+          },
+        },
+      });
+    }
   }
 
   async delete(user: AuthUser, id: number): Promise<void> {
     const { deliveryId, imageKey } = await this.writableProduct(user, id);
-    // shortcut: no purchase exists yet; P15 (#167) refuses the delete with 409 PRODUCT_HAS_PURCHASES.
     await this.write(deliveryId, user, async (tx) => {
+      // `write` holds the delivery row: no purchase can be written until this ends.
+      if (await tx.purchase.count({ where: { productId: id } }))
+        throw coded(
+          409,
+          'The product has purchases: remove them first',
+          'Conflict',
+          'PRODUCT_HAS_PURCHASES',
+        );
       await tx.product.delete({ where: { id } });
     });
     if (imageKey) await this.removeImage(imageKey);
@@ -291,6 +379,7 @@ export class ProductService {
             data: { imageKey },
             select,
           }),
+          (await this.bought(tx, [id])).get(id),
         ),
       );
     } catch (error) {
