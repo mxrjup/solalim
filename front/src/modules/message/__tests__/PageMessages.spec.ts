@@ -209,6 +209,27 @@ describe('PageMessages', () => {
     expect(wrapper.find('form h2').text()).toBe('Écrire un message')
   })
 
+  it('keeps a late answer out of the page opened meanwhile, and old errors out of a new form', async () => {
+    let answer!: (m: MessageDto) => void
+    vi.mocked(messageApi.create).mockReturnValue(new Promise((resolve) => (answer = resolve)))
+    const { wrapper, router, write } = await open('/network/2/messages', producer)
+    await write('Lent', 'Lent')
+    await router.push('/messages')
+    await flushPromises()
+    answer(message(8))
+    await flushPromises()
+    expect(wrapper.find('[role=status]').text()).toBe('')
+    expect(wrapper.text()).toContain('Aucun message.')
+
+    vi.mocked(messageApi.list).mockResolvedValue([message(1)])
+    await router.push('/network/2/messages')
+    await flushPromises()
+    await write(' ', ' ')
+    expect(wrapper.find('.field-error').exists()).toBe(true)
+    await wrapper.find('#modifier-1').trigger('click')
+    expect(wrapper.find('.field-error').exists()).toBe(false)
+  })
+
   it('says why the messages cannot be read, and tries again', async () => {
     vi.mocked(messageApi.list).mockRejectedValueOnce(axiosError(403))
     const { wrapper, button } = await open('/network/2/messages', user())
