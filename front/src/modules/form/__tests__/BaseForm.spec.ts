@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { defineComponent, h, ref } from 'vue'
 import BaseForm from '../BaseForm.vue'
@@ -24,21 +24,22 @@ describe('errorsByField', () => {
 
 function mountForm(message: string) {
   return mount(
-    defineComponent(() => () =>
-      h(
-        BaseForm,
-        {
-          title: 'Réseau',
-          action: async () => {
-            throw new Error(message)
+    defineComponent(
+      () => () =>
+        h(
+          BaseForm,
+          {
+            title: 'Réseau',
+            action: async () => {
+              throw new Error(message)
+            },
           },
-        },
-        () => [
-          h(ElementForm, { title: 'Nom', obligatory: true }),
-          h(ElementForm, { title: 'Description' }),
-          h(ElementForm, { title: 'Image (JPEG, PNG ou WebP, 5 Mo au plus)', type: 'file' }),
-        ],
-      ),
+          () => [
+            h(ElementForm, { title: 'Nom', obligatory: true }),
+            h(ElementForm, { title: 'Description' }),
+            h(ElementForm, { title: 'Image (JPEG, PNG ou WebP, 5 Mo au plus)', type: 'file' }),
+          ],
+        ),
     ),
   )
 }
@@ -49,6 +50,25 @@ describe('BaseForm', () => {
     expect(wrapper.find('h2').text()).toBe('Réseau')
     expect(wrapper.text()).toContain('Les champs marqués d’un astérisque (*) sont obligatoires.')
     expect(wrapper.find('label span[aria-hidden=true]').text()).toBe('*')
+  })
+
+  it('keeps the focus on the button, and sends once for two clicks (RGAA 12.8)', async () => {
+    let fail!: (e: Error) => void
+    const action = vi.fn(() => new Promise<void>((_, reject) => (fail = reject)))
+    const form = mount(BaseForm, { props: { title: 'Réseau', action }, attachTo: document.body })
+    const button = form.find<HTMLButtonElement>('button[type=submit]')
+    button.element.focus()
+    await form.find('form').trigger('submit')
+    await form.find('form').trigger('submit')
+    expect(action).toHaveBeenCalledTimes(1)
+    expect(button.element.disabled).toBe(false)
+
+    fail(new Error('Raté.'))
+    await flushPromises()
+    expect(form.find('[role=alert]').text()).toBe('Raté.')
+    expect(document.activeElement).toBe(button.element)
+    await form.find('form').trigger('submit')
+    expect(action).toHaveBeenCalledTimes(2)
   })
 
   it('links an error of the API to its field (RGAA 11.10)', async () => {
@@ -88,9 +108,12 @@ describe('PageSelector', () => {
 
   it('does not move a focus that is elsewhere', async () => {
     const hasNext = ref(true)
-    mount(defineComponent(() => () => h(PageSelector, { page: 2, hasNext: hasNext.value })), {
-      attachTo: document.body,
-    })
+    mount(
+      defineComponent(() => () => h(PageSelector, { page: 2, hasNext: hasNext.value })),
+      {
+        attachTo: document.body,
+      },
+    )
     const outside = document.createElement('input')
     document.body.append(outside)
     outside.focus()

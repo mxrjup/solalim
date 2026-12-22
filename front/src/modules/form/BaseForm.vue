@@ -11,14 +11,17 @@
   }>()
 
   const message = ref('')
-  const isSubmitting = ref(false)
+  // Not `disabled` on the button: the keyboard focus would be lost after an error (RGAA 12.8).
+  // A second click during the call is ignored.
+  let isSubmitting = false
   const fieldErrors = reactive(new Map<string, string>())
   provide(FIELD_ERRORS, fieldErrors)
 
   async function handleSubmit() {
+    if (isSubmitting) return
     message.value = ''
     fieldErrors.clear()
-    isSubmitting.value = true
+    isSubmitting = true
     try {
       await props.action()
     } catch (error: unknown) {
@@ -26,7 +29,7 @@
         error instanceof Error ? error.message : 'Une erreur est survenue lors de l’envoi.'
       for (const [field, text] of errorsByField(message.value)) fieldErrors.set(field, text)
     } finally {
-      isSubmitting.value = false
+      isSubmitting = false
     }
   }
 </script>
@@ -40,7 +43,7 @@
 
     <p v-if="note">{{ note }}</p>
     <p v-if="message" class="error-msg" role="alert">{{ message }}</p>
-    <button type="submit" :disabled="isSubmitting">{{ submitLabel || 'Envoyer' }}</button>
+    <button type="submit">{{ submitLabel || 'Envoyer' }}</button>
   </form>
 </template>
 
