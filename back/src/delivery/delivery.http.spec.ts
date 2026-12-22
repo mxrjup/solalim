@@ -44,6 +44,7 @@ describe('Delivery routes (HTTP, real guards)', () => {
     commune: { count: jest.fn() },
     journalEntry: { create: jest.fn() },
     $transaction: jest.fn(),
+    $queryRaw: jest.fn(),
   };
   const row = {
     id: 5,
@@ -377,6 +378,8 @@ describe('Delivery routes (HTTP, real guards)', () => {
         expect(prisma.product.findMany).toHaveBeenCalledWith(
           expect.objectContaining({ where: { deliveryId: 5 } }),
         );
+        // The products of the source are locked before they are read.
+        expect(prisma.$queryRaw).toHaveBeenCalledTimes(1);
         expect(prisma.product.createMany).toHaveBeenCalledWith({
           data: [
             { ...products[0], deliveryId: 9, position: 0 },
@@ -541,6 +544,7 @@ describe('Delivery routes (HTTP, real guards)', () => {
         { freezeDate: '0000-01-01' },
         { state: 'OPEN' },
         { copyFromId: 0 },
+        { copyFromId: null },
         { copyFromId: '3' },
       ];
       for (const payload of bad)

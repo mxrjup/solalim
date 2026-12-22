@@ -205,6 +205,8 @@ export class DeliveryService {
     from: number,
     to: number,
   ) {
+    // Lock first: a product of the source deleted or changed meanwhile waits for this transaction, so its image is not removed under the copy.
+    await tx.$queryRaw`SELECT id FROM "Product" WHERE "deliveryId" = ${from} ORDER BY id FOR SHARE`;
     const products = await tx.product.findMany({
       where: { deliveryId: from },
       orderBy: [{ position: 'asc' }, { id: 'asc' }],

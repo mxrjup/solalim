@@ -72,7 +72,8 @@ export class DeliveryRequestDto {
 /** Body of POST /network/:id/delivery: the same fields, and `copyFromId` (P12). */
 export class DeliveryCreateDto extends DeliveryRequestDto {
   /** A delivery to copy: name, description and products (without quota). What the request sends wins. */
-  @IsOptional()
+  // Not @IsOptional: it lets null through, and there is nothing to copy from null.
+  @ValidateIf((_, value) => value !== undefined)
   @IsInt()
   @Min(1)
   @Max(MAX_INT)

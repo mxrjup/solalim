@@ -157,7 +157,10 @@ export class ProductService {
           : error;
       });
     return this.write(deliveryId, user, async (tx) => {
-      // Read again under the lock: a source deleted meanwhile is not copied, and its image is not removed under the copy.
+      // Lock the sources, then read them: a source deleted or changed meanwhile waits for this transaction, so its image
+      // is not removed under the copy (the target delivery is locked by `write`, not the sources). `FOR SHARE` locks do not
+      // block each other, and the order by id keeps two imports from waiting on each other.
+      await tx.$queryRaw`SELECT id FROM "Product" WHERE id IN (${Prisma.join(dto.productIds)}) ORDER BY id FOR SHARE`;
       const fresh = await tx.product.findMany({
         where: { id: { in: dto.productIds } },
         select,

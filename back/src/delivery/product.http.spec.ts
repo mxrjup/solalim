@@ -482,6 +482,20 @@ describe('Product routes (HTTP, real guards)', () => {
       journal();
     });
 
+    it('locks the sources before it reads them, and copies nothing of a source deleted meanwhile', async () => {
+      is.referent = true;
+      // Read for the rights: both there. Read again under the lock: one gone.
+      prisma.product.findMany
+        .mockResolvedValueOnce([source(21), source(22)])
+        .mockResolvedValueOnce([source(21)]);
+      await call('post', '/delivery/5/product/import', 'NONE', {
+        productIds: [21, 22],
+      }).expect(404);
+      // The write lock of the target, then the share lock of the sources.
+      expect(prisma.$queryRaw).toHaveBeenCalledTimes(2);
+      expect(prisma.product.create).not.toHaveBeenCalled();
+    });
+
     it('takes a delivery up to 500 products', async () => {
       is.referent = true;
       prisma.product.findMany.mockResolvedValue([source(21), source(22)]);
