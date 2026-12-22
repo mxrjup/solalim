@@ -19,6 +19,13 @@
   const manages = computed(() =>
     can(auth.user, 'editNetwork', props.network.id, props.network.commune?.region.code ?? null),
   )
+  // P1: a producer sees their own deliveries only. This is a display choice, not a right.
+  // shortcut: filters the page read (10 most recent), use an API filter when #325 brings one.
+  const shown = computed(() =>
+    (deliveries.value?.items ?? []).filter(
+      (d) => manages.value || d.producer?.id === auth.user?.id,
+    ),
+  )
 
   async function load() {
     failure.value = ''
@@ -55,13 +62,16 @@
       >
     </template>
     <p v-else-if="!deliveries">Chargement...</p>
-    <p v-else-if="!deliveries.total">Aucune commande en cours.</p>
+    <p v-else-if="!shown.length && deliveries.total <= deliveries.items.length">
+      {{ manages ? 'Aucune commande en cours.' : "Vous n'avez aucune commande en cours." }}
+    </p>
     <template v-else>
       <p v-if="deliveries.total > deliveries.items.length">
-        Les {{ deliveries.items.length }} plus récentes, sur {{ deliveries.total }}.
+        {{ manages ? 'Les' : 'Vos commandes parmi les' }} {{ deliveries.items.length }} plus
+        récentes, sur {{ deliveries.total }}. {{ shown.length ? '' : 'Aucune.' }}
       </p>
-      <ul>
-        <li v-for="d in deliveries.items" :key="d.id">
+      <ul v-if="shown.length">
+        <li v-for="d in shown" :key="d.id">
           <strong>{{ d.name }}</strong> : {{ STATE_LABELS[d.state] }}
           <ul class="facts">
             <li v-if="d.freezeDate">Commander avant le {{ frenchDay(d.freezeDate) }}</li>

@@ -234,7 +234,8 @@
         </li>
         <li>
           Pour chaque réseau, la page montre les commandes en cours : état, dates, producteur, et la
-          mention « Sans achat » si personne n'a encore commandé.
+          mention « Sans achat » si personne n'a encore commandé. Un producteur voit seulement ses
+          propres commandes.
         </li>
         <li>Un référent ou un admin voit aussi le nombre de candidatures en attente.</li>
         <li>Sous « Actions », ouvrez le réseau, ses membres, ses sous-groupes ou son annuaire.</li>

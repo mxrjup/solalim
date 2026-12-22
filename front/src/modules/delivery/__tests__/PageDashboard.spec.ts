@@ -93,6 +93,24 @@ describe('PageDashboard', () => {
     expect(links).toEqual(['/network/2', '/network/2/annuaire'])
   })
 
+  it('shows a producer their own deliveries only (P1)', async () => {
+    vi.mocked(networkApi.getManaged).mockResolvedValue(networks(2, 3, 4))
+    const mine = delivery({ name: 'La mienne', producer: { id: 1, firstName: 'A', lastName: 'M' } })
+    vi.mocked(deliveryApi.list)
+      .mockResolvedValueOnce(deliveries(delivery(), mine))
+      .mockResolvedValueOnce(deliveries(delivery()))
+      .mockResolvedValueOnce({ ...deliveries(delivery()), total: 12 })
+    const producer = [2, 3, 4].map((networkId) => ({ networkId, roles: ['PRODUCER' as const] }))
+    const wrapper = await open(user('NONE', producer))
+
+    const [first, second, third] = wrapper.findAll('section')
+    expect(first!.text()).toContain('La mienne')
+    expect(first!.text()).not.toContain('Janvier 2027')
+    expect(second!.text()).toContain("Vous n'avez aucune commande en cours.")
+    // More deliveries exist than the page read: no claim about the others.
+    expect(third!.text()).toMatch(/parmi les 1 plus\s+récentes, sur 12\. Aucune\./)
+  })
+
   it('keeps the other networks when the deliveries of one fail', async () => {
     vi.mocked(networkApi.getManaged).mockResolvedValue(networks(2, 3))
     vi.mocked(deliveryApi.list).mockRejectedValueOnce(axiosError(500))
