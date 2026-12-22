@@ -49,6 +49,11 @@
   }
   fill()
 
+  const isChanged = (p: ProductDto) =>
+    toThousandths(wanted[p.id] || '0') !== toThousandths(savedOf(p.id))
+  /** For the page: true while something typed is not saved. */
+  defineExpose({ hasChanges: () => props.products.some(isChanged) })
+
   /** The error of what is typed for a product; empty when it is right. */
   function check(p: ProductDto): string {
     const typed = toThousandths(wanted[p.id] || '0')
@@ -70,9 +75,9 @@
       return
     }
     const items = props.products
-      .map((p) => ({ productId: p.id, quantity: (wanted[p.id] || '0').trim() }))
       // Only what changed: another purchase of the buyer is never touched.
-      .filter((i) => toThousandths(i.quantity) !== toThousandths(savedOf(i.productId)))
+      .filter(isChanged)
+      .map((p) => ({ productId: p.id, quantity: (wanted[p.id] || '0').trim() }))
     if (!items.length) {
       emit('status', 'Aucun changement à enregistrer.')
       return
