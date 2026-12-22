@@ -450,6 +450,114 @@ describe('Product routes (HTTP, real guards)', () => {
     });
   });
 
+  describe('import (P12, G6)', () => {
+    const source = (id: number) => ({
+      ...row,
+      id,
+      deliveryId: 8,
+      name: `Produit ${id}`,
+      quota: new Prisma.Decimal('9'),
+    });
+
+    it('copies the products asked, in that order, after the others, without quota', async () => {
+      is.referent = true;
+      prisma.product.findMany.mockResolvedValue([source(21), source(22)]);
+      prisma.product.count.mockResolvedValue(3);
+      const res = await call('post', '/delivery/5/product/import', 'NONE', {
+        productIds: [22, 21],
+      }).expect(201);
+      expect(res.body).toHaveLength(2);
+      const created = (
+        prisma.product.create.mock.calls as [
+          { data: Record<string, unknown> },
+        ][]
+      ).map(([call]) => call.data);
+      expect(created.map((d) => [d.name, d.position])).toEqual([
+        ['Produit 22', 4],
+        ['Produit 21', 5],
+      ]);
+      // The image is shared, the quota is left behind.
+      expect(created[0]).toMatchObject({ imageKey: 'a.png', deliveryId: 5 });
+      expect(created[0]).not.toHaveProperty('quota');
+      journal();
+    });
+
+    it('locks the sources before it reads them, and copies nothing of a source deleted meanwhile', async () => {
+      is.referent = true;
+      // Read for the rights: both there. Read again under the lock: one gone.
+      prisma.product.findMany
+        .mockResolvedValueOnce([source(21), source(22)])
+        .mockResolvedValueOnce([source(21)]);
+      await call('post', '/delivery/5/product/import', 'NONE', {
+        productIds: [21, 22],
+      }).expect(404);
+      // The write lock of the target, then the share lock of the sources.
+      expect(prisma.$queryRaw).toHaveBeenCalledTimes(2);
+      expect(prisma.product.create).not.toHaveBeenCalled();
+    });
+
+    it('takes a delivery up to 500 products', async () => {
+      is.referent = true;
+      prisma.product.findMany.mockResolvedValue([source(21), source(22)]);
+      prisma.product.count.mockResolvedValue(498);
+      await call('post', '/delivery/5/product/import', 'NONE', {
+        productIds: [21, 22],
+      }).expect(201);
+    });
+
+    it('answers 404 for an unknown product, and 400 when a delivery would hold too many', async () => {
+      is.referent = true;
+      prisma.product.findMany.mockResolvedValue([source(21)]);
+      await call('post', '/delivery/5/product/import', 'NONE', {
+        productIds: [21, 22],
+      }).expect(404);
+      prisma.product.findMany.mockResolvedValue([source(21), source(22)]);
+      prisma.product.count.mockResolvedValue(499);
+      await call('post', '/delivery/5/product/import', 'NONE', {
+        productIds: [21, 22],
+      }).expect(400);
+      expect(prisma.product.create).not.toHaveBeenCalled();
+    });
+
+    it('refuses the products of a delivery the caller neither manages nor owns, and of a hidden one', async () => {
+      is.producer = true;
+      prisma.product.findMany.mockResolvedValue([source(21)]);
+      // The target is theirs; the source delivery belongs to another producer.
+      prisma.delivery.findUnique
+        .mockResolvedValueOnce(delivery)
+        .mockResolvedValueOnce({ ...delivery, producerId: 99 });
+      await call('post', '/delivery/5/product/import', 'NONE', {
+        productIds: [21],
+      }).expect(403);
+      prisma.delivery.findUnique
+        .mockResolvedValueOnce(delivery)
+        .mockResolvedValueOnce(null);
+      await call('post', '/delivery/5/product/import', 'NONE', {
+        productIds: [21],
+      }).expect(404);
+      expect(prisma.product.create).not.toHaveBeenCalled();
+    });
+
+    it('refuses a frozen delivery, a duplicate id and an empty body', async () => {
+      is.referent = true;
+      prisma.delivery.findUnique.mockResolvedValue({
+        ...delivery,
+        state: 'FROZEN',
+      });
+      await call('post', '/delivery/5/product/import', 'NONE', {
+        productIds: [21],
+      }).expect(409);
+      prisma.delivery.findUnique.mockResolvedValue(delivery);
+      await call('post', '/delivery/5/product/import', 'NONE', {
+        productIds: [21, 21],
+      }).expect(400);
+      await call('post', '/delivery/5/product/import', 'NONE', {}).expect(400);
+      await call('post', '/delivery/5/product/import', 'NONE', {
+        productIds: [],
+      }).expect(400);
+    });
+  });
+
   describe('order', () => {
     it('sets the position of every product, and answers the list', async () => {
       is.referent = true;
