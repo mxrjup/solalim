@@ -100,6 +100,7 @@ describe('PageDashboard', () => {
     expect(links).toEqual([
       '/network/2',
       '/network/2/archives',
+      '/network/2/achats',
       '/network/2/annuaire',
       '/network/2/messages',
     ])

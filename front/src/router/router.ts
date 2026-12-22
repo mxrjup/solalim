@@ -115,6 +115,11 @@ export const routes: RouteRecordRaw[] = [
     meta: { title: 'Archives des commandes', parity: true, permission: 'dashboard' },
   },
   {
+    path: '/network/:id(\\d+)/achats',
+    component: () => import('../modules/delivery/views/PageCrosstab.vue'),
+    meta: { title: 'Achats par commande', parity: true, permission: 'dashboard' },
+  },
+  {
     path: '/network/create',
     component: () => import('../modules/network/views/PageNetworkCreate.vue'),
     meta: { title: 'Ajouter un réseau', permission: 'createNetwork' },

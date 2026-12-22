@@ -485,6 +485,16 @@
           revenir en arrière. En cas d'erreur, il demande au référent du réseau.
         </li>
       </ol>
+      <h3>Comparer les achats de plusieurs commandes</h3>
+      <ol>
+        <li>Dans « Administration », sous « Actions », cliquez sur « Achats par commande ».</li>
+        <li>
+          Cochez les états des commandes à voir. Le tableau montre chaque acheteur, son montant dans
+          chaque commande et son total. Il y a 10 commandes au plus par page.
+        </li>
+        <li>Un producteur voit seulement ses propres commandes.</li>
+        <li>Pour garder le tableau, cliquez sur « Télécharger ce tableau (PDF) ».</li>
+      </ol>
       <h3>Voir les archives</h3>
       <ol>
         <li>Dans « Administration », sous « Actions », cliquez sur « Archives ».</li>
