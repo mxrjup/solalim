@@ -28,6 +28,7 @@ const FIELDS: Record<string, string> = {
   newPassword: 'Nouveau mot de passe',
   firstName: 'Prénom',
   lastName: 'Nom',
+  phone: 'Téléphone',
   globalRole: 'Rôle global',
   regionIds: 'Régions',
   referentNetworkIds: 'Réseaux du référent',
@@ -47,10 +48,12 @@ const RULES: [RegExp, (f: string, n: string) => string][] = [
   ],
   [/^(\w+) must be a string$/, (f) => `${f} : texte attendu.`],
   [/^(\w+) must be an email$/, (f) => `${f} : format invalide.`],
+  [/^(email) must not contain spaces$/, (f) => `${f} : format invalide.`],
+  [/^(phone) must be a phone number$/, (f) => `${f} : format invalide.`],
   // Hand-written rules of the API (ADR 0005, « Textes exacts des erreurs 400 »).
   [/^(currentPassword) is incorrect$/, (f) => `${f} : incorrect.`],
   [
-    /^(newPassword) must be different from the email$/,
+    /^(password|newPassword) must be different from the email$/,
     (f) => `${f} : il doit être différent de l'adresse e-mail.`,
   ],
   [
