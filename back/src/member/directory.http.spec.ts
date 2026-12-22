@@ -16,6 +16,7 @@ describe('Directory route (HTTP)', () => {
   let app: INestApplication<App>;
   let parity = true;
   const prisma = {
+    $queryRaw: jest.fn(),
     network: { findFirst: jest.fn() },
     commune: { count: jest.fn() },
     networkMembership: {
@@ -82,6 +83,7 @@ describe('Directory route (HTTP)', () => {
     parity = true;
     prisma.network.findFirst.mockResolvedValue({ id: 2, communeId: 9 });
     prisma.commune.count.mockResolvedValue(0);
+    prisma.$queryRaw.mockResolvedValue([]);
     prisma.networkMembership.count.mockResolvedValue(0);
     prisma.networkMembership.findMany.mockResolvedValue([]);
     prisma.networkMembership.findFirst.mockResolvedValue(null);
@@ -112,6 +114,9 @@ describe('Directory route (HTTP)', () => {
     prisma.networkMembership.findMany.mockResolvedValue([
       row({ isBuyer: true, isCandidate: true, subgroupId: 5 }),
     ]);
+    prisma.$queryRaw.mockResolvedValue([
+      { userId: 12, last: new Date('2026-12-20T10:00:00Z') },
+    ]);
     const res = await get('NATIONAL_ADMIN', '?subgroupId=5').expect(200);
     expect(res.body).toEqual({
       scope: 'FULL',
@@ -125,7 +130,7 @@ describe('Directory route (HTTP)', () => {
           active: true,
           roles: ['BUYER', 'CANDIDATE'],
           subgroupId: 5,
-          lastPurchaseAt: null,
+          lastPurchaseAt: '2026-12-20T10:00:00.000Z',
         },
       ],
     });

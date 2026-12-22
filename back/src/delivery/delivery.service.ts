@@ -120,7 +120,19 @@ export class DeliveryService {
         { networkId },
         visible,
         query.state ? { state: { in: query.state } } : {},
-        query.scope === 'mine' ? { producerId: user.id } : {},
+        // Mine: linked to me as a producer, or with a purchase of mine.
+        query.scope === 'mine'
+          ? {
+              OR: [
+                { producerId: user.id },
+                {
+                  products: {
+                    some: { purchases: { some: { userId: user.id } } },
+                  },
+                },
+              ],
+            }
+          : {},
       ],
     };
     const page = query.page ?? 1;

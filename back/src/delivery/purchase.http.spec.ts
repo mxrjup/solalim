@@ -220,7 +220,14 @@ describe('Purchase routes (HTTP, real guards)', () => {
           authorId: 7,
           targetType: 'User',
           targetId: 7,
-          details: { deliveryId: 5, onBehalf: false },
+          details: {
+            deliveryId: 5,
+            onBehalf: false,
+            changes: [
+              { productId: 1, from: '0.000', to: '3.000' },
+              { productId: 2, from: '0.000', to: '1.500' },
+            ],
+          },
         },
       });
     });
@@ -407,7 +414,11 @@ describe('Purchase routes (HTTP, real guards)', () => {
           authorId: 7,
           targetType: 'User',
           targetId: 20,
-          details: { deliveryId: 5, onBehalf: true },
+          details: {
+            deliveryId: 5,
+            onBehalf: true,
+            changes: [{ productId: 1, from: '0.000', to: '2.000' }],
+          },
         },
       });
       expect(prisma.networkMembership.findFirst).toHaveBeenCalledWith(
@@ -497,6 +508,40 @@ describe('Purchase routes (HTTP, real guards)', () => {
         order([1, '1']),
       ).expect(404);
       expect(prisma.purchase.upsert).not.toHaveBeenCalled();
+    });
+
+    it('lets a manager remove the purchases of someone who left, and nothing else for them', async () => {
+      is.referent = true;
+      prisma.networkMembership.findFirst.mockResolvedValue(null);
+      prisma.purchase.findMany.mockResolvedValueOnce([
+        { productId: 1, quantity: d('2') },
+      ]);
+      await call(
+        'put',
+        '/delivery/5/purchase/20',
+        'NONE',
+        order([1, '0']),
+      ).expect(200);
+      expect(prisma.purchase.delete).toHaveBeenCalledWith({
+        where: { productId_userId: { productId: 1, userId: 20 } },
+      });
+      // A new quantity for them is still refused, and so is any write of a regulator.
+      await call(
+        'put',
+        '/delivery/5/purchase/20',
+        'NONE',
+        order([1, '1']),
+      ).expect(404);
+      is.referent = false;
+      is.memberships = [
+        { isBuyer: true, isProducer: false, isRegulator: true, subgroupId: 4 },
+      ];
+      await call(
+        'put',
+        '/delivery/5/purchase/20',
+        'NONE',
+        order([1, '0']),
+      ).expect(404);
     });
 
     it('answers 404 when the account is no current buyer of the network', async () => {

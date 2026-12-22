@@ -108,7 +108,17 @@ export class DirectoryService {
         include: { user },
         orderBy: [...order],
       });
-      return { scope: 'FULL', entries: rows.map((m) => toEntry(m)) };
+      const last = await this.lastPurchases(
+        networkId,
+        rows.map((m) => m.user.id),
+      );
+      return {
+        scope: 'FULL',
+        entries: rows.map((m) => ({
+          ...toEntry(m),
+          lastPurchaseAt: last.get(m.user.id) ?? null,
+        })),
+      };
     }
 
     const mine = await this.prisma.networkMembership.findFirst({
@@ -139,5 +149,21 @@ export class DirectoryService {
       orderBy: [...order],
     });
     return { scope: 'MEMBER', entries: rows.map((m) => toEntry(m, mine)) };
+  }
+
+  /** When each account last wrote a purchase in a delivery of the network (C14, G14: managers only). */
+  private async lastPurchases(
+    networkId: number,
+    userIds: number[],
+  ): Promise<Map<number, string>> {
+    if (!userIds.length) return new Map();
+    const rows = await this.prisma.$queryRaw<{ userId: number; last: Date }[]>`
+      SELECT pu."userId", MAX(pu."updatedAt") AS last
+      FROM "Purchase" pu
+        JOIN "Product" p ON p.id = pu."productId"
+        JOIN "Delivery" d ON d.id = p."deliveryId"
+      WHERE d."networkId" = ${networkId} AND pu."userId" IN (${Prisma.join(userIds)})
+      GROUP BY pu."userId"`;
+    return new Map(rows.map((r) => [r.userId, r.last.toISOString()]));
   }
 }

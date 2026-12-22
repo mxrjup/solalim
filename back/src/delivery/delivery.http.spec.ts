@@ -16,6 +16,14 @@ import { DeliveryService } from './delivery.service';
 import { ProductService } from './product.service';
 
 /** Real controller, services and guards; the account comes from headers. */
+/** `scope=mine`: linked to the caller (id 7), or with a purchase of theirs. */
+const MINE = {
+  OR: [
+    { producerId: 7 },
+    { products: { some: { purchases: { some: { userId: 7 } } } } },
+  ],
+};
+
 /** The filter of a delivery with no purchase (ADR 0008, section 2). */
 const NO_PURCHASE = { none: { purchases: { some: {} } } };
 
@@ -246,7 +254,7 @@ describe('Delivery routes (HTTP, real guards)', () => {
                 ],
               },
               {},
-              { producerId: 7 },
+              MINE,
             ],
           },
         }),
@@ -258,7 +266,7 @@ describe('Delivery routes (HTTP, real guards)', () => {
       ).expect(200);
       expect(prisma.delivery.findMany).toHaveBeenLastCalledWith(
         expect.objectContaining({
-          where: { AND: [{ networkId: 2 }, {}, {}, { producerId: 7 }] },
+          where: { AND: [{ networkId: 2 }, {}, {}, MINE] },
         }),
       );
       await call('get', '/network/2/delivery?scope=all').expect(400);
