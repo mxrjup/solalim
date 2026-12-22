@@ -44,6 +44,7 @@ const FIELDS: Record<string, string> = {
   quantum: 'Fraction commandable',
   unitWeight: 'Poids',
   text: 'Texte',
+  plusCode: 'Position',
 }
 
 // One rule per class-validator or Nest message of the API. "f" is the field label.
@@ -99,6 +100,10 @@ const RULES: [RegExp, (f: string, n: string) => string][] = [
   [/^(quantum) must be above 0$/, (f) => `${f} : nombre plus grand que 0 attendu.`],
   [/^(priceCents) must /, (f) => `${f} : montant invalide.`],
   [/^a delivery has (\d+) products at most$/, () => 'Cette commande a déjà 500 produits.'],
+  [
+    /^(plusCode) must be a full Plus Code/,
+    (f) => `${f} : code Plus complet attendu, avec 8 ou 10 caractères (exemple : 8FW4V75V+8Q).`,
+  ],
   // Messages (ADR 0008): an emoji can count for more than one character in the database.
   [
     /^title or text is too long once stored$/,

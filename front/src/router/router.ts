@@ -55,6 +55,16 @@ export const routes: RouteRecordRaw[] = [
     meta: { title: "Page d'information", parity: true },
   },
   {
+    path: '/producteurs/:id(\\d+)',
+    component: () => import('../modules/producer/views/PageProducer.vue'),
+    meta: { title: "Fiche d'un producteur", parity: true },
+  },
+  {
+    path: '/producteurs/:id(\\d+)/modifier',
+    component: () => import('../modules/producer/views/PageProducerEdit.vue'),
+    meta: { title: 'Modifier une fiche de producteur', parity: true, permission: 'session' },
+  },
+  {
     path: '/network',
     component: () => import('../modules/network/views/PageNetwork.vue'),
     meta: { title: 'Liste des réseaux' },

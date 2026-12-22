@@ -122,6 +122,9 @@
                 · <a :href="`tel:${e.phone.replace(/\s/g, '')}`">{{ e.phone }}</a>
               </template>
             </p>
+            <p v-if="e.active && e.roles.includes('PRODUCER')">
+              <RouterLink :to="`/producteurs/${e.userId}`">Fiche de {{ fullName(e) }}</RouterLink>
+            </p>
             <p v-if="full">
               Dernier achat :
               {{

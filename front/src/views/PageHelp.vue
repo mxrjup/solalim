@@ -23,6 +23,9 @@
         <li v-if="parityEnabled"><a href="#candidatures">Répondre aux candidatures</a></li>
         <li v-if="parityEnabled"><a href="#membres">Gérer les membres d'un réseau</a></li>
         <li v-if="parityEnabled"><a href="#annuaire">Voir l'annuaire d'un réseau</a></li>
+        <li v-if="parityEnabled">
+          <a href="#producteurs">Lire et écrire une fiche de producteur</a>
+        </li>
         <li v-if="parityEnabled"><a href="#messages">Lire et écrire des messages</a></li>
         <li><a href="#comptes">Pour gérer les comptes</a></li>
         <li v-if="parityEnabled"><a href="#pages">Écrire les pages d'information</a></li>
@@ -467,6 +470,34 @@
         </li>
         <li>Cliquez sur une adresse e-mail ou un numéro pour écrire ou appeler.</li>
         <li>Un candidat voit l'annuaire quand le réseau l'a accepté comme acheteur.</li>
+      </ol>
+    </section>
+
+    <section v-if="parityEnabled" id="producteurs" aria-labelledby="producteurs-titre">
+      <h2 id="producteurs-titre">Lire et écrire une fiche de producteur</h2>
+      <p>La fiche présente un producteur. Tout le monde peut la lire, même sans compte.</p>
+      <h3>Ouvrir une fiche</h3>
+      <ol>
+        <li>
+          Vous êtes producteur : cliquez sur « Mon compte », puis sur « Voir ma fiche de producteur
+          ».
+        </li>
+        <li>
+          Vous êtes membre du réseau : ouvrez l'annuaire du réseau, puis cliquez sur « Fiche de »
+          suivi du nom du producteur.
+        </li>
+      </ol>
+      <h3>Modifier une fiche</h3>
+      <p>Pour le producteur, et pour ceux qui gèrent un de ses réseaux.</p>
+      <ol>
+        <li>Sur la fiche, cliquez sur « Modifier la fiche ».</li>
+        <li>Écrivez la description. Choisissez une image si vous le voulez.</li>
+        <li>
+          Pour placer le producteur sur la carte, écrivez sa position : un code Plus complet
+          (exemple : 8FW4V75V+8Q) ou deux nombres GPS (exemple : 43.6119, 3.8772).
+        </li>
+        <li>La position est publique, comme le nom. Pour ne pas la montrer, videz ce champ.</li>
+        <li>Cliquez sur « Enregistrer ».</li>
       </ol>
     </section>
 
