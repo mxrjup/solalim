@@ -41,9 +41,9 @@ On propose ces pages, celles qu'un visiteur ou un gestionnaire utilise dans le M
 | 10.7 | Le focus est visible | toutes | **à contrôler par un humain** |
 | 10.11 | Pas de perte de contenu à 320 px de large | toutes | **à contrôler par un humain** |
 | 11.1 | Chaque champ a une étiquette | formulaires | conforme (axe, `ElementForm`) |
-| 11.10 | Le contrôle de saisie est clair et lié au champ | formulaires | corrigé dans le code (`aria-invalid`, `aria-describedby`) ; à confirmer dans #146 et #145 |
+| 11.10 | Le contrôle de saisie est utilisé de manière pertinente (champs obligatoires, format attendu, erreur liée au champ) | formulaires | en partie corrigé dans le code (`ElementForm` : `aria-invalid`, `aria-describedby` ; erreurs reliées au champ par `fieldErrors.ts`). L'audit du 18 décembre le donnait encore ouvert : à confirmer dans #146 et #145 |
 | 11.11 | Une aide aide à corriger l'erreur | formulaires | conforme pour le formulaire de réseau (revue `accessibility-tester`, 22 décembre) ; **à contrôler par un humain** pour les autres formulaires |
-| 12.6 | Les zones de la page sont repérables (`nav` nommées) | toutes | conforme (« Menu principal », « Pied de page ») |
+| 12.6 | Les zones de regroupement de contenus présentes dans plusieurs pages (en-tête, navigation, contenu, pied de page) peuvent être atteintes ou évitées | toutes | repères nommés conformes (`nav` « Menu principal » et « Pied de page ») ; l'évitement dépend du lien d'évitement (12.7) |
 | 12.7 | Un lien d'évitement mène au contenu | toutes | **à corriger** : aucun lien « Aller au contenu » dans `App.vue` (issue ouverte pour l'agent W) |
 | 12.8 | L'ordre de tabulation est logique | toutes | **à contrôler par un humain** |
 | 12.9 | Pas de piège au clavier | carte | **à contrôler par un humain** (carte Leaflet) |
@@ -69,7 +69,7 @@ Les numéros sont ceux de la grille de `docs/qualite/eco-conception.md` (RGESN 2
 
 ## 4. Le jeu d'essai, pour relecture par Sabine
 
-Source : `back/src/seed/seed-data.ts`. Les noms sont inventés (aucune personne réelle) ; les communes sont réelles. Chaque compte d'essai a une adresse de la forme `prénom.nom` à un domaine de test. Le mot de passe d'essai est celui de `SEED_PASSWORD`.
+Source : `back/src/seed/seed-data.ts`. Les noms sont inventés (aucune personne réelle) ; les communes sont réelles. Les référents ont une adresse `prénom.nom`, les admins une adresse `admin.<région>`, toutes à un domaine de test. Le mot de passe d'essai est celui de `SEED_PASSWORD`.
 
 **À relire** : les noms de réseaux et leurs descriptions courtes sont-ils réalistes ? Les communes et les régions sont-elles bien choisies ? Faut-il d'autres cas (réseau sans référent, réseau d'une région fermée) ?
 
