@@ -136,7 +136,7 @@ On garde `JournalEntry` de l'ADR 0005 §8 (aucune donnée personnelle dans `deta
 
 ### 10. Ce qui reste aux tâches suivantes
 
-- Exports du récapitulatif (G11) : fait en P18, voir §12. Reste : tableau croisé de plusieurs commandes (G12), suite de P18 (#170).
+- Exports du récapitulatif (G11) : fait en P18, voir §12. Le tableau croisé (G12) : §12 aussi.
 - E-mails (C15, G16) : P26 (#183), après le choix du SMTP.
 - Recherche de réseau (T5) : P30 (#190).
 - Liste des réseaux où l'on est producteur (P1) : `GET /network/page/:page?scope=manage` de l'ADR 0005 inclut (fait en P10, `PermissionService.manageScope`), les réseaux où l'appelant a `isProducer` (changement de contrat noté dans P10).
@@ -159,6 +159,7 @@ On garde `JournalEntry` de l'ADR 0005 §8 (aucune donnée personnelle dans `deta
 - Bibliothèques (pur JavaScript, peu de dépendances) : `pdfkit` pour les PDF (polices Helvetica intégrées, accents et € corrects) et `fflate` (déjà tirée par `pdfkit`) pour le zip d'un `.xlsx` écrit à la main (une feuille, `src/delivery/summary-xlsx.ts`). Choix écarté : `exceljs` (21 Mo, dépendances anciennes) et `pdfmake` (12 Mo, pose `pdfkit` de toute façon).
 - Excel : produits en lignes, acheteurs en colonnes. Les quantités et les montants sont des formules (`SUM`, `SUMPRODUCT(ROUND(prix × quantités, 2))` : une ligne est arrondie au centime avant la somme, comme dans l'app) ; le résultat est aussi écrit dans la cellule, et `fullCalcOnLoad` force le calcul à l'ouverture. Cartons et poids sont des valeurs. Contrôlé avec LibreOffice : le total recalculé est celui de l'API.
 - shortcut : les fichiers laissent de côté les produits et les acheteurs sans achat (pas d'option « afficher les vides » comme à l'écran) ; à ajouter si un utilisateur le demande. Une carte est pleine largeur, pas une grille de cartes ; elle tient 40 lignes au plus (un achat plus long passe sur une carte « 2/2 »). Les noms trop longs sont coupés par « … ». Les PDF utilisent Helvetica (jeu WinAnsi) : les lettres hors Latin-1 (ł, ő, cyrillique…) manquent, l'Excel les garde ; police embarquée si un cas réel apparaît. Aucune limite du nombre d'acheteurs (les fichiers sont faits en mémoire, droits de gestion requis) ; une limite ou un throttle si la taille des réseaux grandit.
+- Tableau croisé (G12) : `GET /network/:id/crosstab?state=OPEN,FROZEN&page=1` donne une page de commandes de la liste (10 au plus, la plus récente d'abord, mêmes filtres que `GET /network/:id/delivery`) et, par acheteur, un montant par commande (`null` sans achat) et un total ; `totals` donne la somme de chaque colonne. Les droits sont ceux du récapitulatif de chaque commande : un gestionnaire voit tout, un régulateur ses sous-groupes, un producteur ses commandes ; une commande que l'appelant ne peut pas lire est absente des colonnes, et 403 si aucune n'est lisible ; 404 hors du réseau. Le PDF (`/crosstab/pdf`, `Cache-Control: no-store`) nomme les colonnes « n° <id> » avec une légende. Un acheteur qui a quitté le réseau mais garde des achats est listé, comme dans la grille. shortcut : la page est lue commande par commande (4 requêtes chacune, 10 commandes au plus) ; une seule requête groupée si la page devient lente. Le PDF titre « Réseau <id> » (pas de nom de réseau dans la liste des commandes).
 - Les fichiers contiennent des noms de personnes : `Cache-Control: no-store`.
 
 
@@ -245,7 +246,7 @@ interface MessageDto { id: number; networkId: number | null; title: string; text
 | `POST /producer/:id/image` (multipart, champ `image`) | P28 | selon §11 | `ProducerDto` |
 | `GET /message`, `POST /message`, `PUT /message/:id`, `DELETE /message/:id` | P22 | selon §5 | `MessageDto` |
 | `GET /delivery/:id/purchase/summary.xlsx`, `summary.pdf`, `cards.pdf` (même `subgroupId`) | P18 | selon §8 (comme la grille) | fichier à télécharger (`Content-Disposition: attachment`, `Cache-Control: no-store`) |
-| Tableau croisé de plusieurs commandes (G12) | P18 | selon §8 | fixé par la suite de P18 |
+| `GET /network/:id/crosstab?state=&page=` et `/network/:id/crosstab/pdf` | P18 | selon §8, commande par commande | `CrosstabDto` (G12) ; PDF à télécharger |
 
 Nouveaux `code` d'erreur : `DELIVERY_STATE`, `DELIVERY_NOT_EMPTY`, `PRODUCT_HAS_PURCHASES`, `SUBGROUP_NOT_EMPTY`, `SUBGROUP_NAME_TAKEN` (409, nom déjà pris dans le réseau), `NETWORK_INACTIVE`, `NETWORK_NOT_EMPTY`. Nouveaux textes 400 (à ajouter aux `RULES` du front) : `quantity must be a multiple of the quantum`, `productId must be a product of this delivery`, `items must name each product once`, `producerId must be a producer of this network`, `subgroupId is required for a regulator`, `subgroupId must be a subgroup of this network` ; pour la longueur d'un texte riche, le texte par défaut de `@MaxLength`, avec le nom du champ (`description must be shorter than or equal to 20000 characters`), contrôlé après nettoyage.
 

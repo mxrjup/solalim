@@ -1,4 +1,5 @@
 import PDFDocument from 'pdfkit';
+import type { CrosstabDto } from './dto/crosstab.dto';
 import type { PurchaseSummaryDto } from './dto/summary.dto';
 
 const MARGIN = 40;
@@ -183,5 +184,40 @@ export function cardsPdf(
       doc.y = top + height + 10;
     });
     if (!buyers.length) doc.text('Aucun achat.', MARGIN, MARGIN);
+  });
+}
+
+/** G12, PDF: the buyers in rows, the deliveries of the page in columns (named in a legend under the title). */
+export function crosstabPdf(name: string, data: CrosstabDto): Promise<Buffer> {
+  const amount = (cents: number | null) =>
+    cents === null ? '' : (cents / 100).toFixed(2).replace('.', ',');
+  const room = 595.28 - 2 * MARGIN - 150 - 60;
+  const each = data.deliveries.length ? room / data.deliveries.length : room;
+  const widths = [150, ...data.deliveries.map(() => each), 60];
+  return render((doc) => {
+    doc.font('Helvetica-Bold').fontSize(16).text(name, MARGIN, MARGIN);
+    doc.moveDown(0.5).font('Helvetica').fontSize(9);
+    for (const d of data.deliveries)
+      doc
+        .text(`n° ${d.id} : ${d.name}`, { lineBreak: false, height: 12 })
+        .moveDown(0.3);
+    doc.text('Montants en euros.', MARGIN).moveDown(0.5);
+    table(
+      doc,
+      ['Acheteur', ...data.deliveries.map((d) => `n° ${d.id}`), 'Total'],
+      [
+        ...data.buyers.map((b) => [
+          `${b.firstName} ${b.lastName}`,
+          ...b.amounts.map(amount),
+          amount(b.totalCents),
+        ]),
+        [
+          'Total',
+          ...data.totals.amounts.map(amount),
+          amount(data.totals.totalCents),
+        ],
+      ],
+      widths,
+    );
   });
 }

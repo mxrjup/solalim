@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  HttpException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
@@ -14,6 +15,8 @@ import type {
   PurchaseGridQueryDto,
   PurchaseRequestDto,
 } from './dto/purchase.dto';
+import type { CrosstabDto } from './dto/crosstab.dto';
+import type { DeliveryListQueryDto } from './dto/delivery.dto';
 import type { PurchaseSummaryDto } from './dto/summary.dto';
 import { summarize } from './purchase-summary';
 import { fitQuantity } from './purchase-quota';
@@ -187,6 +190,62 @@ export class PurchaseService {
     const { row, ctx } = await this.deliveries.visible(user, deliveryId);
     const grid = await this.readGrid(user, row, ctx, query);
     return { name: row.name, summary: summarize(grid) };
+  }
+
+  /**
+   * G12: the amounts of each buyer in each delivery of one page of the list (the same rights as the summary of each
+   * delivery: a regulator sees their subgroups, a producer their deliveries). A delivery the caller may not read is
+   * left out; 403 if none can be read. A buyer who left the network and has purchases is listed too (as in the grid).
+   */
+  async crosstab(
+    user: AuthUser,
+    networkId: number,
+    query: DeliveryListQueryDto,
+  ): Promise<CrosstabDto> {
+    const page = await this.deliveries.list(user, networkId, query);
+    const deliveries: CrosstabDto['deliveries'] = [];
+    const sums: PurchaseSummaryDto[] = [];
+    for (const d of page.items) {
+      try {
+        sums.push((await this.summaryExport(user, d.id, {})).summary);
+        deliveries.push({ id: d.id, name: d.name, state: d.state });
+      } catch (error) {
+        if (!(error instanceof HttpException) || error.getStatus() !== 403)
+          throw error;
+      }
+    }
+    if (page.items.length && !deliveries.length) throw forbidden();
+    const buyers = new Map<number, CrosstabDto['buyers'][number]>();
+    sums.forEach((summary, i) => {
+      for (const b of summary.buyers) {
+        if (!b.lines.length) continue;
+        const row = buyers.get(b.userId) ?? {
+          userId: b.userId,
+          firstName: b.firstName,
+          lastName: b.lastName,
+          amounts: deliveries.map(() => null),
+          totalCents: 0,
+        };
+        row.amounts[i] = b.amountCents;
+        row.totalCents += b.amountCents;
+        buyers.set(b.userId, row);
+      }
+    });
+    return {
+      deliveries,
+      total: page.total,
+      pageSize: page.pageSize,
+      buyers: [...buyers.values()].sort(
+        (a, b) =>
+          a.lastName.localeCompare(b.lastName, 'fr') ||
+          a.firstName.localeCompare(b.firstName, 'fr') ||
+          a.userId - b.userId,
+      ),
+      totals: {
+        amounts: sums.map((s) => s.totals.amountCents),
+        totalCents: sums.reduce((n, s) => n + s.totals.amountCents, 0),
+      },
+    };
   }
 
   /** `'all'` for a manager and the linked producer, else the subgroups the caller regulates; 403 for anyone else. */

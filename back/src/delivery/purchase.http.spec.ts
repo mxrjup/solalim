@@ -14,6 +14,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { DeliveryService } from './delivery.service';
 import { ProductService } from './product.service';
 import { PurchaseController } from './purchase.controller';
+import { PurchaseCrosstabController } from './purchase-crosstab.controller';
 import { PurchaseService } from './purchase.service';
 
 const d = (value: string) => new Prisma.Decimal(value);
@@ -31,7 +32,7 @@ describe('Purchase routes (HTTP, real guards)', () => {
   };
   const prisma = {
     network: { findFirst: jest.fn(), count: jest.fn() },
-    delivery: { findUnique: jest.fn() },
+    delivery: { findUnique: jest.fn(), findMany: jest.fn(), count: jest.fn() },
     product: { findMany: jest.fn() },
     purchase: {
       findMany: jest.fn(),
@@ -69,7 +70,7 @@ describe('Purchase routes (HTTP, real guards)', () => {
 
   beforeAll(async () => {
     const module = await Test.createTestingModule({
-      controllers: [PurchaseController],
+      controllers: [PurchaseController, PurchaseCrosstabController],
       providers: [
         DeliveryService,
         ProductService,
@@ -778,6 +779,49 @@ describe('Purchase routes (HTTP, real guards)', () => {
     it('answers 400 for a subgroupId that is no number', async () => {
       is.referent = true;
       await call('get', '/delivery/5/purchase?subgroupId=abc').expect(400);
+    });
+  });
+  describe('crosstab of a network (G12)', () => {
+    it('is hidden while the parity flag is off', async () => {
+      parity = false;
+      await call('get', '/network/2/crosstab').expect(404);
+      await call('get', '/network/2/crosstab/pdf').expect(404);
+    });
+
+    it('answers 404 to someone who is no member of the network', async () => {
+      is.memberships = [];
+      await call('get', '/network/2/crosstab').expect(404);
+    });
+
+    it('gives an empty table, and its PDF, when the network has no delivery', async () => {
+      prisma.delivery.findMany.mockResolvedValue([]);
+      prisma.delivery.count.mockResolvedValue(0);
+      const res = await call(
+        'get',
+        '/network/2/crosstab?state=OPEN,FROZEN',
+      ).expect(200);
+      expect(body(res)).toEqual({
+        deliveries: [],
+        total: 0,
+        pageSize: 10,
+        buyers: [],
+        totals: { amounts: [], totalCents: 0 },
+      });
+      expect(res.headers['cache-control']).toBe('no-store');
+      const pdf = await call('get', '/network/2/crosstab/pdf')
+        .buffer(true)
+        .parse((r, done) => {
+          const chunks: Buffer[] = [];
+          r.on('data', (c: Buffer) => chunks.push(c));
+          r.on('end', () => done(null, Buffer.concat(chunks)));
+        })
+        .expect(200);
+      expect(pdf.headers['content-type']).toContain('application/pdf');
+      expect((pdf.body as Buffer).subarray(0, 4).toString()).toBe('%PDF');
+    });
+
+    it('answers 400 for an unknown state', async () => {
+      await call('get', '/network/2/crosstab?state=NOPE').expect(400);
     });
   });
 });
