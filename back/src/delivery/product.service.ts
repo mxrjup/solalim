@@ -1,0 +1,336 @@
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import { DeliveryState, Prisma } from '../../generated/prisma/client';
+import type { AuthUser } from '../auth/auth.types';
+import { coded } from '../common/coded-error';
+import { MinioService } from '../minio/minio.service';
+import { PrismaService } from '../prisma/prisma.service';
+import { DeliveryService } from './delivery.service';
+import type {
+  ProductDto,
+  ProductOrderDto,
+  ProductRequestDto,
+} from './dto/product.dto';
+import { normalizeUnit } from './normalize-unit';
+
+const select = {
+  id: true,
+  name: true,
+  priceCents: true,
+  unit: true,
+  packageQuantity: true,
+  quota: true,
+  quantum: true,
+  unitWeight: true,
+  description: true,
+  imageKey: true,
+  position: true,
+} as const;
+
+type Row = Prisma.ProductGetPayload<{ select: typeof select }>;
+
+/** The states in which products change (ADR 0008, section 3): A, B and C. */
+const EDITABLE: DeliveryState[] = ['PREPARATION', 'OPEN', 'ADMINS']; // the same three are in the SQL of `write`
+/** Products of a delivery at most: `order` takes them all in one list. */
+const MAX_PRODUCTS = 500;
+
+const fixed = (value: Prisma.Decimal | null) =>
+  value === null ? null : value.toFixed(3);
+
+/** `null` and `undefined` pass; a text becomes a Decimal. */
+function decimal(value: string): Prisma.Decimal;
+function decimal(
+  value: string | null | undefined,
+): Prisma.Decimal | null | undefined;
+function decimal(value: string | null | undefined) {
+  return value === undefined || value === null
+    ? value
+    : new Prisma.Decimal(value);
+}
+
+/** The weight (kg, 3 decimals) a unit like « 500g » stands for; none when the unit has no weight or it rounds to 0. */
+function weightOfUnit(unit: string): Prisma.Decimal | undefined {
+  const kg = normalizeUnit(unit).weightKg;
+  const weight = kg === undefined ? undefined : new Prisma.Decimal(kg);
+  const rounded = weight?.toDecimalPlaces(3);
+  return rounded?.isZero() ? undefined : rounded;
+}
+
+/** Products of a delivery (P11, ADR 0008, section 3). The rights are those of the delivery. */
+@Injectable()
+export class ProductService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly deliveries: DeliveryService,
+    private readonly minio: MinioService,
+  ) {}
+
+  private toDto = (row: Row): ProductDto => ({
+    id: row.id,
+    name: row.name,
+    priceCents: row.priceCents,
+    unit: row.unit,
+    packageQuantity: fixed(row.packageQuantity),
+    quota: fixed(row.quota),
+    quantum: row.quantum.toFixed(3),
+    unitWeight: fixed(row.unitWeight),
+    description: row.description,
+    imageUrl: row.imageKey ? this.minio.publicUrl(row.imageKey) : null,
+    position: row.position,
+    // shortcut: no purchase exists yet; P15 (#167) subtracts what is ordered.
+    remaining: fixed(row.quota),
+  });
+
+  /** For `GET /delivery/:id`: the products, in their order. The caller already saw the delivery. */
+  async list(deliveryId: number): Promise<ProductDto[]> {
+    const rows = await this.prisma.product.findMany({
+      where: { deliveryId },
+      select,
+      orderBy: [{ position: 'asc' }, { id: 'asc' }],
+    });
+    return rows.map(this.toDto);
+  }
+
+  async create(
+    user: AuthUser,
+    deliveryId: number,
+    dto: ProductRequestDto,
+  ): Promise<ProductDto> {
+    const delivery = await this.deliveries.writable(user, deliveryId);
+    this.assertEditable(delivery.state);
+    const { name, priceCents, unit } = dto;
+    if (name === undefined || priceCents === undefined || unit === undefined)
+      throw new BadRequestException(['name, priceCents and unit are required']);
+    const data = this.fields(dto);
+    return this.write(deliveryId, user, async (tx) => {
+      if ((await tx.product.count({ where: { deliveryId } })) >= MAX_PRODUCTS)
+        throw new BadRequestException([
+          `a delivery has ${MAX_PRODUCTS} products at most`,
+        ]);
+      const last = await tx.product.aggregate({
+        where: { deliveryId },
+        _max: { position: true },
+      });
+      const created = await tx.product.create({
+        data: {
+          ...data,
+          name,
+          priceCents,
+          unit: data.unit ?? unit,
+          // A weight that is sent wins over the one of the unit.
+          unitWeight: data.unitWeight ?? weightOfUnit(unit),
+          deliveryId,
+          position: (last._max.position ?? -1) + 1,
+        },
+        select,
+      });
+      return this.toDto(created);
+    });
+  }
+
+  async update(
+    user: AuthUser,
+    id: number,
+    dto: ProductRequestDto,
+  ): Promise<ProductDto> {
+    const { deliveryId } = await this.writableProduct(user, id);
+    const data = this.fields(dto);
+    return this.write(deliveryId, user, async (tx) => {
+      // A unit that changes brings its own weight (null when it has none); the same unit leaves a weight typed by hand alone. A weight that is sent wins.
+      if (dto.unit !== undefined && data.unitWeight === undefined) {
+        const current = await tx.product.findUnique({
+          where: { id },
+          select: { unit: true },
+        });
+        if (current && current.unit !== data.unit)
+          data.unitWeight = weightOfUnit(dto.unit) ?? null;
+      }
+      return this.toDto(
+        await tx.product.update({
+          // `write` locks the delivery and checks its state: a freeze meanwhile makes this a 409.
+          where: { id },
+          data,
+          select,
+        }),
+      );
+    });
+  }
+
+  async delete(user: AuthUser, id: number): Promise<void> {
+    const { deliveryId, imageKey } = await this.writableProduct(user, id);
+    // shortcut: no purchase exists yet; P15 (#167) refuses the delete with 409 PRODUCT_HAS_PURCHASES.
+    await this.write(deliveryId, user, async (tx) => {
+      await tx.product.delete({ where: { id } });
+    });
+    if (imageKey) await this.removeImage(imageKey);
+  }
+
+  /** Sets the display order: every product of the delivery, once. */
+  async order(
+    user: AuthUser,
+    deliveryId: number,
+    dto: ProductOrderDto,
+  ): Promise<ProductDto[]> {
+    const delivery = await this.deliveries.writable(user, deliveryId);
+    this.assertEditable(delivery.state);
+    await this.write(deliveryId, user, async (tx) => {
+      const ids = (
+        await tx.product.findMany({
+          where: { deliveryId },
+          select: { id: true },
+        })
+      ).map((row) => row.id);
+      if (
+        ids.length !== dto.productIds.length ||
+        !dto.productIds.every((id) => ids.includes(id))
+      )
+        throw new BadRequestException([
+          'productIds must list every product of the delivery once',
+        ]);
+      for (const [position, id] of dto.productIds.entries())
+        await tx.product.update({ where: { id }, data: { position } });
+    });
+    return this.list(deliveryId);
+  }
+
+  /** Replaces the image (T7: the front already cropped and shrank it). The old object stays if a copy shares it. */
+  async setImage(
+    user: AuthUser,
+    id: number,
+    file: Express.Multer.File,
+  ): Promise<ProductDto> {
+    const { deliveryId, imageKey: old } = await this.writableProduct(user, id);
+    const imageKey = await this.minio.uploadImage(file);
+    let dto: ProductDto;
+    try {
+      dto = await this.write(deliveryId, user, async (tx) =>
+        this.toDto(
+          await tx.product.update({
+            where: { id },
+            data: { imageKey },
+            select,
+          }),
+        ),
+      );
+    } catch (error) {
+      await this.removeImage(imageKey);
+      throw error;
+    }
+    // shortcut: two uploads at once read the same old key; one new object can stay orphan (a purge job comes later).
+    if (old) await this.removeImage(old);
+    return dto;
+  }
+
+  /** The product and its delivery, when the caller may change them (404, 403, 409 DELIVERY_STATE). */
+  private async writableProduct(user: AuthUser, id: number) {
+    const product = await this.prisma.product.findUnique({
+      where: { id },
+      select: { deliveryId: true, imageKey: true },
+    });
+    if (!product) throw new NotFoundException('Product not found');
+    const delivery = await this.deliveries
+      .writable(user, product.deliveryId)
+      .catch((error: unknown) => {
+        // The delivery's 404 says « Delivery »; this route speaks of the product.
+        throw error instanceof NotFoundException
+          ? new NotFoundException('Product not found')
+          : error;
+      });
+    this.assertEditable(delivery.state);
+    return product;
+  }
+
+  private assertEditable(state: DeliveryState) {
+    if (!EDITABLE.includes(state))
+      throw coded(
+        409,
+        'The products can no longer be changed',
+        'Conflict',
+        'DELIVERY_STATE',
+      );
+  }
+
+  /** The columns a request sets; the unit is normalised. `unitWeight` is only what the request sends: the weight of the unit is added by `create` and `update`. */
+  private fields(dto: ProductRequestDto) {
+    const normalized =
+      dto.unit === undefined ? undefined : normalizeUnit(dto.unit);
+    if (normalized && normalized.unit.length > 20)
+      throw new BadRequestException([
+        'unit must be shorter than or equal to 20 characters',
+      ]);
+    if (dto.quantum !== undefined && !(Number(dto.quantum) > 0))
+      throw new BadRequestException(['quantum must be above 0']);
+    return {
+      name: dto.name,
+      priceCents: dto.priceCents,
+      unit: normalized?.unit,
+      packageQuantity: decimal(dto.packageQuantity),
+      quota: decimal(dto.quota),
+      quantum: dto.quantum === undefined ? undefined : decimal(dto.quantum),
+      // `null` clears the weight.
+      unitWeight: decimal(dto.unitWeight),
+      description: dto.description,
+    };
+  }
+
+  /**
+   * One transaction with the journal line. The delivery row is locked first and must still be in
+   * state A, B or C (else 409 `DELIVERY_STATE`, also when a freeze comes meanwhile): no write slips
+   * into a frozen delivery and two writes on one delivery follow each other. A product gone meanwhile is a 404.
+   */
+  private async write<T>(
+    deliveryId: number,
+    user: AuthUser,
+    work: (tx: Prisma.TransactionClient) => Promise<T>,
+  ): Promise<T> {
+    try {
+      return await this.prisma.$transaction(async (tx) => {
+        const locked = await tx.$queryRaw<{ id: number }[]>`
+          SELECT id FROM "Delivery"
+          WHERE id = ${deliveryId} AND state::text IN ('PREPARATION', 'OPEN', 'ADMINS')
+          FOR UPDATE`;
+        if (!locked.length)
+          throw coded(
+            409,
+            'The delivery changed meanwhile: reload it',
+            'Conflict',
+            'DELIVERY_STATE',
+          );
+        const result = await work(tx);
+        await tx.journalEntry.create({
+          data: {
+            action: 'PRODUCTS_UPDATED',
+            authorId: user.id,
+            targetType: 'Delivery',
+            targetId: deliveryId,
+          },
+        });
+        return result;
+      });
+    } catch (error) {
+      if (
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === 'P2025'
+      )
+        throw new NotFoundException('Product not found');
+      throw error;
+    }
+  }
+
+  /** Removes the object unless another product or a network still points at it (copies share a key, ADR 0008, section 3). */
+  private async removeImage(key: string) {
+    // shortcut: a cleanup that fails leaves an orphan object, not an error for the caller (the write is done); a purge job comes later.
+    try {
+      const [products, networks] = await Promise.all([
+        this.prisma.product.count({ where: { imageKey: key } }),
+        this.prisma.network.count({ where: { imageKey: key } }),
+      ]);
+      if (!products && !networks) await this.minio.remove(key);
+    } catch {
+      // see the shortcut above
+    }
+  }
+}
