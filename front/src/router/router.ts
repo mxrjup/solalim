@@ -5,55 +5,64 @@ import {
   type RouteLocationRaw,
   type RouteRecordRaw,
 } from 'vue-router'
+import { setPageTitle } from './pageTitle'
 import { parityEnabled } from '../config/features'
 import { useAuthStore } from '@/modules/auth/store'
 import { can } from '@/modules/auth/permissions'
 import type { AuthMeDto } from '@/modules/auth/types/AuthMeDto'
 
+// `title`: the page title (RGAA 8.6), the same words as its h1 (the home page: « Accueil », as in the menu).
 // A parity page carries `meta: { parity: true }`: hidden until the parity release (P00).
-const routes: RouteRecordRaw[] = [
+export const routes: RouteRecordRaw[] = [
   {
     path: '/',
     component: () => import('../views/PageHome.vue'),
+    meta: { title: 'Accueil' },
   },
   {
     path: '/privacy',
     component: () => import('../views/PagePrivacy.vue'),
+    meta: { title: 'Politique de confidentialité' },
   },
   {
     path: '/eco-conception',
     component: () => import('../views/PageEcoDesign.vue'),
+    meta: { title: "Déclaration d'écoconception" },
   },
   {
     path: '/aide',
     component: () => import('../views/PageHelp.vue'),
+    meta: { title: 'Aide' },
   },
   {
     path: '/network',
     component: () => import('../modules/network/views/PageNetwork.vue'),
+    meta: { title: 'Liste des réseaux' },
   },
   {
     path: '/carte',
     component: () => import('../modules/network/views/PageNetworkMap.vue'),
+    meta: { title: 'Carte des réseaux' },
   },
   {
     path: '/network/:id',
     component: () => import('../modules/network/views/PageNetworkDetail.vue'),
+    meta: { title: "Présentation d'un réseau" },
   },
   {
     path: '/network/:id/edit',
     component: () => import('../modules/network/views/PageNetworkUpdate.vue'),
-    meta: { permission: 'editNetwork' },
+    meta: { title: 'Modifier un réseau', permission: 'editNetwork' },
   },
   {
     path: '/network/:id/sous-groupes',
     component: () => import('../modules/network/views/PageSubgroups.vue'),
-    meta: { parity: true, permission: 'editNetwork' },
+    meta: { title: 'Sous-groupes du réseau', parity: true, permission: 'editNetwork' },
   },
   {
     path: '/network/:id/membres',
     component: () => import('../modules/network/views/PageMembers.vue'),
-    meta: { parity: true, permission: 'editNetwork' },
+    meta: { title: 'Membres du réseau', parity: true, permission: 'editNetwork' },
   },
   {
     path: '/network/:id/annuaire',
@@ -63,7 +72,7 @@ const routes: RouteRecordRaw[] = [
   {
     path: '/network/create',
     component: () => import('../modules/network/views/PageNetworkCreate.vue'),
-    meta: { permission: 'createNetwork' },
+    meta: { title: 'Ajouter un réseau', permission: 'createNetwork' },
   },
   {
     path: '/candidatures',
@@ -73,35 +82,37 @@ const routes: RouteRecordRaw[] = [
   {
     path: '/comptes',
     component: () => import('../modules/user/views/PageUsers.vue'),
-    meta: { permission: 'manageUsers' },
+    meta: { title: 'Comptes', permission: 'manageUsers' },
   },
   {
     path: '/comptes/nouveau',
     component: () => import('../modules/user/views/PageUserForm.vue'),
-    meta: { permission: 'manageUsers' },
+    meta: { title: 'Créer un compte', permission: 'manageUsers' },
   },
   {
     path: '/comptes/:id(\\d+)',
     component: () => import('../modules/user/views/PageUserForm.vue'),
-    meta: { permission: 'manageUsers' },
+    meta: { title: 'Modifier un compte', permission: 'manageUsers' },
   },
   {
     path: '/journal',
     component: () => import('../modules/journal/views/PageJournal.vue'),
-    meta: { parity: true, permission: 'readJournal' },
+    meta: { title: 'Journal des actions', parity: true, permission: 'readJournal' },
   },
   {
     path: '/connexion',
     component: () => import('../modules/auth/views/PageLogin.vue'),
+    meta: { title: 'Connexion' },
   },
   {
     path: '/mot-de-passe',
     component: () => import('../modules/auth/views/PagePassword.vue'),
-    meta: { permission: 'session' },
+    meta: { title: 'Changer mon mot de passe', permission: 'session' },
   },
   {
     path: '/interdit',
     component: () => import('../views/PageForbidden.vue'),
+    meta: { title: 'Accès refusé' },
   },
   {
     path: '/:pathMatch(.*)*',
@@ -144,6 +155,9 @@ export function createRouter() {
     const auth = useAuthStore()
     if (!auth.isLoaded) await auth.fetchMe()
     return checkAccess(to, auth.user)
+  })
+  router.afterEach((to, _from, failure) => {
+    if (!failure) setPageTitle(to.meta.title)
   })
 
   return router
