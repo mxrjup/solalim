@@ -4,12 +4,18 @@ import {
   PipeTransform,
 } from '@nestjs/common';
 
-/** True when a text, at any depth of the value, holds a NUL character. */
+/** True when a text, at any depth of the value, holds a NUL character. A loop, not a recursion: a very deep body cannot overflow the stack. */
 const hasNul = (value: unknown): boolean => {
-  if (typeof value === 'string') return value.includes('\0');
-  if (Array.isArray(value)) return value.some(hasNul);
-  if (value && typeof value === 'object')
-    return Object.entries(value).some(([k, v]) => hasNul(k) || hasNul(v));
+  const todo = [value];
+  while (todo.length) {
+    const item = todo.pop();
+    if (typeof item === 'string') {
+      if (item.includes('\0')) return true;
+    } else if (Array.isArray(item))
+      for (const v of item as unknown[]) todo.push(v);
+    else if (item && typeof item === 'object')
+      for (const [key, v] of Object.entries(item)) todo.push(key, v);
+  }
   return false;
 };
 
