@@ -25,19 +25,20 @@ test('the home page shows my networks, their open orders and the other networks'
     return (await response.json()) as { id: number }
   }
   const { id } = await post(`/network/${networkId}/delivery`, { name: `Accueil ${Date.now()}` })
-  await post(`/delivery/${id}/product`, { name: 'Pommes', priceCents: 250, unit: 'kg' })
-  await post(`/delivery/${id}/state`, { state: 'OPEN' })
-  await page.reload()
-  await expect(mine.getByText('1 commande ouverte', { exact: true })).toBeVisible()
-  await expect(mine.getByRole('link', { name: networkName })).toBeVisible()
-  await expect(others.getByRole('listitem').first()).toBeVisible()
-  await expect(others.getByRole('link', { name: networkName })).toHaveCount(0)
-  await expectAccessible(page)
+  try {
+    await post(`/delivery/${id}/product`, { name: 'Pommes', priceCents: 250, unit: 'kg' })
+    await post(`/delivery/${id}/state`, { state: 'OPEN' })
+    await page.reload()
+    await expect(mine.getByText('1 commande ouverte', { exact: true })).toBeVisible()
+    await expect(mine.getByRole('link', { name: networkName })).toBeVisible()
+    await expect(others.getByRole('listitem').first()).toBeVisible()
+    await expect(others.getByRole('link', { name: networkName })).toHaveCount(0)
+    await expectAccessible(page)
 
-  await mine.getByRole('link', { name: 'Voir les commandes en cours' }).click()
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Mes commandes')
-
-  // Leaves the network as it was: another try of this test starts with no open order.
-  const removed = await page.request.delete(`/api/delivery/${id}`, { headers })
-  expect(removed.ok()).toBe(true)
+    await mine.getByRole('link', { name: 'Voir les commandes en cours' }).click()
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Mes commandes')
+  } finally {
+    // Leaves the network as it was: another try of this test starts with no open order.
+    await page.request.delete(`/api/delivery/${id}`, { headers })
+  }
 })
