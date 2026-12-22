@@ -29,6 +29,9 @@
   const buyers = computed(() =>
     (summary.value?.buyers ?? []).filter((b) => showEmpty.value || b.lines.length),
   )
+  const hasUnknownWeight = computed(() =>
+    (summary.value?.products ?? []).some((p) => p.weightKg === null && Number(p.quantity) > 0),
+  )
   const names = computed(() => new Map(summary.value?.products.map((p) => [p.productId, p.name])))
   const kg = (weight: string | null) => (weight === null ? '' : `${frenchDecimal(weight)} kg`)
 
@@ -112,6 +115,10 @@
     </p>
 
     <template v-if="summary">
+      <p v-if="hasUnknownWeight">Un produit sans poids connu compte pour 0 kg.</p>
+      <p v-if="subgroupId">
+        Les quantités et les cartons sont ceux de ce sous-groupe, pas de toute la commande.
+      </p>
       <h2 id="par-produit">Par produit</h2>
       <p v-if="!products.length">Aucun achat.</p>
       <!-- Focusable: a keyboard user can scroll the table. -->
@@ -190,7 +197,6 @@
           </tfoot>
         </table>
       </div>
-      <p>Un produit sans poids connu compte pour 0 kg.</p>
     </template>
   </div>
 </template>

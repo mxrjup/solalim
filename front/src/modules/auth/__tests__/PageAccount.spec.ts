@@ -11,6 +11,9 @@ import { user } from './fixtures'
 vi.mock('../services/account.api', () => ({
   accountApi: { get: vi.fn(), update: vi.fn(), leave: vi.fn() },
 }))
+vi.mock('@/modules/delivery/services/history.api', () => ({
+  historyApi: { myRank: vi.fn(() => Promise.resolve({ rank: null, totalCents: 0 })) },
+}))
 const account = { email: 'a@example.org', firstName: 'Ana', lastName: 'Martin', phone: null }
 
 async function open(role: GlobalRole = 'NONE') {

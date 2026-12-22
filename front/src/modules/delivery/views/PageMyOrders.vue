@@ -45,6 +45,8 @@
     </section>
     <p v-if="messages.length"><RouterLink to="/messages">Voir tous les messages</RouterLink></p>
 
+    <p><RouterLink to="/mes-achats">Voir l'historique de mes achats</RouterLink></p>
+
     <p v-if="!networks.length">
       Vous n'êtes membre d'aucun réseau.
       <RouterLink to="/network">Choisissez un réseau à rejoindre</RouterLink>.

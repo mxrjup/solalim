@@ -85,6 +85,12 @@ describe('PageSummary (G11)', () => {
     expect(rows(0)).toEqual([['Pommes', '2,50 € (kg)', '7,5', '2', '3,75 kg', '18,75 €']])
     expect(rows(1)).toEqual([['Ana Roy', 'Pommes : 7,5, soit 18,75 €', '3,75 kg', '18,75 €']])
     expect(wrapper.find('[role=status]').text()).toBe('Total : 18,75 €, 3,75 kg')
+    expect(wrapper.findAll('tfoot').map((f) => f.text())).toEqual([
+      expect.stringMatching(/^Total\s*3,75 kg\s*18,75 €$/),
+      expect.stringMatching(/^Total\s*3,75 kg\s*18,75 €$/),
+    ])
+    // Honey has no weight, but nobody ordered it.
+    expect(wrapper.text()).not.toContain('sans poids connu')
 
     await wrapper.find('#vides').setValue(true)
     expect(rows(0)[1]).toEqual(['Miel', '2,50 € (kg)', '0', '', '', '0,00 €'])
@@ -108,7 +114,27 @@ describe('PageSummary (G11)', () => {
     await flushPromises()
     expect(purchaseApi.summary).toHaveBeenLastCalledWith(5, 30)
     expect(wrapper.find('table').exists()).toBe(true)
+    expect(wrapper.text()).toContain('ceux de ce sous-groupe')
     // The choice of the other subgroups stays.
     expect(wrapper.findAll('option')).toHaveLength(2)
+  })
+
+  it('says when nothing is ordered, and which weight is unknown', async () => {
+    const nothing = { products: [], buyers: [], totals: { weightKg: '0.000', amountCents: 0 } }
+    vi.mocked(purchaseApi.summary).mockResolvedValueOnce(nothing)
+    expect((await open()).wrapper.text().match(/Aucun achat\./g)).toHaveLength(2)
+    vi.mocked(purchaseApi.summary).mockResolvedValueOnce({
+      ...nothing,
+      products: [product(2, 'Miel', '1.000')],
+    })
+    expect((await open()).wrapper.text()).toContain('Un produit sans poids connu compte pour 0 kg.')
+  })
+
+  it.each([
+    [403, 'réservée à ceux qui gèrent la commande'],
+    [404, "n'existe pas, ou vous n'y avez pas accès"],
+  ])('explains a %i', async (status, text) => {
+    vi.mocked(purchaseApi.summary).mockRejectedValue(axiosError(status))
+    expect((await open()).wrapper.find('[role=alert]').text()).toContain(text)
   })
 })
