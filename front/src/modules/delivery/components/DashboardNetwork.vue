@@ -21,18 +21,12 @@
   const manages = computed(() =>
     can(auth.user, 'editNetwork', props.network.id, props.network.commune?.region.code ?? null),
   )
-  // P1: a producer sees their own deliveries only. This is a display choice, not a right.
-  // shortcut: filters the page read (10 most recent), use an API filter when #325 brings one.
-  const shown = computed(() =>
-    (deliveries.value?.items ?? []).filter(
-      (d) => manages.value || d.producer?.id === auth.user?.id,
-    ),
-  )
 
   async function load() {
     failure.value = ''
     try {
-      deliveries.value = await deliveryApi.list(props.network.id, ACTIVE_STATES)
+      // P1: a producer sees their own deliveries only.
+      deliveries.value = await deliveryApi.list(props.network.id, ACTIVE_STATES, 1, !manages.value)
     } catch (e) {
       failure.value = apiErrorMessage(e, 'Impossible de charger les commandes. Réessayez.', {
         404: 'Ce réseau est masqué ou inactif : ses commandes ne sont pas accessibles.',
@@ -89,16 +83,16 @@
       >
     </template>
     <p v-else-if="!deliveries">Chargement...</p>
-    <p v-else-if="!shown.length && deliveries.total <= deliveries.items.length">
+    <p v-else-if="!deliveries.items.length">
       {{ manages ? 'Aucune commande en cours.' : "Vous n'avez aucune commande en cours." }}
     </p>
     <template v-else>
       <p v-if="deliveries.total > deliveries.items.length">
-        {{ manages ? 'Les' : 'Vos commandes parmi les' }} {{ deliveries.items.length }} plus
-        récentes, sur {{ deliveries.total }}. {{ shown.length ? '' : 'Aucune.' }}
+        {{ manages ? 'Les' : 'Vos' }} {{ deliveries.items.length }} commandes les plus récentes, sur
+        {{ deliveries.total }}.
       </p>
-      <ul v-if="shown.length">
-        <li v-for="d in shown" :key="d.id">
+      <ul>
+        <li v-for="d in deliveries.items" :key="d.id">
           <RouterLink :to="`/commandes/${d.id}`">{{ d.name }}</RouterLink> :
           {{ STATE_LABELS[d.state] }}
           <ul class="facts">
