@@ -1,6 +1,8 @@
 <script setup lang="ts">
-  import { onMounted, ref } from 'vue'
+  import { ref, watch } from 'vue'
   import { parityEnabled } from '@/config/features'
+  import { useAuthStore } from '@/modules/auth/store'
+  import HomeNetworks from '@/modules/network/components/HomeNetworks.vue'
   import RichText from '@/modules/basic/RichText.vue'
   import { pageApi } from '@/modules/page/services/page.api'
   import { HOME_SLUG, type PageDto } from '@/modules/page/types'
@@ -8,17 +10,24 @@
   // Home text edited by a national admin (V1). Without one, or when the API fails: the text below.
   const text = ref<PageDto | null>(null)
   const isReady = ref(!parityEnabled)
+  const auth = useAuthStore()
 
-  onMounted(async () => {
-    if (!parityEnabled) return
-    text.value = await pageApi.get(HOME_SLUG).catch(() => null)
-    isReady.value = true
-  })
+  // Someone logged in sees their networks instead of the text (C1). The text is read when the session ends.
+  watch(
+    () => !!auth.user,
+    async (isLoggedIn) => {
+      if (!parityEnabled || isLoggedIn) return
+      text.value = await pageApi.get(HOME_SLUG).catch(() => null)
+      isReady.value = true
+    },
+    { immediate: true },
+  )
 </script>
 
 <template>
   <h1>Circuit court Civam</h1>
-  <div class="home">
+  <HomeNetworks v-if="parityEnabled && auth.user" />
+  <div v-else class="home">
     <div v-if="text" class="text">
       <h2>{{ text.title }}</h2>
       <RichText :html="text.body" />

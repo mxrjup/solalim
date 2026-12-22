@@ -53,6 +53,16 @@
     <section id="tout-le-monde" aria-labelledby="tout-le-monde-titre">
       <h2 id="tout-le-monde-titre">Pour tout le monde</h2>
 
+      <template v-if="parityEnabled">
+        <h3>Lire la page d'accueil</h3>
+        <p>
+          Sans connexion, l'accueil présente le site. Une fois connecté, il montre vos réseaux et le
+          nombre de commandes ouvertes dans chacun. Cliquez sur « Voir les commandes en cours » pour
+          commander. Les réseaux que vous n'avez pas rejoints sont dessous : cliquez sur un nom pour
+          voir le réseau et le rejoindre.
+        </p>
+      </template>
+
       <h3>Voir la liste des réseaux</h3>
       <ol>
         <li>Cliquez sur « Réseaux » en haut de l'écran.</li>
