@@ -45,7 +45,8 @@
         >Créer un compte</RouterLink
       >
       <template v-else>Un administrateur de votre région le crée pour vous.</template>
-      Mot de passe oublié ? Demandez-en un nouveau à un administrateur.
+      <RouterLink v-if="parityEnabled" to="/mot-de-passe-oublie">Mot de passe oublié ?</RouterLink>
+      <template v-else>Mot de passe oublié ? Demandez-en un nouveau à un administrateur.</template>
     </p>
   </div>
 </template>

@@ -225,6 +225,17 @@ export const routes: RouteRecordRaw[] = [
     meta: { title: 'Changer mon mot de passe', permission: 'session' },
   },
   {
+    path: '/mot-de-passe-oublie',
+    component: () => import('../modules/auth/views/PagePasswordForgotten.vue'),
+    meta: { title: 'Mot de passe oublié', parity: true },
+  },
+  {
+    // The address written in the e-mail (ADR 0009).
+    path: '/password/reset',
+    component: () => import('../modules/auth/views/PagePasswordReset.vue'),
+    meta: { title: 'Choisir un nouveau mot de passe', parity: true },
+  },
+  {
     path: '/interdit',
     component: () => import('../views/PageForbidden.vue'),
     meta: { title: 'Accès refusé' },
@@ -249,8 +260,11 @@ export function checkAccess(
   to: RouteLocationNormalized,
   user: AuthMeDto | null,
 ): RouteLocationRaw | undefined {
-  // A temporary password must be changed before anything else.
-  if (user?.mustChangePassword && !['/mot-de-passe', '/connexion'].includes(to.path))
+  // A temporary password must be changed before anything else (the link of an e-mail does it too).
+  if (
+    user?.mustChangePassword &&
+    !['/mot-de-passe', '/connexion', '/password/reset'].includes(to.path)
+  )
     return '/mot-de-passe'
   const permission = to.meta.permission
   if (!permission) return undefined

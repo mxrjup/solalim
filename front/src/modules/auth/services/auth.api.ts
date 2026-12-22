@@ -45,4 +45,14 @@ export const authApi = {
   async changePassword(currentPassword: string, newPassword: string): Promise<void> {
     await api.post('/auth/password', { currentPassword, newPassword })
   },
+
+  /** V6: a link by e-mail. The answer is the same whether the account exists or not. */
+  async forgotPassword(email: string): Promise<void> {
+    await api.post('/auth/password/forgot', { email })
+  },
+
+  /** V6: `token` comes from the link. Ends every session of the account. */
+  async resetPassword(token: string, newPassword: string): Promise<void> {
+    await api.post('/auth/password/reset', { token, newPassword })
+  },
 }

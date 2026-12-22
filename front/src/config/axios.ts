@@ -171,6 +171,10 @@ export function apiErrorMessage(
 const hasStatus = (error: unknown, status: number) =>
   axios.isAxiosError(error) && error.response?.status === status
 
+/** The `code` the API gives to some errors. */
+export const apiErrorCode = (error: unknown) =>
+  axios.isAxiosError<{ code?: string }>(error) ? error.response?.data?.code : undefined
+
 export const isNotFound = (error: unknown) => hasStatus(error, 404)
 export const isForbidden = (error: unknown) => hasStatus(error, 403)
 
