@@ -113,6 +113,22 @@
         </ol>
       </template>
 
+      <template v-if="parityEnabled">
+        <h3>Lire les pages d'information et les mentions légales</h3>
+        <ol>
+          <li>
+            En bas de chaque page, cliquez sur « Pages d'information » pour voir toutes les pages,
+            ou sur « Mentions légales ».
+          </li>
+          <li>Cliquez sur le titre d'une page pour la lire.</li>
+          <li>
+            Pour chercher, écrivez un mot dans « Rechercher dans les pages », puis cliquez sur «
+            Rechercher ». Le mot est cherché dans les titres et dans les textes. Pour revoir toutes
+            les pages, videz le champ et cliquez sur « Rechercher ».
+          </li>
+        </ol>
+      </template>
+
       <h3>Savoir comment le site limite son impact sur l'environnement</h3>
       <p>
         En bas de chaque page, cliquez sur « Écoconception ». La page

@@ -35,6 +35,16 @@ export const routes: RouteRecordRaw[] = [
     meta: { title: 'Aide' },
   },
   {
+    path: '/pages',
+    component: () => import('../modules/page/views/PageContentList.vue'),
+    meta: { title: "Pages d'information", parity: true },
+  },
+  {
+    path: '/pages/:slug',
+    component: () => import('../modules/page/views/PageContent.vue'),
+    meta: { title: "Page d'information", parity: true },
+  },
+  {
     path: '/network',
     component: () => import('../modules/network/views/PageNetwork.vue'),
     meta: { title: 'Liste des réseaux' },
