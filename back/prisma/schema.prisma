@@ -73,6 +73,7 @@ model User {
   journalEntries             JournalEntry[]
   deliveries                 Delivery[]
   messages                   Message[]
+  producerProfile            ProducerProfile?
 }
 
 model Session {
@@ -203,6 +204,19 @@ model Delivery {
 
   @@index([networkId, state])
   @@index([producerId])
+}
+
+/// Fiche d'un producteur (ADR 0008, section 11) : présentation, image et position. Une seule par compte.
+model ProducerProfile {
+  userId      Int      @id
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// HTML nettoyé (ADR 0008, section 9).
+  description String   @default("")
+  /// Clé MinIO, comme Network.imageKey.
+  imageKey    String?
+  latitude    Float?
+  longitude   Float?
+  updatedAt   DateTime @updatedAt
 }
 
 /// Message affiché avec les commandes ouvertes (ADR 0008, section 5). networkId NULL = message à tout le monde.
