@@ -11,7 +11,13 @@ import { Env } from '../config/env';
 import { AuthService } from './auth.service';
 import { AuthRequest } from './auth.types';
 import { cookieName, readCookie } from './cookie';
-import { ALLOW_PASSWORD_CHANGE, IS_PUBLIC } from './public.decorator';
+import {
+  ALLOW_PASSWORD_CHANGE,
+  ALLOW_WHEN_IMPERSONATING,
+  IS_PUBLIC,
+} from './public.decorator';
+
+const READ_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 
 /**
  * Global guard (ADR 0005, section 1). It reads the session of every request; a route that
@@ -57,6 +63,22 @@ export class SessionGuard implements CanActivate {
         error: 'Forbidden',
         message: 'Password change required',
         code: 'PASSWORD_CHANGE_REQUIRED',
+      });
+    }
+    // A support session only reads: nothing written under the name of the account (ADR 0005, section 9).
+    if (
+      found.user.impersonatedBy &&
+      !READ_METHODS.has(req.method) &&
+      !this.reflector.getAllAndOverride<boolean>(
+        ALLOW_WHEN_IMPERSONATING,
+        targets,
+      )
+    ) {
+      throw new ForbiddenException({
+        statusCode: 403,
+        error: 'Forbidden',
+        message: 'Read only during a support session',
+        code: 'IMPERSONATION_READ_ONLY',
       });
     }
     req.user = found.user;

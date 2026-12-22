@@ -239,7 +239,9 @@ export class UserService {
           );
         // A new address ends the sessions: the old one may not be the owner's any more.
         if (dto.email !== undefined && dto.email !== target.email)
-          await tx.session.deleteMany({ where: { userId: id } });
+          await tx.session.deleteMany({
+            where: { OR: [{ userId: id }, { impersonatorId: id }] },
+          });
         // Only the names of the fields that changed, never their values. Nothing changed: no line.
         const changed = [
           dto.email !== undefined && dto.email !== target.email && 'email',
@@ -311,7 +313,9 @@ export class UserService {
           data: { active: false, deactivatedById: caller.id },
         });
         assertWritten(count);
-        await tx.session.deleteMany({ where: { userId: id } });
+        await tx.session.deleteMany({
+          where: { OR: [{ userId: id }, { impersonatorId: id }] },
+        });
         await this.log(tx, 'USER_DEACTIVATED', caller, id);
       });
     return this.get(caller, id);
@@ -366,7 +370,9 @@ export class UserService {
         },
       });
       assertWritten(count);
-      await tx.session.deleteMany({ where: { userId: id } });
+      await tx.session.deleteMany({
+        where: { OR: [{ userId: id }, { impersonatorId: id }] },
+      });
       await this.log(tx, 'USER_PASSWORD_RESET', caller, id);
     });
     return {
