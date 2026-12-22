@@ -216,11 +216,32 @@ describe('Delivery routes (HTTP, real guards)', () => {
     it('limits the list to the deliveries linked to the caller with scope=mine (P1)', async () => {
       producer();
       await call('get', '/network/2/delivery?scope=mine').expect(200);
+      // Added to the visibility rules: another producer's state A stays hidden.
       expect(prisma.delivery.findMany).toHaveBeenLastCalledWith(
         expect.objectContaining({
-          where: expect.objectContaining({
-            AND: expect.arrayContaining([{ producerId: 7 }]) as unknown,
-          }) as unknown,
+          where: {
+            AND: [
+              { networkId: 2 },
+              {
+                OR: [
+                  { state: { not: 'PREPARATION' } },
+                  { state: 'PREPARATION', producerId: 7 },
+                ],
+              },
+              {},
+              { producerId: 7 },
+            ],
+          },
+        }),
+      );
+      await call(
+        'get',
+        '/network/2/delivery?scope=mine',
+        'NATIONAL_ADMIN',
+      ).expect(200);
+      expect(prisma.delivery.findMany).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          where: { AND: [{ networkId: 2 }, {}, {}, { producerId: 7 }] },
         }),
       );
       await call('get', '/network/2/delivery?scope=all').expect(400);
