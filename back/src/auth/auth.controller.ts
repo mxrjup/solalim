@@ -21,6 +21,8 @@ import type { AuthMeDto, AuthRequest, AuthUser } from './auth.types';
 import { clearCookie, cookieName, readCookie, sessionCookie } from './cookie';
 import { CurrentUser } from './current-user.decorator';
 import { ChangePasswordDto } from './dto/change-password.dto';
+import { ForgotPasswordDto } from './dto/forgot-password.dto';
+import { ResetPasswordDto } from './dto/reset-password.dto';
 import { LoginDto } from './dto/login.dto';
 import { RegisterDto } from './dto/register.dto';
 import { LoginThrottlerGuard } from './login-throttler.guard';
@@ -160,6 +162,33 @@ export class AuthController {
         dto.currentPassword,
         dto.newPassword,
       ),
+    );
+  }
+
+  /** V6: parity route. Always 204, known address or not. Limits of the login (5 per IP + address, 30 per IP). */
+  @Public()
+  @Post('password/forgot')
+  @HttpCode(204)
+  @UseGuards(LoginThrottlerGuard)
+  @Parity()
+  @SkipThrottle({ account: true })
+  async forgotPassword(@Body() dto: ForgotPasswordDto): Promise<void> {
+    await this.auth.forgotPassword(dto.email);
+  }
+
+  /** V6: parity route. The link is the proof: no session. Same limits (the tracker has no address here: 5 per IP). */
+  @Public()
+  @Post('password/reset')
+  @HttpCode(204)
+  @UseGuards(LoginThrottlerGuard)
+  @Parity()
+  @SkipThrottle({ account: true })
+  async resetPassword(
+    @Body() dto: ResetPasswordDto,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<void> {
+    await this.retryLater(res, () =>
+      this.auth.resetPassword(dto.token, dto.newPassword),
     );
   }
 

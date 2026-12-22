@@ -45,29 +45,30 @@ model Network {
 }
 
 model User {
-  id                         Int                 @id @default(autoincrement())
+  id                         Int                  @id @default(autoincrement())
   /// Adresse normalisée (trim, NFKC, minuscules) : une contrainte CHECK de la migration refuse majuscules et blancs.
-  email                      String              @unique @db.VarChar(254)
-  firstName                  String              @db.VarChar(100)
-  lastName                   String              @db.VarChar(100)
+  email                      String               @unique @db.VarChar(254)
+  firstName                  String               @db.VarChar(100)
+  lastName                   String               @db.VarChar(100)
   /// Facultatif (inventaire C11). Visible seulement par le compte lui-même et ses admins.
-  phone                      String?             @db.VarChar(20)
+  phone                      String?              @db.VarChar(20)
   /// Forme scrypt$N$r$p$sel$empreinte. Jamais renvoyé par l'API.
   passwordHash               String
-  globalRole                 GlobalRole          @default(NONE)
-  active                     Boolean             @default(true)
-  mustChangePassword         Boolean             @default(false)
+  globalRole                 GlobalRole           @default(NONE)
+  active                     Boolean              @default(true)
+  mustChangePassword         Boolean              @default(false)
   temporaryPasswordExpiresAt DateTime?
   lastLoginAt                DateTime?
   /// Qui a désactivé le compte : un compte désactivé par un admin national n'est réactivé que par un admin national.
   /// Passe à NULL si cet admin est supprimé (RGPD) : un compte inactif avec NULL ne se réactive que par un admin national.
   deactivatedById            Int?
-  deactivatedBy              User?               @relation("UserDeactivatedBy", fields: [deactivatedById], references: [id], onDelete: SetNull)
-  deactivatedUsers           User[]              @relation("UserDeactivatedBy")
-  createdAt                  DateTime            @default(now())
-  updatedAt                  DateTime            @updatedAt
-  sessions                   Session[]           @relation("SessionUser")
-  impersonatedSessions       Session[]           @relation("SessionImpersonator")
+  deactivatedBy              User?                @relation("UserDeactivatedBy", fields: [deactivatedById], references: [id], onDelete: SetNull)
+  deactivatedUsers           User[]               @relation("UserDeactivatedBy")
+  createdAt                  DateTime             @default(now())
+  updatedAt                  DateTime             @updatedAt
+  passwordResetTokens        PasswordResetToken[]
+  sessions                   Session[]            @relation("SessionUser")
+  impersonatedSessions       Session[]            @relation("SessionImpersonator")
   regions                    RegionAdmin[]
   memberships                NetworkMembership[]
   journalEntries             JournalEntry[]
@@ -88,6 +89,19 @@ model Session {
   createdAt      DateTime @default(now())
   lastSeenAt     DateTime @default(now())
   expiresAt      DateTime
+
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+/// Mot de passe oublié (V6, ADR 0009) : lien à usage unique envoyé par e-mail. Seule l'empreinte du jeton est gardée. Un jeton utilisé est supprimé.
+model PasswordResetToken {
+  /// Empreinte SHA-256 (hexadécimal) du jeton du lien. Le jeton n'est jamais écrit en base.
+  id        String   @id @db.Char(64)
+  userId    Int
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+  expiresAt DateTime
 
   @@index([userId])
   @@index([expiresAt])
@@ -240,22 +254,22 @@ model Message {
 
 /// Produit d'une commande (ADR 0008, section 3). Prix en centimes, quantités en Decimal(10,3).
 model Product {
-  id              Int      @id @default(autoincrement())
+  id              Int        @id @default(autoincrement())
   deliveryId      Int
-  delivery        Delivery @relation(fields: [deliveryId], references: [id], onDelete: Cascade)
-  name            String   @db.VarChar(100)
+  delivery        Delivery   @relation(fields: [deliveryId], references: [id], onDelete: Cascade)
+  name            String     @db.VarChar(100)
   priceCents      Int
   /// Unité normalisée (« kg », « 500g », « 75cl »…).
-  unit            String   @db.VarChar(20)
-  packageQuantity Decimal? @db.Decimal(10, 3)
+  unit            String     @db.VarChar(20)
+  packageQuantity Decimal?   @db.Decimal(10, 3)
   /// NULL = sans limite.
-  quota           Decimal? @db.Decimal(10, 3)
+  quota           Decimal?   @db.Decimal(10, 3)
   /// Fraction commandable : une quantité est un multiple du quantum.
-  quantum         Decimal  @default(1) @db.Decimal(10, 3)
+  quantum         Decimal    @default(1) @db.Decimal(10, 3)
   /// Poids en kg.
-  unitWeight      Decimal? @db.Decimal(10, 3)
+  unitWeight      Decimal?   @db.Decimal(10, 3)
   /// HTML nettoyé (ADR 0008, section 9).
-  description     String   @default("")
+  description     String     @default("")
   /// Clé MinIO, comme Network.imageKey. Une copie peut partager la clé.
   imageKey        String?
   position        Int

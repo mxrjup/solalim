@@ -9,6 +9,7 @@ import {
 import { Prisma } from '../../generated/prisma/client';
 import { coded } from '../common/coded-error';
 import { JournalService } from '../journal/journal.service';
+import { MailService } from '../mail/mail.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { SESSION_MAX_AGE_S } from './cookie';
 import type { RegisterDto } from './dto/register.dto';
@@ -22,6 +23,9 @@ import {
 } from './password';
 
 const IDLE_MS = 8 * 60 * 60 * 1000;
+/** A reset link lives one hour; a new one cannot be asked for within five minutes (V6, ADR 0009). */
+const RESET_LINK_MS = 60 * 60 * 1000;
+const RESET_RETRY_MS = 5 * 60 * 1000;
 const MAX_MS = SESSION_MAX_AGE_S * 1000;
 /** A support session ends after one hour, whatever the activity (ADR 0005, section 9). */
 const IMPERSONATION_MS = 60 * 60 * 1000;
@@ -46,6 +50,7 @@ export class AuthService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly journal: JournalService,
+    private readonly mail: MailService,
   ) {}
 
   /** Checks the password, opens a new session and returns its token (never stored: only its hash is). */
@@ -400,6 +405,115 @@ export class AuthService {
       }),
     ]);
     await this.journal.write('PASSWORD_CHANGED', { authorId: user.id });
+  }
+
+  /**
+   * V6. Sends a reset link to an active account. The answer is the same for an unknown address (nothing to learn), and
+   * the e-mail is not awaited. At most one link every five minutes per account: nobody can flood an inbox.
+   */
+  async forgotPassword(email: string): Promise<void> {
+    const user = await this.prisma.user.findUnique({
+      where: { email },
+      select: { id: true, active: true, email: true },
+    });
+    if (!user?.active) return;
+    const now = new Date();
+    const recent = await this.prisma.passwordResetToken.count({
+      where: {
+        userId: user.id,
+        createdAt: { gte: new Date(now.getTime() - RESET_RETRY_MS) },
+      },
+    });
+    if (recent) return;
+    const token = randomBytes(32).toString('base64url');
+    await this.prisma.$transaction([
+      // The older links of the account and every expired link end here.
+      this.prisma.passwordResetToken.deleteMany({
+        where: { OR: [{ userId: user.id }, { expiresAt: { lte: now } }] },
+      }),
+      this.prisma.passwordResetToken.create({
+        data: {
+          id: sha256(token),
+          userId: user.id,
+          // The clock of the app, like `updatedAt` of the account (see resetPassword).
+          createdAt: now,
+          expiresAt: new Date(now.getTime() + RESET_LINK_MS),
+        },
+      }),
+    ]);
+    void this.mail.send({
+      to: user.email,
+      subject: 'Nouveau mot de passe',
+      text: [
+        // No first name: the address of an account is not verified, and a first name typed by a stranger must not reach it.
+        'Bonjour,',
+        '',
+        'Vous avez demandé un nouveau mot de passe. Ouvrez ce lien pour le choisir (il marche une fois, pendant une heure) :',
+        '',
+        this.mail.link(`/password/reset#token=${token}`),
+        '',
+        "Si vous n'avez rien demandé, ne faites rien : votre mot de passe ne change pas.",
+      ].join('\n'),
+    });
+  }
+
+  /** V6. Sets the new password with the link, ends every session of the account and uses the link up. */
+  async resetPassword(token: string, newPassword: string): Promise<void> {
+    const id = sha256(token);
+    const invalid = () =>
+      coded(
+        400,
+        'This link is not valid or has expired',
+        'Bad Request',
+        'RESET_LINK_INVALID',
+      );
+    const link = await this.prisma.passwordResetToken.findUnique({
+      where: { id },
+      select: {
+        createdAt: true,
+        expiresAt: true,
+        user: {
+          select: { id: true, active: true, email: true, updatedAt: true },
+        },
+      },
+    });
+    // Checked before the hash: a wrong link must not cost a scrypt. An account changed after the link was sent (new
+    // password, new address, stopped, even a login) no longer accepts it: `updatedAt` moves with each of these.
+    if (
+      !link ||
+      link.expiresAt <= new Date() ||
+      !link.user.active ||
+      link.user.updatedAt > link.createdAt
+    )
+      throw invalid();
+    if (normalizeEmail(newPassword) === link.user.email)
+      throw new BadRequestException([
+        'newPassword must be different from the email',
+      ]);
+    const passwordHash = await hashPassword(newPassword);
+    const userId = link.user.id;
+    await this.prisma.$transaction(async (tx) => {
+      // Two tries with the same link: only one deletes it, the other stops here.
+      const used = await tx.passwordResetToken.deleteMany({
+        where: { id, expiresAt: { gt: new Date() } },
+      });
+      if (!used.count) throw invalid();
+      await tx.passwordResetToken.deleteMany({ where: { userId } });
+      // The account is read again in the write: stopped, or changed by an admin during the (slow) hash, the link loses.
+      const { count } = await tx.user.updateMany({
+        where: { id: userId, active: true, updatedAt: link.user.updatedAt },
+        data: {
+          passwordHash,
+          mustChangePassword: false,
+          temporaryPasswordExpiresAt: null,
+        },
+      });
+      if (!count) throw invalid();
+      await tx.session.deleteMany({
+        where: { OR: [{ userId }, { impersonatorId: userId }] },
+      });
+    });
+    await this.journal.write('PASSWORD_RESET_BY_LINK', { authorId: userId });
   }
 
   private async check(
