@@ -137,6 +137,18 @@ export class DeliveryService {
     };
   }
 
+  /** The delivery row for the product routes: 404 if the caller may not see it. */
+  async readable(user: AuthUser, id: number): Promise<Row> {
+    return (await this.visible(user, id)).row;
+  }
+
+  /** The delivery row for the product routes, when the caller may change it (404 if hidden, 403 if not a manager or the linked producer). */
+  async writable(user: AuthUser, id: number): Promise<Row> {
+    const { row, ctx } = await this.visible(user, id);
+    this.assertCanChange(user, row, ctx);
+    return row;
+  }
+
   /** 404 for a delivery the caller may not see (hidden network, state A of someone else, not a member). */
   async get(user: AuthUser, id: number): Promise<DeliveryDto> {
     const { row } = await this.visible(user, id);

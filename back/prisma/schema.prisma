@@ -198,6 +198,7 @@ model Delivery {
   description      String        @default("")
   freezeDate       DateTime?     @db.Date
   distributionDate DateTime?     @db.Date
+  products         Product[]
   createdAt        DateTime      @default(now())
   updatedAt        DateTime      @updatedAt
 
@@ -220,6 +221,31 @@ model Message {
 
   @@index([networkId, createdAt])
   @@index([authorId])
+}
+
+/// Produit d'une commande (ADR 0008, section 3). Prix en centimes, quantités en Decimal(10,3).
+model Product {
+  id              Int      @id @default(autoincrement())
+  deliveryId      Int
+  delivery        Delivery @relation(fields: [deliveryId], references: [id], onDelete: Cascade)
+  name            String   @db.VarChar(100)
+  priceCents      Int
+  /// Unité normalisée (« kg », « 500g », « 75cl »…).
+  unit            String   @db.VarChar(20)
+  packageQuantity Decimal? @db.Decimal(10, 3)
+  /// NULL = sans limite.
+  quota           Decimal? @db.Decimal(10, 3)
+  /// Fraction commandable : une quantité est un multiple du quantum.
+  quantum         Decimal  @default(1) @db.Decimal(10, 3)
+  /// Poids en kg.
+  unitWeight      Decimal? @db.Decimal(10, 3)
+  /// HTML nettoyé (ADR 0008, section 9).
+  description     String   @default("")
+  /// Clé MinIO, comme Network.imageKey. Une copie peut partager la clé.
+  imageKey        String?
+  position        Int
+
+  @@index([deliveryId, position])
 }
 
 /// Journal des actions. Aucune donnée personnelle dans details : une personne n'apparaît que dans
