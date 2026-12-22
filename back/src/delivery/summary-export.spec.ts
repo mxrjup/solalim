@@ -1,6 +1,7 @@
 import { strFromU8, unzipSync, unzlibSync } from 'fflate';
 import type { PurchaseSummaryDto } from './dto/summary.dto';
-import { cardsPdf, money, summaryPdf } from './summary-pdf';
+import { money } from './money';
+import { cardsPdf, summaryPdf } from './summary-pdf';
 import { summaryXlsx } from './summary-xlsx';
 
 const summary: PurchaseSummaryDto = {

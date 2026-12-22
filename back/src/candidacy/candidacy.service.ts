@@ -1,8 +1,10 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable, Logger, NotFoundException } from '@nestjs/common';
 import type { Prisma } from '../../generated/prisma/client';
 import type { AuthUser } from '../auth/auth.types';
 import { PermissionService } from '../auth/permission.service';
 import { coded } from '../common/coded-error';
+import { oneLine } from '../common/one-line';
+import { MailService } from '../mail/mail.service';
 import { MemberService, membershipWriteError } from '../member/member.service';
 import { PrismaService } from '../prisma/prisma.service';
 import type {
@@ -15,22 +17,25 @@ const PENDING_LIMIT = 200;
 /** Candidacies of an account to a network, and their answer by the managers (P04, inventory C2 to C4, G2, G3). */
 @Injectable()
 export class CandidacyService {
+  private readonly logger = new Logger(CandidacyService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly permissions: PermissionService,
     private readonly members: MemberService,
+    private readonly mail: MailService,
   ) {}
 
   /**
    * C2. Becomes a candidate. If the network validates by itself and the account was accepted in
-   * another network before, it becomes a buyer at once (no e-mail before P26).
+   * another network before, it becomes a buyer at once, and the e-mail of the answer leaves at once (C2, C15).
    */
   async apply(
     caller: AuthUser,
     networkId: number,
   ): Promise<CandidacyStatusDto> {
     await this.visible(caller, networkId);
-    return this.write(() =>
+    const result = await this.write(() =>
       this.prisma.$transaction(async (tx) => {
         const current = await this.current(tx, networkId, caller.id);
         if (current?.isBuyer)
@@ -72,6 +77,8 @@ export class CandidacyService {
         };
       }),
     );
+    if (result.status === 'MEMBER') this.notify(networkId, caller.id, true);
+    return result;
   }
 
   /** C3. Withdraws a pending candidacy: 404 if there is none. Allowed on a network that became hidden: one can always take back one's own data. */
@@ -172,6 +179,49 @@ export class CandidacyService {
       (c) => !!c?.isCandidate,
       'No pending candidacy',
     );
+    this.notify(networkId, userId, accept);
+  }
+
+  /** Not awaited: a slow mail server must not hold the answer, and a failure must not turn it into a 500. */
+  private notify(networkId: number, userId: number, accept: boolean): void {
+    void this.tellAnswer(networkId, userId, accept).catch((error: unknown) =>
+      this.logger.error(
+        `C15 e-mail failed: ${error instanceof Error ? error.message : 'unknown error'}`,
+      ),
+    );
+  }
+
+  /** C15. The candidate learns the answer by e-mail. */
+  private async tellAnswer(
+    networkId: number,
+    userId: number,
+    accept: boolean,
+  ): Promise<void> {
+    const [user, network] = await Promise.all([
+      this.prisma.user.findUnique({
+        where: { id: userId },
+        select: { email: true },
+      }),
+      this.prisma.network.findUnique({
+        where: { id: networkId },
+        select: { name: true },
+      }),
+    ]);
+    if (!user || !network) return;
+    await this.mail.send({
+      to: user.email,
+      subject: accept ? 'Candidature acceptée' : 'Candidature refusée',
+      text: [
+        // No first name: the account may be one made with another person's address (not verified).
+        'Bonjour,',
+        '',
+        accept
+          ? `Votre candidature au réseau « ${oneLine(network.name)} » est acceptée. Vous pouvez maintenant commander.`
+          : `Votre candidature au réseau « ${oneLine(network.name)} » n'a pas été retenue.`,
+        '',
+        this.mail.link(`/network/${networkId}`),
+      ].join('\n'),
+    });
   }
 
   /** G3. Turns the automatic validation of the candidacies on or off. */
