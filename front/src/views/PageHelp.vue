@@ -81,14 +81,18 @@
           externe : ils ne se chargent qu'après ce clic.
         </li>
         <li>
-          Chaque point est un réseau. Cliquez sur un point avec la souris pour voir son nom et
-          ouvrir sa fiche. Au clavier, utilisez la liste sous la carte.
+          Chaque grand cercle vert est un réseau. Cliquez sur un point avec la souris pour voir son
+          nom et ouvrir sa fiche. Au clavier, utilisez la liste sous la carte.
         </li>
         <li>
           Sous la carte, la liste donne les mêmes réseaux, avec leur commune. Elle marche au
           clavier.
         </li>
         <li>Seuls les réseaux visibles, actifs et rattachés à une commune sont sur la carte.</li>
+        <li v-if="parityEnabled">
+          Les petits cercles bruns sont les producteurs qui ont donné leur position. Une deuxième
+          liste, sous la carte, donne les mêmes producteurs.
+        </li>
       </ol>
 
       <h3>Voir un réseau</h3>
@@ -364,6 +368,10 @@
           Changez le nom, les dates et la description, puis cliquez sur « Enregistrer ». Un
           producteur est toujours le producteur de ses commandes. Un référent ou un admin peut
           choisir un autre producteur.
+        </li>
+        <li>
+          Pour reprendre la présentation du producteur, cliquez sur « Ajouter le texte de la fiche
+          du producteur ». Le texte s'ajoute à la fin de la description. Enregistrez ensuite.
         </li>
       </ol>
       <h3>Copier une ancienne commande</h3>

@@ -71,6 +71,11 @@ test('a producer writes their profile, a visitor reads it, a referent corrects i
   await expect(visitor.getByRole('main').locator('img')).toHaveJSProperty('naturalWidth', 600)
   await expect(visitor.getByRole('link', { name: 'Modifier la fiche' })).toHaveCount(0)
   await expectAccessible(visitor)
+  await visitor.goto('/carte')
+  await expect(visitor.getByRole('main').getByRole('status')).toHaveText(/ et \d+ producteurs? /)
+  const list = visitor.getByRole('region', { name: 'Liste des producteurs de la carte' })
+  await expect(list.locator(`a[href="/producteurs/${id}"]`)).toHaveText(/^Zoé Verger/)
+  await expectAccessible(visitor)
 
   await referent.goto(`/network/${network.networkId}/annuaire`)
   await referent.getByRole('link', { name: /^Fiche de Zoé Verger/ }).click()

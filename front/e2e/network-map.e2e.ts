@@ -24,8 +24,8 @@ test('the map shows the seeded networks and its list gives the same ones', async
   // Other test files may create a network meanwhile (parallel workers): the page must agree with
   // itself (status, list, circles), and show a network of the seed.
   const status = page.getByRole('main').getByRole('status')
-  await expect(status).toHaveText(/^\d+ réseaux? sur la carte\.$/)
-  const count = Number((await status.textContent())!.split(' ')[0])
+  await expect(status).toHaveText(/^\d+ réseaux?( et \d+ producteurs?)? sur la carte\.$/)
+  const [count = 0, producers = 0] = (await status.textContent())!.match(/\d+/g)!.map(Number)
   // The list: one link per network of the map, usable without the map.
   const list = page.getByRole('region', { name: 'Liste des réseaux de la carte' })
   await expect(list.getByRole('link')).toHaveCount(count)
@@ -38,8 +38,8 @@ test('the map shows the seeded networks and its list gives the same ones', async
   await page.getByRole('button', { name: 'Afficher la carte' }).click()
   const map = page.getByRole('region', { name: 'Carte des réseaux' })
   await expect(map).toBeFocused()
-  // One circle per network (Leaflet circleMarker: an SVG path).
-  await expect(map.locator('path.leaflet-interactive')).toHaveCount(count)
+  // One circle per network and per producer (Leaflet circleMarker: an SVG path).
+  await expect(map.locator('path.leaflet-interactive')).toHaveCount(count + producers)
   await expect.poll(() => tiles).toBeGreaterThan(0)
   await expect(page.getByRole('button', { name: 'Zoomer', exact: true })).toBeVisible()
   await expectAccessible(page)
