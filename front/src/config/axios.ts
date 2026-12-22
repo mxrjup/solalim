@@ -124,6 +124,9 @@ export function apiErrorMessage(
   if (!axios.isAxiosError<{ message?: string | string[]; code?: string }>(error)) return fallback
   if (!error.response) return 'Le serveur ne répond pas. Vérifiez votre connexion, puis réessayez.'
   const { status, data } = error.response
+  // Any write of a support session (ADR 0005, section 9), before the messages of the page.
+  if (data?.code === 'IMPERSONATION_READ_ONLY')
+    return 'Session de support : vous pouvez lire, mais pas modifier.'
   if (data?.code && Object.prototype.hasOwnProperty.call(overrides, data.code))
     return overrides[data.code]!
   if (overrides[status]) return overrides[status]

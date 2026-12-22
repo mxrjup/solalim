@@ -10,6 +10,8 @@ import { useAuthStore } from '@/modules/auth/store'
 import type { AuthMeDto } from '@/modules/auth/types/AuthMeDto'
 import type { UserDto } from '../types'
 
+const flags = vi.hoisted(() => ({ parityEnabled: true }))
+vi.mock('@/config/features', () => flags)
 vi.mock('../services/user.api', () => ({
   userApi: { setActive: vi.fn(), resetPassword: vi.fn(), remove: vi.fn() },
 }))
@@ -141,5 +143,42 @@ describe('UserActions', () => {
     expect(wrapper.find('[role=alert]').text()).toBe(
       'C’est le dernier admin national actif : ce compte doit rester.',
     )
+  })
+
+  it('lets a national admin see the site as the person (A6)', async () => {
+    const assign = vi.fn()
+    vi.stubGlobal('location', { ...window.location, assign })
+    const { wrapper } = await mountActions(user('NATIONAL_ADMIN'))
+    const impersonate = vi.spyOn(useAuthStore(), 'impersonate')
+    impersonate.mockRejectedValueOnce(new Error('Ce compte est désactivé.'))
+    const see = button(wrapper, 'Voir Solalim comme cette personne')
+    await see.trigger('click')
+    await flushPromises()
+    expect(wrapper.find('[role=alert]').text()).toBe('Ce compte est désactivé.')
+    expect(assign).not.toHaveBeenCalled()
+
+    impersonate.mockResolvedValueOnce()
+    await see.trigger('click')
+    await flushPromises()
+    expect(impersonate).toHaveBeenLastCalledWith(7)
+    expect(assign).toHaveBeenCalledWith('/')
+    vi.unstubAllGlobals()
+  })
+
+  it('hides the support session until the parity release', async () => {
+    flags.parityEnabled = false
+    const { wrapper } = await mountActions(user('NATIONAL_ADMIN'))
+    flags.parityEnabled = true
+    expect(button(wrapper, 'Voir Solalim comme cette personne')).toBeUndefined()
+  })
+
+  it.each([
+    ['a regional admin', user('REGIONAL_ADMIN'), target()],
+    ['a national admin as target', user('NATIONAL_ADMIN'), { ...target(), globalRole: 'NATIONAL_ADMIN' as const }],
+    ['a stopped account', user('NATIONAL_ADMIN'), target(false)],
+    ['a temporary password', user('NATIONAL_ADMIN'), { ...target(), mustChangePassword: true }],
+  ])('offers no support session for %s', async (_name, me, account) => {
+    const { wrapper } = await mountActions(me, account)
+    expect(button(wrapper, 'Voir Solalim comme cette personne')).toBeUndefined()
   })
 })

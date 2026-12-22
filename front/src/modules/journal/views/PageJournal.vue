@@ -16,6 +16,8 @@
     USER_ACTIVATED: 'Compte réactivé',
     USER_PASSWORD_RESET: 'Mot de passe remis à zéro',
     USER_DELETED: 'Compte supprimé',
+    IMPERSONATION_STARTED: 'Session de support ouverte',
+    IMPERSONATION_ENDED: 'Session de support fermée',
     NETWORK_CREATED: 'Réseau créé',
     NETWORK_UPDATED: 'Réseau modifié',
     NETWORK_DELETED: 'Réseau supprimé',

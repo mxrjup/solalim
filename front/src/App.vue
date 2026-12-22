@@ -1,10 +1,12 @@
 <script setup lang="ts">
   import Appfooter from './layouts/AppFooter.vue'
   import Appheader from './layouts/AppHeader.vue'
+  import SupportBanner from './layouts/SupportBanner.vue'
 </script>
 
 <template>
   <div class="app-layout">
+    <SupportBanner />
     <Appheader class="layout-header" />
     <main class="main-content">
       <!-- A new path remounts the page, so a page reused for two URLs (account form) reloads. -->
