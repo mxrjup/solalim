@@ -123,3 +123,18 @@ export async function upsertCommunes(
         "longitude" = COALESCE(EXCLUDED."longitude", "Commune"."longitude")`;
   }
 }
+
+/**
+ * Gives the centre of its commune to every network that has no position (#384). A position that
+ * is already written is never touched. Returns the number of networks placed.
+ */
+export async function placeNetworks(db: RawExecutor): Promise<number> {
+  return db.$executeRaw`
+    UPDATE "Network" n
+    SET "latitude" = c."latitude", "longitude" = c."longitude"
+    FROM "Commune" c
+    WHERE n."communeId" = c."id"
+      AND (n."latitude" IS NULL OR n."longitude" IS NULL)
+      AND c."latitude" IS NOT NULL
+      AND c."longitude" IS NOT NULL`;
+}

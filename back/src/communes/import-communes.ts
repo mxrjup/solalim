@@ -8,6 +8,7 @@ import { databaseUrl } from '../config/database-url';
 import {
   EtalabCommune,
   fetchCentres,
+  placeNetworks,
   toRows,
   upsertCommunes,
 } from './communes';
@@ -33,9 +34,13 @@ async function main(): Promise<void> {
     const communes = JSON.parse(readFileSync(file, 'utf8')) as EtalabCommune[];
     const rows = toRows(communes, regionIds, await fetchCentres());
     await upsertCommunes(prisma, rows);
+    const placed = await placeNetworks(prisma);
     const withPosition = rows.filter((r) => r.latitude !== null).length;
     console.log(
       `${rows.length} communes chargées, ${rows.length - withPosition} sans position.`,
+    );
+    console.log(
+      `${placed} réseaux sans position placés au centre de leur commune.`,
     );
   } finally {
     await prisma.$disconnect();

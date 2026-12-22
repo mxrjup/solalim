@@ -655,6 +655,116 @@ describe('NetworkService', () => {
     });
   });
 
+  describe('position (#384)', () => {
+    const lastData = (network: { update: jest.Mock }) =>
+      (
+        network.update.mock.calls.at(-1) as [{ data: Record<string, unknown> }]
+      )[0].data;
+
+    it('reads a Plus Code, or two numbers', async () => {
+      const { service, network } = setup();
+      network.findFirst.mockResolvedValue(row);
+      network.update.mockResolvedValue(row);
+
+      await service.update(user, 1, {
+        name: row.name,
+        plusCode: '8FW4V75V+8Q',
+      });
+      // The Eiffel Tower, the example of the producer screen.
+      expect(lastData(network)).toMatchObject({
+        latitude: expect.closeTo(48.858, 2) as number,
+        longitude: expect.closeTo(2.2945, 2) as number,
+      });
+
+      await service.update(user, 1, {
+        name: row.name,
+        latitude: 43.6119,
+        longitude: 3.8772,
+      });
+      expect(lastData(network)).toMatchObject({
+        latitude: 43.6119,
+        longitude: 3.8772,
+      });
+    });
+
+    it('answers 400 for a bad Plus Code or two ways at once, before any upload', async () => {
+      const { service, network, minio } = setup();
+      network.findFirst.mockResolvedValue(row);
+
+      await expect(
+        service.update(user, 1, { name: 'x', plusCode: 'nope' }, imageFile()),
+      ).rejects.toThrow(BadRequestException);
+      await expect(
+        service.update(user, 1, {
+          name: 'x',
+          plusCode: '8FW4V75V+8Q',
+          resetPosition: true,
+        }),
+      ).rejects.toThrow(BadRequestException);
+      await expect(
+        service.update(user, 1, {
+          name: 'x',
+          plusCode: '8FW4V75V+8Q',
+          latitude: 1,
+          longitude: 1,
+        }),
+      ).rejects.toThrow(BadRequestException);
+      expect(minio.uploadImage).not.toHaveBeenCalled();
+      expect(network.update).not.toHaveBeenCalled();
+    });
+
+    it('puts the position back to the centre of the current commune', async () => {
+      const { service, network, commune } = setup();
+      network.findFirst.mockResolvedValue({ ...row, communeId: 11 });
+      network.update.mockResolvedValue(row);
+      commune.findUnique.mockResolvedValue({
+        latitude: 43.61,
+        longitude: 3.87,
+      });
+
+      await service.update(user, 1, { name: row.name, resetPosition: true });
+
+      expect(commune.findUnique).toHaveBeenCalledWith({
+        where: { id: 11 },
+        select: { latitude: true, longitude: true },
+      });
+      expect(lastData(network)).toMatchObject({
+        latitude: 43.61,
+        longitude: 3.87,
+      });
+    });
+
+    it('clears the position when there is no commune or the commune has no centre', async () => {
+      const { service, network, commune } = setup();
+      network.findFirst.mockResolvedValue({ ...row, communeId: null });
+      network.update.mockResolvedValue(row);
+
+      await service.update(user, 1, { name: row.name, resetPosition: true });
+      expect(lastData(network)).toMatchObject({
+        latitude: null,
+        longitude: null,
+      });
+
+      network.findFirst.mockResolvedValue({ ...row, communeId: 11 });
+      commune.findUnique.mockResolvedValue({ latitude: null, longitude: null });
+      await service.update(user, 1, { name: row.name, resetPosition: true });
+      expect(lastData(network)).toMatchObject({
+        latitude: null,
+        longitude: null,
+      });
+    });
+
+    it('keeps the position when nothing is sent', async () => {
+      const { service, network } = setup();
+      network.findFirst.mockResolvedValue(row);
+      network.update.mockResolvedValue(row);
+
+      await service.update(user, 1, { name: row.name });
+
+      expect(lastData(network)).not.toHaveProperty('latitude');
+    });
+  });
+
   describe('action log (ADR 0005, section 8)', () => {
     const logged = (journalEntry: { create: jest.Mock }) =>
       journalEntry.create.mock.calls.map(

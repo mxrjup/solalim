@@ -5,6 +5,7 @@
   import ElementForm from '@/modules/form/ElementForm.vue'
   import { useAuthStore } from '@/modules/auth/store'
   import { can } from '@/modules/auth/permissions'
+  import { readPosition } from '@/modules/producer/position'
   import { useNetworkStore } from '../store'
   import type { CommuneDto, NetworkResponseDto } from '../types/NetworkResponseDto'
   import CommuneSearch from './CommuneSearch.vue'
@@ -24,6 +25,10 @@
     active: props.network?.active ?? true,
   })
   const commune = ref<CommuneDto | null>(props.network?.commune ?? null)
+  // The position as people read it: two GPS numbers. Empty: the network is at the centre of its commune.
+  const positionOf = (n?: NetworkResponseDto) =>
+    !n || n.latitude === null || n.longitude === null ? '' : `${n.latitude}, ${n.longitude}`
+  const position = ref(positionOf(props.network))
   const file = ref<File | null>(null)
 
   // A referent edits their network but does not move it or switch it off: only admins choose the commune and `active`.
@@ -36,6 +41,13 @@
   async function save() {
     if (!props.network && !commune.value)
       throw new Error('Commune : champ obligatoire. Choisissez-la dans la liste.')
+    // Sent only when it changed. Cleared: back to the centre of the commune.
+    const changed = position.value !== positionOf(props.network)
+    const place = changed ? readPosition(position.value) : undefined
+    if (changed && !place)
+      throw new Error(
+        'Position : un code Plus (8FW4V75V+8Q) ou deux nombres (43.6119, 3.8772) attendus.',
+      )
     const data = new FormData()
     data.append('name', form.name)
     data.append('shortDescription', form.shortDescription)
@@ -45,6 +57,12 @@
     // Sent only when it changes: the position then moves to the centre of the new commune.
     if (commune.value && commune.value.code !== props.network?.commune?.code)
       data.append('communeCode', commune.value.code)
+    if (place && 'plusCode' in place) data.append('plusCode', place.plusCode)
+    else if (place && place.latitude === null) data.append('resetPosition', 'true')
+    else if (place) {
+      data.append('latitude', String(place.latitude))
+      data.append('longitude', String(place.longitude))
+    }
     if (file.value) data.append('file', file.value)
 
     if (props.network) await store.updateNetwork(props.network.id, data)
@@ -84,6 +102,10 @@
         v-model="form.shortDescription"
       />
       <ElementForm title="Description" v-model="form.description" />
+      <ElementForm
+        v-model="position"
+        title="Position (facultatif, code Plus 8FW4V75V+8Q ou GPS 43.6119, 3.8772 ; vide : centre de la commune)"
+      />
       <div class="switches">
         <label>
           <input v-model="form.visible" type="checkbox" />
