@@ -29,6 +29,6 @@ L'app actuelle envoie des e-mails par SMTP avec le préfixe « [Circuits Courts 
 
 ## Limites connues
 
-- L'adresse e-mail d'un compte n'est pas vérifiée à l'inscription : un gestionnaire de mauvaise foi peut faire envoyer un e-mail officiel (texte limité) à une adresse qui n'est pas la sienne. Risque faible ; la vérification d'adresse ne fait pas partie de la parité.
+- L'adresse e-mail d'un compte n'est pas vérifiée à l'inscription : un gestionnaire de mauvaise foi peut faire envoyer un e-mail officiel (texte limité) à une adresse qui n'est pas la sienne. Risque faible ; la vérification d'adresse ne fait pas partie de la parité. Pour G16, le texte est libre (5000 caractères), écrit par un gestionnaire : limité à un envoi par heure et par commande, signé, journalisé.
 - Les erreurs SMTP écrites dans le journal peuvent contenir l'adresse du destinataire (« Recipient address rejected »).
 - Un `MAIL_SUBJECT_PREFIX` vide donne le préfixe par défaut.

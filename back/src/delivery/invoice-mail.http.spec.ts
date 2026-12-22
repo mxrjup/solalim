@@ -73,7 +73,7 @@ describe('Invoice e-mail routes (G16, HTTP, real guards)', () => {
   let state = 'FROZEN';
   const prisma = {
     user: { findMany: jest.fn() },
-    journalEntry: { create: jest.fn() },
+    journalEntry: { create: jest.fn(), count: jest.fn() },
   };
   const deliveries = { visible: jest.fn() };
   const purchases = { summaryExport: jest.fn() };
@@ -99,6 +99,8 @@ describe('Invoice e-mail routes (G16, HTTP, real guards)', () => {
               context.switchToHttp().getRequest().user = {
                 id: 7,
                 globalRole: 'NONE',
+                firstName: 'Marc',
+                lastName: 'Référent',
               } as AuthRequest['user'];
               return true;
             },
@@ -126,10 +128,23 @@ describe('Invoice e-mail routes (G16, HTTP, real guards)', () => {
       summary,
       partial: false,
     });
-    prisma.user.findMany.mockResolvedValue([
-      { id: 11, email: 'tom@example.org' },
-      { id: 12, email: 'lou@example.org' },
-    ]);
+    prisma.journalEntry.count.mockResolvedValue(0);
+    // Only the asked accounts, and only the active ones (13 is stopped).
+    const accounts = [
+      { id: 11, email: 'tom@example.org', active: true },
+      { id: 12, email: 'lou@example.org', active: true },
+      { id: 14, email: 'old@example.org', active: false },
+    ];
+    prisma.user.findMany.mockImplementation(
+      ({ where }: { where: { id: { in: number[] }; active: boolean } }) =>
+        Promise.resolve(
+          accounts
+            .filter(
+              (a) => where.id.in.includes(a.id) && a.active === where.active,
+            )
+            .map(({ id, email }) => ({ id, email })),
+        ),
+    );
     mail.send.mockResolvedValue(true);
   });
 
@@ -137,7 +152,7 @@ describe('Invoice e-mail routes (G16, HTTP, real guards)', () => {
     request(app.getHttpServer()).post('/delivery/5/invoice-mail').send(body);
   const ok = {
     subject: 'Bilan {{commande}}',
-    body: 'Bonjour {{prenom}} {{nom}} :\n{{achats}}\nTotal {{total}} {{inconnu}}',
+    body: 'Bonjour {{prenom}} {{nom}} :\n{{achats}}\nTotal {{total}} {{inconnu}} {{constructor}}',
   };
 
   it('shows the default text and the buyers with a purchase', async () => {
@@ -154,7 +169,7 @@ describe('Invoice e-mail routes (G16, HTTP, real guards)', () => {
     });
   });
 
-  it('writes to each buyer with a purchase, with their own lines, and keeps names on one line', async () => {
+  it('writes to each buyer with a purchase, with their own lines, a signature, and names on one line', async () => {
     const res = await send(ok).expect(202);
     expect(res.body).toEqual({ recipients: 2 });
     await flush();
@@ -162,11 +177,21 @@ describe('Invoice e-mail routes (G16, HTTP, real guards)', () => {
     expect(mail.send).toHaveBeenNthCalledWith(1, {
       to: 'tom@example.org',
       subject: 'Bilan Janvier 2027',
-      text: 'Bonjour Tom Tom Dupont :\n- Pommes : 1,5 kg (4,50 €)\n- Œufs : 1 boîte (2,50 €)\nTotal 7,00 € {{inconnu}}',
+      text: 'Bonjour Tom Tom Dupont :\n- Pommes : 1,5 kg (4,50 €)\n- Œufs : 1 boîte (2,50 €)\nTotal 7,00 € {{inconnu}} {{constructor}}\n\n--\nTexte écrit par Marc Référent, gestionnaire du réseau, et envoyé par Solalim.',
     });
+    // Each buyer gets their own lines only.
+    expect(mail.send).toHaveBeenNthCalledWith(
+      2,
+      expect.objectContaining({
+        to: 'lou@example.org',
+        text: expect.stringContaining(
+          'Bonjour Lou Lou Dupont :\n- Pommes : 2,5 kg (7,50 €)\nTotal 7,50 €',
+        ) as string,
+      }),
+    );
     expect(prisma.journalEntry.create).toHaveBeenCalledWith({
       data: expect.objectContaining({
-        action: 'INVOICE_MAIL_SENT',
+        action: 'INVOICE_MAIL_QUEUED',
         authorId: 7,
         targetId: 5,
         details: { recipients: 2 },
@@ -187,10 +212,56 @@ describe('Invoice e-mail routes (G16, HTTP, real guards)', () => {
     expect(mail.send).not.toHaveBeenCalled();
   });
 
+  it('keeps the subject on one line even with a field of several lines', async () => {
+    await send({ subject: 'Bilan {{achats}}', body: 'x' }).expect(202);
+    await flush();
+    expect(mail.send).toHaveBeenCalledWith(
+      expect.objectContaining({
+        subject: 'Bilan - Pommes : 1,5 kg (4,50 €) - Œufs : 1 boîte (2,50 €)',
+      }),
+    );
+  });
+
+  it('allows one send an hour for a delivery (429), and refuses a stopped account as only recipient', async () => {
+    prisma.journalEntry.count.mockResolvedValue(1);
+    const res = await send(ok).expect(429);
+    expect(res.body).toMatchObject({ code: 'TOO_SOON' });
+    expect(mail.send).not.toHaveBeenCalled();
+    prisma.journalEntry.count.mockResolvedValue(0);
+    purchases.summaryExport.mockResolvedValue({
+      name: 'x',
+      summary: {
+        ...summary,
+        buyers: [
+          buyer(
+            14,
+            'Old',
+            [{ productId: 1, quantity: '1.000', amountCents: 300 }],
+            300,
+          ),
+        ],
+      },
+      partial: false,
+    });
+    await send(ok).expect(400);
+  });
+
+  it('counts a buyer once when the list repeats them, and refuses an empty list', async () => {
+    await send({ ...ok, userIds: [12, 12] }).expect(202);
+    await flush();
+    expect(mail.send).toHaveBeenCalledTimes(1);
+    await send({ ...ok, userIds: [] }).expect(400);
+  });
+
   it('refuses a delivery that is not frozen (409), a non-manager (403), a bad body (400) and the flag off (404)', async () => {
-    state = 'OPEN';
-    const res = await send(ok).expect(409);
-    expect(res.body).toMatchObject({ code: 'WRONG_STATE' });
+    for (state of ['PREPARATION', 'OPEN', 'ADMINS', 'TERMINATED']) {
+      const res = await send(ok).expect(409);
+      expect(res.body).toMatchObject({ code: 'WRONG_STATE' });
+    }
+    // The preview works in any state: the manager reads the text before the freeze.
+    await request(app.getHttpServer())
+      .get('/delivery/5/invoice-mail')
+      .expect(200);
     state = 'FROZEN';
     manager = false;
     await send(ok).expect(403);
@@ -204,6 +275,9 @@ describe('Invoice e-mail routes (G16, HTTP, real guards)', () => {
     await send({ subject: 'a', body: 'x', extra: 1 }).expect(400);
     parity = false;
     await send(ok).expect(404);
+    await request(app.getHttpServer())
+      .get('/delivery/5/invoice-mail')
+      .expect(404);
     expect(mail.send).not.toHaveBeenCalled();
   });
 
