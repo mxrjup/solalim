@@ -3,6 +3,8 @@
   import { useRoute, useRouter } from 'vue-router'
   import BaseForm from '@/modules/form/BaseForm.vue'
   import ElementForm from '@/modules/form/ElementForm.vue'
+  import { parityEnabled } from '@/config/features'
+  import { nextPage } from '../nextPage'
   import { useAuthStore } from '../store'
 
   const route = useRoute()
@@ -11,16 +13,9 @@
 
   const form = reactive({ email: '', password: '' })
 
-  /** Page asked before the login, only if it is a page of this site. */
-  function nextPage(): string {
-    const redirect = route.query.redirect
-    // "//x" and "/\\x" would leave the site.
-    return typeof redirect === 'string' && /^\/(?![/\\])/.test(redirect) ? redirect : '/'
-  }
-
   async function login() {
     const user = await auth.login(form.email, form.password)
-    await router.push(user.mustChangePassword ? '/mot-de-passe' : nextPage())
+    await router.push(user.mustChangePassword ? '/mot-de-passe' : nextPage(route))
   }
 </script>
 
@@ -44,8 +39,13 @@
       />
     </BaseForm>
     <p class="note">
-      Pas encore de compte ? Un administrateur de votre région le crée pour vous. Mot de passe
-      oublié ? Demandez-en un nouveau à un administrateur.
+      Pas encore de compte ?
+      <!-- The page asked for is kept: a visitor who wants to join a network comes back to it. -->
+      <RouterLink v-if="parityEnabled" :to="{ path: '/inscription', query: route.query }"
+        >Créer un compte</RouterLink
+      >
+      <template v-else>Un administrateur de votre région le crée pour vous.</template>
+      Mot de passe oublié ? Demandez-en un nouveau à un administrateur.
     </p>
   </div>
 </template>
@@ -58,5 +58,9 @@
   }
   .note {
     margin-top: var(--space-4);
+  }
+
+  a {
+    color: var(--color-primary);
   }
 </style>

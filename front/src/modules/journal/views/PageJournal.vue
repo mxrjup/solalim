@@ -10,6 +10,7 @@
     LOGOUT: 'Déconnexion',
     PASSWORD_CHANGED: 'Mot de passe changé',
     USER_CREATED: 'Compte créé',
+    USER_REGISTERED: 'Inscription',
     USER_UPDATED: 'Compte modifié',
     USER_DEACTIVATED: 'Compte désactivé',
     USER_ACTIVATED: 'Compte réactivé',
@@ -22,6 +23,10 @@
     SUBGROUP_CREATED: 'Sous-groupe créé',
     SUBGROUP_UPDATED: 'Sous-groupe modifié',
     SUBGROUP_DELETED: 'Sous-groupe supprimé',
+    DELIVERY_CREATED: 'Commande créée',
+    DELIVERY_UPDATED: 'Commande modifiée',
+    DELIVERY_STATE_CHANGED: "État d'une commande changé",
+    DELIVERY_DELETED: 'Commande supprimée',
     PAGE_SAVED: 'Page enregistrée',
     PAGE_DELETED: 'Page supprimée',
     REGION_OPENED: 'Région ouverte',
@@ -77,6 +82,7 @@
         User: 'compte',
         NetworkSubgroup: 'sous-groupe',
         ContentPage: 'page',
+        Delivery: 'commande',
       }[entry.targetType ?? ''] ?? entry.targetType
     return `${kind} n° ${entry.targetId}`
   }

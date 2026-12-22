@@ -94,6 +94,21 @@ export class PermissionService {
       : { commune: { region: { admins: { some: { userId: user.id } } } } };
   }
 
+  /** `scope=manage` of the network list: what the account manages (all, its regions, referent of) and, from P10, where it is a producer. */
+  manageScope(user: AuthUser): Prisma.NetworkWhereInput {
+    if (user.globalRole === 'NATIONAL_ADMIN') return {};
+    const mine = (role: Prisma.NetworkMembershipWhereInput) => ({
+      memberships: { some: { userId: user.id, validUntil: null, ...role } },
+    });
+    const scope: Prisma.NetworkWhereInput[] = [
+      mine({ isReferent: true }),
+      mine({ isProducer: true }),
+    ];
+    if (user.globalRole === 'REGIONAL_ADMIN')
+      scope.push(this.managedNetworks(user));
+    return { OR: scope };
+  }
+
   /**
    * The accounts the account manages (ADR 0005, section 7). A national admin: all. A regional
    * admin: accounts without global role that have a referent membership, all of them in the

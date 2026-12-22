@@ -15,6 +15,9 @@
         <li><a href="#tout-le-monde">Pour tout le monde</a></li>
         <li><a href="#compte">Se connecter, changer son mot de passe</a></li>
         <li><a href="#gerer">Pour gérer les réseaux</a></li>
+        <li v-if="parityEnabled">
+          <a href="#administration">Voir ses réseaux en un coup d'œil</a>
+        </li>
         <li v-if="parityEnabled"><a href="#sous-groupes">Gérer les sous-groupes</a></li>
         <li v-if="parityEnabled"><a href="#candidatures">Répondre aux candidatures</a></li>
         <li v-if="parityEnabled"><a href="#membres">Gérer les membres d'un réseau</a></li>
@@ -148,9 +151,24 @@
         <li>Cliquez sur « Se connecter ».</li>
       </ol>
       <p>
-        Pas de compte ? Un administrateur de votre région le crée pour vous. Mot de passe oublié ?
-        Demandez-en un nouveau à un administrateur.
+        <template v-if="!parityEnabled">
+          Pas de compte ? Un administrateur de votre région le crée pour vous.
+        </template>
+        Mot de passe oublié ? Demandez-en un nouveau à un administrateur.
       </p>
+
+      <template v-if="parityEnabled">
+        <h3>Créer son compte</h3>
+        <ol>
+          <li>Sur la page « Connexion », cliquez sur « Créer un compte ».</li>
+          <li>
+            Écrivez votre prénom, votre nom et votre adresse e-mail. Le téléphone est facultatif.
+          </li>
+          <li>Choisissez un mot de passe de 12 caractères au moins. Écrivez-le deux fois.</li>
+          <li>Cliquez sur « Créer mon compte ». Vous êtes alors connecté.</li>
+          <li>Pour commander, rejoignez ensuite un réseau.</li>
+        </ol>
+      </template>
 
       <h3>Première connexion : choisir son mot de passe</h3>
       <ol>
@@ -235,6 +253,25 @@
         message s'affiche aussi sous le champ à corriger. Les champs marqués d'un astérisque (*)
         sont obligatoires.
       </p>
+    </section>
+
+    <section v-if="parityEnabled" id="administration" aria-labelledby="administration-titre">
+      <h2 id="administration-titre">Voir ses réseaux en un coup d'œil</h2>
+      <p>Pour les référents, les producteurs et les admins.</p>
+      <ol>
+        <li>Cliquez sur « Administration » en haut de l'écran (dans le menu sur téléphone).</li>
+        <li>
+          Vous voyez vos réseaux, 10 par page. Si vous en avez plusieurs, cliquez sur un nom en haut
+          de la page pour aller à ce réseau.
+        </li>
+        <li>
+          Pour chaque réseau, la page montre les commandes en cours : état, dates, producteur, et la
+          mention « Sans achat » si personne n'a encore commandé. Un producteur voit seulement ses
+          propres commandes.
+        </li>
+        <li>Un référent ou un admin voit aussi le nombre de candidatures en attente.</li>
+        <li>Sous « Actions », ouvrez le réseau, ses membres, ses sous-groupes ou son annuaire.</li>
+      </ol>
     </section>
 
     <section v-if="parityEnabled" id="sous-groupes" aria-labelledby="sous-groupes-titre">

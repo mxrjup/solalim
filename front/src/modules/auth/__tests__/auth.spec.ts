@@ -8,10 +8,18 @@ import { onSessionError } from '../services/session'
 import { useAuthStore } from '../store'
 import type { AuthMeDto } from '../types/AuthMeDto'
 import PageLogin from '../views/PageLogin.vue'
+import PageRegister from '../views/PageRegister.vue'
 import PagePassword from '../views/PagePassword.vue'
 
+vi.mock('@/config/features', () => ({ parityEnabled: true }))
 vi.mock('../services/auth.api', () => ({
-  authApi: { login: vi.fn(), logout: vi.fn(), me: vi.fn(), changePassword: vi.fn() },
+  authApi: {
+    login: vi.fn(),
+    register: vi.fn(),
+    logout: vi.fn(),
+    me: vi.fn(),
+    changePassword: vi.fn(),
+  },
 }))
 const mockedApi = vi.mocked(authApi)
 
@@ -59,6 +67,59 @@ describe('auth', () => {
     expect(mockedApi.login).toHaveBeenCalledWith('ana@example.org', 'un mot de passe')
     await vi.waitFor(() => expect(router.currentRoute.value.path).toBe('/network'))
     expect(useAuthStore().user?.firstName).toBe('Ana')
+  })
+
+  const newAccount = ['Ana', 'Martin', 'ana@example.org', '', 'un mot de passe', 'un mot de passe']
+
+  it('creates an account, then goes to the page asked before', async () => {
+    mockedApi.register.mockResolvedValue(me())
+    const login = await mountAt('/connexion?redirect=/network/3', PageLogin)
+    const link = login.wrapper.find('.note a').attributes('href')!
+    expect(link).toBe('/inscription?redirect=/network/3')
+    const { router, wrapper } = await mountAt(link, PageRegister)
+
+    await submit(wrapper, newAccount)
+
+    expect(mockedApi.register).toHaveBeenCalledWith({
+      firstName: 'Ana',
+      lastName: 'Martin',
+      email: 'ana@example.org',
+      phone: '',
+      password: 'un mot de passe',
+    })
+    await vi.waitFor(() => expect(router.currentRoute.value.path).toBe('/network/3'))
+    expect(useAuthStore().user?.firstName).toBe('Ana')
+  })
+
+  it('refuses two different passwords at the sign-up, next to the field', async () => {
+    const { wrapper } = await mountAt('/inscription', PageRegister)
+
+    await submit(wrapper, [...newAccount.slice(0, 5), 'autre'])
+
+    expect(mockedApi.register).not.toHaveBeenCalled()
+    expect(wrapper.findAll('input')[5]!.attributes('aria-invalid')).toBe('true')
+  })
+
+  it.each([
+    [409, { code: 'EMAIL_TAKEN' }, 'Adresse e-mail : un compte existe déjà avec cette adresse.', 2],
+    [400, { message: ['phone must be a phone number'] }, 'Téléphone : format invalide.', 3],
+    [400, { message: ['email must not contain spaces'] }, 'Adresse e-mail : format invalide.', 2],
+    [
+      400,
+      { message: ['password must be different from the email'] },
+      "Mot de passe : il doit être différent de l'adresse e-mail.",
+      4,
+    ],
+  ])('explains the sign-up error %i %o next to its field', async (status, data, text, field) => {
+    mockedApi.register.mockRejectedValue(
+      Object.assign(axiosError(status), { response: { status, data } }),
+    )
+    const { wrapper } = await mountAt('/inscription', PageRegister)
+
+    await submit(wrapper, newAccount)
+
+    expect(wrapper.find('[role="alert"]').text()).toContain(text)
+    expect(wrapper.findAll('input')[field]!.attributes('aria-invalid')).toBe('true')
   })
 
   it.each(['//evil.example', '/\\evil.example', 'https://evil.example'])(

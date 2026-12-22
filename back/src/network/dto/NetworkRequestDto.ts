@@ -4,6 +4,7 @@ import {
   IsLatitude,
   IsLongitude,
   IsNotEmpty,
+  IsIn,
   IsInt,
   IsOptional,
   Max,
@@ -100,6 +101,11 @@ export class NetworkListQueryDto {
   @IsString()
   @MaxLength(100)
   q?: string;
+
+  /** `manage`: only the networks the caller manages or produces for, hidden ones included (ADR 0005, section 10). */
+  @IsOptional()
+  @IsIn(['manage'])
+  scope?: 'manage';
 }
 
 /** Query of GET /network/options: the networks the caller manages, to pick a referent's networks. */

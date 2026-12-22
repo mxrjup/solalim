@@ -4,10 +4,12 @@ import {
   Injectable,
   UnauthorizedException,
 } from '@nestjs/common';
+import { Prisma } from '../../generated/prisma/client';
 import { coded } from '../common/coded-error';
 import { JournalService } from '../journal/journal.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { SESSION_MAX_AGE_S } from './cookie';
+import type { RegisterDto } from './dto/register.dto';
 import { toMembershipDto, toRegionDto } from './auth.mapping';
 import { AuthMeDto, AuthUser } from './auth.types';
 import {
@@ -76,6 +78,58 @@ export class AuthService {
       }),
     ]);
     await this.journal.write('LOGIN_OK', { authorId: user.id });
+    return { token, me: await this.me(user) };
+  }
+
+  /** V4: creates a plain account (no role) and opens its session, like a login. */
+  async register(dto: RegisterDto, previousToken?: string) {
+    if (normalizeEmail(dto.password) === dto.email)
+      throw new BadRequestException([
+        'password must be different from the email',
+      ]);
+    const passwordHash = await hashPassword(dto.password);
+    const token = randomBytes(32).toString('base64url');
+    const now = new Date();
+    let user;
+    try {
+      user = await this.prisma.user.create({
+        data: {
+          email: dto.email,
+          firstName: dto.firstName,
+          lastName: dto.lastName,
+          phone: dto.phone ?? null,
+          passwordHash,
+          lastLoginAt: now,
+          sessions: {
+            create: {
+              id: sha256(token),
+              expiresAt: new Date(now.getTime() + IDLE_MS),
+            },
+          },
+        },
+      });
+    } catch (error) {
+      // An address already used, by an active or a disabled account: same answer.
+      if (
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === 'P2002'
+      )
+        throw coded(
+          409,
+          'A user with this email already exists',
+          'Conflict',
+          'EMAIL_TAKEN',
+        );
+      throw error;
+    }
+    await this.prisma.session.deleteMany({
+      where: { id: previousToken ? sha256(previousToken) : '' },
+    });
+    await this.journal.write('USER_REGISTERED', {
+      authorId: user.id,
+      targetType: 'User',
+      targetId: user.id,
+    });
     return { token, me: await this.me(user) };
   }
 
