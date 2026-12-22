@@ -37,7 +37,7 @@ L'app actuelle envoie des e-mails par SMTP avec le préfixe « [Circuits Courts 
 - L'adresse e-mail d'un compte n'est pas vérifiée à l'inscription : un gestionnaire de mauvaise foi peut faire envoyer un e-mail officiel (texte limité) à une adresse qui n'est pas la sienne. Risque faible ; la vérification d'adresse ne fait pas partie de la parité.
 - Les erreurs SMTP écrites dans le journal peuvent contenir l'adresse du destinataire (« Recipient address rejected »).
 - Mot de passe oublié : la réponse de `/forgot` est un peu plus rapide pour une adresse inconnue (pas d'écriture en base). Le délai n'est pas égalisé ; les limites d'essais freinent le sondage.
-- Le jeton est dans le **fragment** (`#token=`) : il n'entre ni dans les journaux du serveur web ni dans un `Referer`. L'écran (agent W) le lit avec `route.hash`, puis le retire de l'adresse (`history.replaceState`).
+- Le jeton est dans le **fragment** (`#token=`) : il n'entre ni dans les journaux du serveur web ni dans un `Referer`. L'écran (agent W) le lit avec `route.hash`, puis le retire de l'adresse avec `router.replace` (pas `history.replaceState` : le routeur garde l'ancienne adresse dans `history.state`).
 - Deux demandes de lien au même instant pour un compte peuvent envoyer deux e-mails (pas d'écriture atomique de « un lien toutes les 5 minutes »). Les limites d'essais bornent l'effet.
 - Qui connaît une adresse peut faire remplacer le lien de cette personne toutes les 5 minutes (chaque demande invalide l'ancien lien). Un lien reçu doit donc être utilisé vite ; l'e-mail ne dit pas le prénom (voir plus haut).
 - Le compte est relu dans l'écriture du nouveau mot de passe (actif, `updatedAt` inchangé) : un arrêt ou un changement fait par un admin pendant le calcul du hash fait perdre le lien.
