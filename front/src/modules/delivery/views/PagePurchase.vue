@@ -42,8 +42,11 @@
   const canOrder = computed(
     () => delivery.value?.state === 'OPEN' && buysIn(auth.user, delivery.value.networkId),
   )
+  /** The API gives a delivery in preparation only to those who manage it (G8). */
+  const isPreview = computed(() => delivery.value?.state === 'PREPARATION')
   const CLOSED: Record<DeliveryState, string> = {
-    PREPARATION: "Cette commande n'est pas encore ouverte.",
+    PREPARATION:
+      "Prévisualisation : cette commande n'est pas encore ouverte. Les acheteurs verront ces produits, avec un champ pour la quantité.",
     OPEN: 'Seuls les acheteurs du réseau commandent.',
     ADMINS:
       'Cette commande est fermée aux acheteurs. Pour un changement, contactez votre référent.',
@@ -98,7 +101,10 @@
 
 <template>
   <div class="content">
-    <CustomButton variant="white" to="/mes-commandes">Retour à mes commandes</CustomButton>
+    <CustomButton v-if="isPreview" variant="white" :to="`/commandes/${id}`"
+      >Retour à la gestion de la commande</CustomButton
+    >
+    <CustomButton v-else variant="white" to="/mes-commandes">Retour à mes commandes</CustomButton>
     <h1 ref="title" tabindex="-1">{{ delivery?.name ?? 'Commande' }}</h1>
 
     <template v-if="loadFailure">
@@ -109,7 +115,7 @@
 
     <template v-else>
       <ul class="facts">
-        <li v-if="delivery.freezeDate && delivery.state === 'OPEN'">
+        <li v-if="delivery.freezeDate && (isPreview || delivery.state === 'OPEN')">
           Commander au plus tard le {{ frenchDay(delivery.freezeDate)
           }}<strong v-if="countdown(delivery.freezeDate)">
             ({{ countdown(delivery.freezeDate) }})</strong
@@ -127,14 +133,18 @@
       </ul>
       <RichText v-if="delivery.description" :html="delivery.description" />
 
-      <template v-if="canOrder">
+      <p v-if="!canOrder">{{ CLOSED[delivery.state] }}</p>
+      <template v-if="canOrder || isPreview">
         <h2>Produits</h2>
         <p v-if="!delivery.products.length">Cette commande n'a pas encore de produit.</p>
         <template v-else>
-          <p>Écrivez une quantité par produit. Pour annuler un achat, effacez sa quantité.</p>
+          <p v-if="canOrder">
+            Écrivez une quantité par produit. Pour annuler un achat, effacez sa quantité.
+          </p>
           <PurchaseForm
             :products="delivery.products"
-            :purchases="purchases"
+            :purchases="isPreview ? [] : purchases"
+            :preview="isPreview"
             submit-label="Enregistrer mes achats"
             :write="write"
             :error-messages="{
@@ -149,8 +159,7 @@
       <!-- Out of the form: it must stay when the delivery closes during the save. -->
       <p role="status" class="done">{{ status }}</p>
 
-      <template v-if="!canOrder">
-        <p>{{ CLOSED[delivery.state] }}</p>
+      <template v-if="!canOrder && (!isPreview || lines.length)">
         <h2>Mes achats</h2>
         <p v-if="!lines.length">Vous n'avez rien commandé.</p>
         <div v-else class="scroll" tabindex="0" role="region" aria-label="Tableau de mes achats">

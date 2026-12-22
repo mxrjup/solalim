@@ -341,6 +341,9 @@
         <CustomButton variant="white" :to="`/commandes/${id}/produits`">
           {{ isEditable(delivery.state) ? 'Gérer les produits' : 'Voir les produits' }}
         </CustomButton>
+        <p v-if="delivery.state === 'PREPARATION'">
+          <RouterLink :to="`/commandes/${id}/achats`">Prévisualiser la commande</RouterLink>
+        </p>
         <p>
           <RouterLink :to="`/commandes/${id}/achats-membres`"
             >Voir les achats des membres</RouterLink
