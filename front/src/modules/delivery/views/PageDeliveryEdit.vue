@@ -52,9 +52,16 @@
       can(auth.user, 'editNetwork', network.value.id, network.value.commune?.region.code ?? null),
   )
   // Anyone in the network may read an open delivery: this page is for those who change it.
-  const mayChange = computed(
-    () => manages.value || (!!auth.user && delivery.value?.producer?.id === auth.user.id),
-  )
+  const mayChange = computed(() => {
+    const me = auth.user
+    if (!me || !delivery.value) return false
+    const { producer, networkId } = delivery.value
+    return (
+      manages.value ||
+      (producer?.id === me.id &&
+        me.memberships.some((m) => m.networkId === networkId && m.roles.includes('PRODUCER')))
+    )
+  })
   const next = computed(() => delivery.value && PRODUCER_NEXT[delivery.value.state])
 
   const CHANGED = {
@@ -202,6 +209,9 @@
             Passer à l'état « {{ STATE_LABELS[next] }} »
           </CustomButton>
         </template>
+        <p v-else-if="delivery.state === 'ADMINS'">
+          Seuls ceux qui gèrent le réseau peuvent changer cet état.
+        </p>
         <p v-else>La commande est finie : vous ne pouvez plus changer son état.</p>
       </section>
 
