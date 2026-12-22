@@ -13,8 +13,13 @@
     () =>
       props.network.shortDescription ||
       (props.network.description
-        ? new DOMParser().parseFromString(props.network.description, 'text/html').body
-            .textContent
+        ? new DOMParser()
+            .parseFromString(
+              // A space before each block end, so that « Titre » and « Paniers » are not glued together.
+              props.network.description.replace(/<\/(p|h2|h3|li|blockquote)>|<br ?\/?>/g, ' $&'),
+              'text/html',
+            )
+            .body.textContent?.trim()
         : ''),
   )
 </script>

@@ -118,8 +118,15 @@ describe('PageNetworkDetail', () => {
       ...network(3),
       description: '<h2>Notre réseau</h2><p>Des <strong>paniers</strong> bio</p>',
     })
-    expect(wrapper.find('.description h2').text()).toBe('Notre réseau')
+    // The titles of the text sit under the h2 « Description » of the page.
+    expect(wrapper.find('.description h2').exists()).toBe(false)
+    expect(wrapper.find('.description h3').text()).toBe('Notre réseau')
     expect(wrapper.find('.description strong').text()).toBe('paniers')
+  })
+
+  it('shows no empty Description heading when the network has no description', async () => {
+    const { wrapper } = await mountPage(null, { ...network(3), description: null })
+    expect(wrapper.text()).not.toContain('Description')
   })
 
   it('never renames the next page with a late answer', async () => {

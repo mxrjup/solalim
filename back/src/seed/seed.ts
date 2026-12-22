@@ -122,7 +122,7 @@ export async function seed(
     const commune = communes.find((c) => c.code === net.commune)!;
     const data = {
       shortDescription: net.shortDescription,
-      description: net.shortDescription,
+      description: `<p>${net.shortDescription}</p>`,
       location: commune.name,
       communeId: commune.id,
       latitude: commune.latitude,
