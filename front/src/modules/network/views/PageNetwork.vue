@@ -23,6 +23,12 @@
     <CustomButton v-if="can(auth.user, 'createNetwork')" variant="white" to="/network/create"
       >Créer un réseau</CustomButton
     >
+    <CustomButton
+      v-if="parityEnabled && can(auth.user, 'answerCandidacies')"
+      variant="white"
+      to="/candidatures"
+      >Candidatures en attente</CustomButton
+    >
     <form
       v-if="parityEnabled"
       role="search"

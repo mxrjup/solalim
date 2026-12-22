@@ -11,6 +11,8 @@ import { user } from '@/modules/auth/__tests__/fixtures'
 import { useAuthStore } from '@/modules/auth/store'
 import type { AuthMeDto } from '@/modules/auth/types/AuthMeDto'
 
+const flags = vi.hoisted(() => ({ parityEnabled: false }))
+vi.mock('@/config/features', () => flags)
 vi.mock('../services/network.api', () => ({
   PAGE_SIZE: 10,
   networkApi: { getOne: vi.fn(), delete: vi.fn() },
@@ -78,6 +80,23 @@ describe('PageNetworkDetail', () => {
     expect(await labels(regional('76'), network(3))).toEqual([])
   })
 
+  it('shows Annuaire to managers and to members, not to a candidate only (P23)', async () => {
+    flags.parityEnabled = true
+    const directory = async (me: AuthMeDto) =>
+      (await mountPage(me)).wrapper.findAll('.button a').some((b) => b.text() === 'Annuaire')
+    try {
+      expect(await directory(user('NATIONAL_ADMIN'))).toBe(true)
+      expect(await directory(user('NONE', [{ networkId: 3, roles: ['BUYER'] }]))).toBe(true)
+      expect(
+        await directory(user('NONE', [{ networkId: 3, roles: ['CANDIDATE', 'PRODUCER'] }])),
+      ).toBe(true)
+      expect(await directory(user('NONE', [{ networkId: 3, roles: ['CANDIDATE'] }]))).toBe(false)
+      expect(await directory(user('NONE', [{ networkId: 4, roles: ['BUYER'] }]))).toBe(false)
+    } finally {
+      flags.parityEnabled = false
+    }
+  })
+
   it('shows the commune, the department, the region and the states', async () => {
     const { wrapper } = await mountPage(user('NATIONAL_ADMIN'), {
       ...network(3),
@@ -90,6 +109,8 @@ describe('PageNetworkDetail', () => {
     expect(wrapper.find('.states').text()).toBe('Masqué, Inactif')
     expect(wrapper.find('.short').text()).toBe('Paniers bio')
     expect(document.title).toBe('Réseau 3, Solalim')
+    // Parity flag off (P00): no candidacy yet.
+    expect(wrapper.text()).not.toContain('Votre adhésion')
   })
 
   it('never renames the next page with a late answer', async () => {

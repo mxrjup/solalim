@@ -65,9 +65,19 @@ export const routes: RouteRecordRaw[] = [
     meta: { title: 'Membres du réseau', parity: true, permission: 'editNetwork' },
   },
   {
+    path: '/network/:id/annuaire',
+    component: () => import('../modules/network/views/PageDirectory.vue'),
+    meta: { title: 'Annuaire du réseau', parity: true, permission: 'session' },
+  },
+  {
     path: '/network/create',
     component: () => import('../modules/network/views/PageNetworkCreate.vue'),
     meta: { title: 'Ajouter un réseau', permission: 'createNetwork' },
+  },
+  {
+    path: '/candidatures',
+    component: () => import('../modules/network/views/PageCandidacies.vue'),
+    meta: { title: 'Candidatures en attente', parity: true, permission: 'answerCandidacies' },
   },
   {
     path: '/comptes',
