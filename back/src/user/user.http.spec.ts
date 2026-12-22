@@ -638,7 +638,8 @@ describe('User routes (HTTP, real guards)', () => {
       expect(prisma.session.deleteMany).not.toHaveBeenCalled(); // same address
       await put('REGIONAL_ADMIN', { email: 'new@example.org' }).expect(200);
       expect(prisma.session.deleteMany).toHaveBeenCalledWith({
-        where: { userId: 12 },
+        // The support sessions opened by this account end with it (ADR 0005, section 9).
+        where: { OR: [{ userId: 12 }, { impersonatorId: 12 }] },
       });
       prisma.user.update.mockRejectedValueOnce(
         new Prisma.PrismaClientKnownRequestError('dup', {
@@ -696,7 +697,8 @@ describe('User routes (HTTP, real guards)', () => {
         data: { active: false, deactivatedById: 7 },
       });
       expect(prisma.session.deleteMany).toHaveBeenCalledWith({
-        where: { userId: 12 },
+        // The support sessions opened by this account end with it (ADR 0005, section 9).
+        where: { OR: [{ userId: 12 }, { impersonatorId: 12 }] },
       });
       expect(journaled()).toEqual(['USER_DEACTIVATED']);
     });
@@ -831,7 +833,8 @@ describe('User routes (HTTP, real guards)', () => {
       expect(data.passwordHash).toMatch(/^scrypt\$/);
       expect(data.passwordHash).not.toContain(body.temporaryPassword);
       expect(prisma.session.deleteMany).toHaveBeenCalledWith({
-        where: { userId: 12 },
+        // The support sessions opened by this account end with it (ADR 0005, section 9).
+        where: { OR: [{ userId: 12 }, { impersonatorId: 12 }] },
       });
       expect(
         JSON.stringify(prisma.journalEntry.create.mock.calls),

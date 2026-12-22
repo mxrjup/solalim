@@ -26,6 +26,7 @@
         <li><a href="#comptes">Pour gérer les comptes</a></li>
         <li v-if="parityEnabled"><a href="#pages">Écrire les pages d'information</a></li>
         <li v-if="parityEnabled"><a href="#journal">Voir le journal des actions</a></li>
+        <li v-if="parityEnabled"><a href="#support">Aider une personne (support)</a></li>
         <li><a href="#roles">Qui peut faire quoi ?</a></li>
       </ul>
     </nav>
@@ -540,6 +541,27 @@
         </li>
         <li>Cliquez sur un réseau ou un compte pour l'ouvrir.</li>
       </ol>
+    </section>
+
+    <section v-if="parityEnabled" id="support" aria-labelledby="support-titre">
+      <h2 id="support-titre">Aider une personne (support)</h2>
+      <p>Pour l'admin national seulement. Vous voyez Solalim comme la personne la voit.</p>
+      <ol>
+        <li>Cliquez sur « Comptes » en haut de l'écran, puis ouvrez le compte de la personne.</li>
+        <li>
+          Cliquez sur « Voir Solalim comme cette personne ». Un bandeau en haut de l'écran dit que
+          vous êtes en session de support.
+        </li>
+        <li>Lisez les pages. Vous ne pouvez rien changer. La session dure une heure au plus.</li>
+        <li>
+          Pour finir, cliquez sur « Revenir à mon compte » dans le bandeau. Après une heure,
+          connectez-vous de nouveau.
+        </li>
+      </ol>
+      <p>
+        Le bouton n'existe pas pour un admin national, un compte désactivé ou un compte qui a un mot
+        de passe temporaire. Chaque session de support va dans le journal.
+      </p>
     </section>
 
     <section id="roles" aria-labelledby="roles-titre">

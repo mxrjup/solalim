@@ -4,6 +4,7 @@ import {
   Get,
   HttpCode,
   HttpException,
+  Param,
   Post,
   Req,
   Res,
@@ -12,7 +13,9 @@ import {
 import { SkipThrottle } from '@nestjs/throttler';
 import { ConfigService } from '@nestjs/config';
 import type { Response } from 'express';
+import { PositiveIntPipe } from '../common/positive-int.pipe';
 import { Env } from '../config/env';
+import { Parity } from '../config/parity.guard';
 import { AuthService } from './auth.service';
 import type { AuthMeDto, AuthRequest, AuthUser } from './auth.types';
 import { clearCookie, cookieName, readCookie, sessionCookie } from './cookie';
@@ -20,9 +23,13 @@ import { CurrentUser } from './current-user.decorator';
 import { ChangePasswordDto } from './dto/change-password.dto';
 import { LoginDto } from './dto/login.dto';
 import { RegisterDto } from './dto/register.dto';
-import { Parity } from '../config/parity.guard';
 import { LoginThrottlerGuard } from './login-throttler.guard';
-import { AllowPasswordChange, Public } from './public.decorator';
+import {
+  AllowPasswordChange,
+  AllowWhenImpersonating,
+  ChecksRights,
+  Public,
+} from './public.decorator';
 
 @Controller('auth')
 export class AuthController {
@@ -94,6 +101,45 @@ export class AuthController {
   @AllowPasswordChange()
   me(@CurrentUser() user: AuthUser): Promise<AuthMeDto> {
     return this.auth.me(user);
+  }
+
+  /** Support (ADR 0005, section 9): national admin only, read only, one hour. Hidden until the parity release. */
+  @Parity()
+  @Post('impersonate/stop')
+  @ChecksRights()
+  @AllowWhenImpersonating()
+  @AllowPasswordChange()
+  @HttpCode(200)
+  async stopImpersonation(
+    @CurrentUser() user: AuthUser,
+    @Req() req: AuthRequest,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<AuthMeDto> {
+    const { token, me } = await this.auth.stopImpersonation(
+      user,
+      req.sessionId!,
+    );
+    res.setHeader('Set-Cookie', sessionCookie(this.cookie, token, this.secure));
+    return me;
+  }
+
+  @Parity()
+  @Post('impersonate/:userId')
+  @ChecksRights()
+  @HttpCode(200)
+  async impersonate(
+    @CurrentUser() admin: AuthUser,
+    @Param('userId', PositiveIntPipe) userId: number,
+    @Req() req: AuthRequest,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<AuthMeDto> {
+    const { token, me } = await this.auth.impersonate(
+      admin,
+      req.sessionId!,
+      userId,
+    );
+    res.setHeader('Set-Cookie', sessionCookie(this.cookie, token, this.secure));
+    return me;
   }
 
   @Post('password')

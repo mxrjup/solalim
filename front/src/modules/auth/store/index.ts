@@ -30,7 +30,7 @@ export const useAuthStore = defineStore('auth', () => {
     return pending
   }
 
-  // login, register, logout and changePassword throw an Error with a readable message: the caller shows it.
+  // login, register, logout, impersonate, stopImpersonation and changePassword throw an Error with a readable message: the caller shows it.
   async function login(email: string, password: string): Promise<AuthMeDto> {
     try {
       user.value = await authApi.login(email, password)
@@ -70,6 +70,32 @@ export const useAuthStore = defineStore('auth', () => {
     user.value = null
   }
 
+  async function impersonate(userId: number) {
+    try {
+      user.value = await authApi.impersonate(userId)
+    } catch (e) {
+      throw new Error(
+        apiErrorMessage(e, "Impossible d'ouvrir la session de support. Réessayez.", {
+          ACCOUNT_DISABLED: 'Ce compte est désactivé.',
+          PASSWORD_CHANGE_PENDING:
+            "Cette personne doit d'abord changer son mot de passe temporaire.",
+        }),
+      )
+    }
+  }
+
+  async function stopImpersonation() {
+    try {
+      user.value = await authApi.stopImpersonation()
+    } catch (e) {
+      throw new Error(
+        apiErrorMessage(e, 'Impossible de revenir à votre compte. Réessayez.', {
+          NOT_IMPERSONATING: 'Cette session est finie. Rechargez la page.',
+        }),
+      )
+    }
+  }
+
   async function changePassword(currentPassword: string, newPassword: string) {
     try {
       await authApi.changePassword(currentPassword, newPassword)
@@ -79,5 +105,15 @@ export const useAuthStore = defineStore('auth', () => {
     if (user.value) user.value.mustChangePassword = false
   }
 
-  return { user, isLoaded, fetchMe, login, register, logout, changePassword }
+  return {
+    user,
+    isLoaded,
+    fetchMe,
+    login,
+    register,
+    logout,
+    impersonate,
+    stopImpersonation,
+    changePassword,
+  }
 })
