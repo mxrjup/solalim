@@ -220,7 +220,14 @@ describe('Purchase routes (HTTP, real guards)', () => {
           authorId: 7,
           targetType: 'User',
           targetId: 7,
-          details: { deliveryId: 5, onBehalf: false },
+          details: {
+            deliveryId: 5,
+            onBehalf: false,
+            changes: [
+              { productId: 1, from: '0.000', to: '3.000' },
+              { productId: 2, from: '0.000', to: '1.500' },
+            ],
+          },
         },
       });
     });
@@ -407,7 +414,11 @@ describe('Purchase routes (HTTP, real guards)', () => {
           authorId: 7,
           targetType: 'User',
           targetId: 20,
-          details: { deliveryId: 5, onBehalf: true },
+          details: {
+            deliveryId: 5,
+            onBehalf: true,
+            changes: [{ productId: 1, from: '0.000', to: '2.000' }],
+          },
         },
       });
       expect(prisma.networkMembership.findFirst).toHaveBeenCalledWith(
@@ -497,6 +508,80 @@ describe('Purchase routes (HTTP, real guards)', () => {
         order([1, '1']),
       ).expect(404);
       expect(prisma.purchase.upsert).not.toHaveBeenCalled();
+    });
+
+    it('lets a manager or the linked producer remove the purchases of someone who left, and nothing else for them', async () => {
+      is.referent = true;
+      prisma.networkMembership.findFirst.mockResolvedValue(null);
+      prisma.purchase.findMany.mockResolvedValueOnce([
+        { productId: 1, quantity: d('2') },
+      ]);
+      await call(
+        'put',
+        '/delivery/5/purchase/20',
+        'NONE',
+        order([1, '0']),
+      ).expect(200);
+      expect(prisma.purchase.delete).toHaveBeenCalledWith({
+        where: { productId_userId: { productId: 1, userId: 20 } },
+      });
+      expect(prisma.journalEntry.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({
+          targetId: 20,
+          details: {
+            deliveryId: 5,
+            onBehalf: true,
+            changes: [{ productId: 1, from: '2.000', to: '0.000' }],
+          },
+        }) as unknown,
+      });
+      // The linked producer may do it too.
+      is.referent = false;
+      is.memberships = [
+        { isBuyer: false, isProducer: true, isRegulator: false },
+      ];
+      prisma.delivery.findUnique.mockResolvedValue({
+        ...delivery,
+        producerId: 7,
+      });
+      await call(
+        'put',
+        '/delivery/5/purchase/20',
+        'NONE',
+        order([1, '0']),
+      ).expect(200);
+      expect(prisma.purchase.delete).toHaveBeenCalledTimes(1);
+      // Refused, and written nowhere: a new quantity, a mix, an empty list, a regulator.
+      prisma.purchase.delete.mockClear();
+      prisma.purchase.upsert.mockClear();
+      prisma.journalEntry.create.mockClear();
+      is.referent = true;
+      await call(
+        'put',
+        '/delivery/5/purchase/20',
+        'NONE',
+        order([1, '1']),
+      ).expect(404);
+      await call(
+        'put',
+        '/delivery/5/purchase/20',
+        'NONE',
+        order([1, '0'], [2, '1']),
+      ).expect(404);
+      await call('put', '/delivery/5/purchase/20', 'NONE', order()).expect(404);
+      is.referent = false;
+      is.memberships = [
+        { isBuyer: true, isProducer: false, isRegulator: true, subgroupId: 4 },
+      ];
+      await call(
+        'put',
+        '/delivery/5/purchase/20',
+        'NONE',
+        order([1, '0']),
+      ).expect(404);
+      expect(prisma.purchase.delete).not.toHaveBeenCalled();
+      expect(prisma.purchase.upsert).not.toHaveBeenCalled();
+      expect(prisma.journalEntry.create).not.toHaveBeenCalled();
     });
 
     it('answers 404 when the account is no current buyer of the network', async () => {
@@ -620,6 +705,36 @@ describe('Purchase routes (HTTP, real guards)', () => {
       await call('get', '/delivery/5/purchase?subgroupId=5').expect(403);
       is.memberships = [buyer];
       await call('get', '/delivery/5/purchase').expect(403);
+    });
+
+    it('gives the totals of the grid on /summary, with the same rights (G11)', async () => {
+      is.referent = true;
+      prisma.networkMembership.findMany.mockResolvedValue([
+        { subgroupId: null, user: bea },
+      ]);
+      prisma.purchase.findMany.mockResolvedValue([]);
+      prisma.product.findMany.mockResolvedValue([]);
+      const res = await call('get', '/delivery/5/purchase/summary').expect(200);
+      expect(body(res)).toEqual({
+        products: [],
+        buyers: [
+          {
+            userId: 20,
+            firstName: 'Béa',
+            lastName: 'Arnaud',
+            subgroupId: null,
+            weightKg: '0.000',
+            amountCents: 0,
+            lines: [],
+          },
+        ],
+        totals: { weightKg: '0.000', amountCents: 0 },
+      });
+    });
+
+    it('answers 403 on /summary to a plain buyer (G11)', async () => {
+      is.memberships = [buyer];
+      await call('get', '/delivery/5/purchase/summary').expect(403);
     });
 
     it('answers 400 for a subgroupId that is no number', async () => {

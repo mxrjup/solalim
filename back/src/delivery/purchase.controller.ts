@@ -10,6 +10,7 @@ import {
   type PurchaseGridDto,
   PurchaseRequestDto,
 } from './dto/purchase.dto';
+import type { PurchaseSummaryDto } from './dto/summary.dto';
 import { PurchaseService } from './purchase.service';
 
 /** Hidden until the parity release (P00). Rights: ADR 0008, sections 4 and 8. */
@@ -34,6 +35,15 @@ export class PurchaseController {
     @Body() dto: PurchaseRequestDto,
   ): Promise<MyPurchaseDto[]> {
     return this.purchases.saveMine(user, id, dto);
+  }
+
+  @Get('summary')
+  summary(
+    @CurrentUser() user: AuthUser,
+    @Param('id', PositiveIntPipe) id: number,
+    @Query() query: PurchaseGridQueryDto,
+  ): Promise<PurchaseSummaryDto> {
+    return this.purchases.summary(user, id, query);
   }
 
   @Get()

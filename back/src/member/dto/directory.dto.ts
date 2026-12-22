@@ -25,7 +25,7 @@ export interface DirectoryEntryDto {
   active: boolean;
   roles: MembershipRole[];
   subgroupId: number | null;
-  /** Always null until purchases exist (P15, issue #167): the field is there so the screen does not change. */
+  /** When a purchase of the account last changed in this network (managers only, `FULL`); null for none, and in the `MEMBER` view. */
   lastPurchaseAt: string | null;
 }
 
