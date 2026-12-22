@@ -11,7 +11,7 @@
 
 <template>
   <div class="app-layout">
-    <a href="#contenu" class="skip-link" @click.prevent="skipToContent">Aller au contenu</a>
+    <a href="#contenu" class="jump-link" @click.prevent="skipToContent">Aller au contenu</a>
     <SupportBanner />
     <Appheader class="layout-header" />
     <main id="contenu" ref="main" tabindex="-1" class="main-content">
@@ -30,7 +30,7 @@
   }
 
   /* Out of the screen until it has the focus: the first stop of the keyboard on every page. */
-  .skip-link {
+  .jump-link {
     position: absolute;
     top: 0;
     left: 0;
@@ -42,7 +42,7 @@
     transform: translateY(-100%);
   }
 
-  .skip-link:focus {
+  .jump-link:focus {
     transform: translateY(0);
     outline: var(--focus-ring);
     /* Inside the box: the link touches the top of the screen, an outer ring would be cut. */
