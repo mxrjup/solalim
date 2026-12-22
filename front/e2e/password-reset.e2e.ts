@@ -1,17 +1,16 @@
 import { expect, test } from '@playwright/test'
 import { expectAccessible } from './helpers'
 
-// Forgotten password (P26: V6), parity flag on. Nobody reads the e-mail here: the two answers of the API are
-// simulated. The back has its own HTTP tests.
+// Forgotten password (P26: V6), parity flag on. The request is real (unknown address: same answer). Nobody reads the
+// e-mail here, so the answers to the link are simulated. The back has its own HTTP tests.
 const PASSWORD = 'nouveau-mot-de-passe-12'
 
 test('a visitor asks for a link, then chooses a new password with it', async ({ page }) => {
-  await page.route('**/api/auth/password/forgot', (route) => route.fulfill({ status: 204 }))
   await page.goto('/connexion')
   await page.getByRole('link', { name: 'Mot de passe oublié ?' }).click()
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Mot de passe oublié')
   await expectAccessible(page)
-  await page.getByLabel(/^Adresse e-mail/).fill('ana.martin@example.org')
+  await page.getByLabel(/^Adresse e-mail/).fill('personne@example.org')
   await page.getByRole('button', { name: 'Recevoir un lien' }).click()
   const status = page.getByRole('main').getByRole('status')
   await expect(status).toContainText('Demande reçue.')
