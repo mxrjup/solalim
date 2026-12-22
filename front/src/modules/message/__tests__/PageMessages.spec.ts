@@ -232,7 +232,7 @@ describe('PageMessages', () => {
     await wrapper.find('[aria-label="Supprimer Titre 1"]').trigger('click')
     await button('Supprimer définitivement').trigger('click')
     await flushPromises()
-    expect(wrapper.find('[role=alert]').text()).toBe("Ce message n'existe plus.")
+    expect(wrapper.find('[role=alert]').text()).toContain("n'existe plus")
     expect(wrapper.findAll('h3').map((h) => h.text())).toEqual(['Titre 2'])
     expect(document.activeElement?.textContent).toBe('Messages publiés')
 
@@ -251,7 +251,7 @@ describe('PageMessages', () => {
     vi.mocked(messageApi.list).mockResolvedValueOnce(list.slice(1)).mockResolvedValueOnce(list)
     for (const shown of [false, true]) {
       const { wrapper } = await open('/messages', buyer)
-      expect(wrapper.text().includes('les 100 messages les plus récents')).toBe(shown)
+      expect(wrapper.text().includes('seulement les messages les plus récents')).toBe(shown)
       wrapper.unmount()
     }
   })

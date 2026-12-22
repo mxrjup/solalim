@@ -19,6 +19,8 @@
   const network = ref<NetworkResponseDto | null>(null)
   // null until the list is read: an empty list after a failed load would be a false answer.
   const messages = ref<MessageDto[] | null>(null)
+  /** The API gave as many messages as it can: there may be older ones. */
+  const isCut = ref(false)
   const failure = ref('')
   const actionFailure = ref('')
   const status = ref('')
@@ -73,6 +75,7 @@
         props.networkId === null ? null : networkApi.getOne(props.networkId),
         messageApi.list(props.networkId ?? undefined),
       ])
+      isCut.value = messages.value.length >= MESSAGE_LIMIT
     } catch (e) {
       failure.value = apiErrorMessage(e, 'Impossible de charger les messages. Réessayez.', {
         403: 'Seuls les membres de ce réseau lisent ses messages.',
@@ -137,7 +140,7 @@
       throw new Error(
         apiErrorMessage(e, "Le message n'a pas pu être enregistré. Réessayez.", {
           404: target
-            ? "Ce message n'existe plus. Copiez votre texte, puis cliquez sur « Annuler »."
+            ? "Ce message n'existe plus, ou son réseau est masqué ou inactif. Copiez votre texte, puis cliquez sur « Annuler »."
             : "Ce réseau n'existe plus, ou il est masqué ou inactif.",
         }),
       )
@@ -167,7 +170,7 @@
       await messageApi.remove(message.id)
     } catch (e) {
       actionFailure.value = apiErrorMessage(e, "Le message n'a pas pu être supprimé. Réessayez.", {
-        404: "Ce message n'existe plus.",
+        404: "Ce message n'existe plus, ou son réseau est masqué ou inactif.",
       })
       if (isNotFound(e)) {
         forget(message.id)
@@ -240,9 +243,7 @@
       <h2 ref="listTitle" tabindex="-1">Messages publiés</h2>
       <p class="status" role="status">{{ status }}</p>
       <p v-if="actionFailure" class="error" role="alert">{{ actionFailure }}</p>
-      <p v-if="messages.length >= MESSAGE_LIMIT">
-        La liste montre les {{ MESSAGE_LIMIT }} messages les plus récents.
-      </p>
+      <p v-if="isCut">La liste montre seulement les messages les plus récents.</p>
       <p v-if="!messages.length">Aucun message.</p>
       <ul v-else class="messages">
         <li v-for="m in messages" :key="m.id">
