@@ -491,8 +491,8 @@
           ».
         </li>
         <li>
-          Sinon, ouvrez l'annuaire du réseau, puis cliquez sur « Fiche de » suivi du nom du
-          producteur.
+          Vous êtes membre du réseau : ouvrez l'annuaire du réseau, puis cliquez sur « Fiche de »
+          suivi du nom du producteur.
         </li>
       </ol>
       <h3>Modifier une fiche</h3>
