@@ -114,6 +114,18 @@ describe('PageDashboard', () => {
     expect(push).toHaveBeenCalledWith('/commandes/5')
   })
 
+  it('does not say that the creation failed when only the page does not open', async () => {
+    vi.mocked(networkApi.getManaged).mockResolvedValue(networks(2))
+    vi.mocked(deliveryApi.create).mockResolvedValue(delivery())
+    const wrapper = await open()
+    vi.spyOn(wrapper.vm.$router, 'push').mockRejectedValue(new Error('chunk'))
+    const lists = vi.mocked(deliveryApi.list).mock.calls.length
+    await wrapper.find('.create').trigger('click')
+    await flushPromises()
+    expect(wrapper.find('[role=alert]').text()).toContain('La commande est créée.')
+    expect(deliveryApi.list).toHaveBeenCalledTimes(lists + 1)
+  })
+
   it('shows a producer their own deliveries only (P1)', async () => {
     vi.mocked(networkApi.getManaged).mockResolvedValue(networks(2, 3, 4))
     const mine = delivery({ name: 'La mienne', producer: { id: 1, firstName: 'A', lastName: 'M' } })

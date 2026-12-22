@@ -51,7 +51,11 @@
     creationFailure.value = ''
     try {
       const { id } = await deliveryApi.create(props.network.id)
-      await router.push(`/commandes/${id}`)
+      // The order exists: a page that does not open must not invite to create a second one.
+      await router.push(`/commandes/${id}`).catch(async () => {
+        creationFailure.value = 'La commande est créée. Ouvrez-la dans la liste.'
+        await load()
+      })
     } catch (e) {
       creationFailure.value = apiErrorMessage(e, "La commande n'a pas pu être créée. Réessayez.", {
         404: 'Ce réseau est masqué ou inactif : ses commandes ne sont pas accessibles.',

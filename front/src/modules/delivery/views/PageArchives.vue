@@ -48,6 +48,8 @@
       const found = await deliveryApi.list(id, ['TERMINATED'], wanted)
       // A later click on « Suivant » answers for itself.
       if (call !== lastCall) return
+      // The page emptied meanwhile (orders deleted by someone else).
+      if (!found.items.length && wanted > 1) return await load(1)
       deliveries.value = found
       page.value = wanted
     } catch (e) {

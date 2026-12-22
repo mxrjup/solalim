@@ -6,7 +6,7 @@
   import RichTextEditor from '@/modules/form/RichTextEditor.vue'
   import CustomButton from '@/modules/basic/CustomButton.vue'
   import RichText from '@/modules/basic/RichText.vue'
-  import { apiErrorMessage } from '@/config/axios'
+  import { apiErrorMessage, isNotFound } from '@/config/axios'
   import { useAuthStore } from '@/modules/auth/store'
   import { can } from '@/modules/auth/permissions'
   import { memberApi } from '@/modules/network/services/member.api'
@@ -38,10 +38,14 @@
     distributionDate: '',
     description: '',
   })
+  // The form as last loaded or saved: tells whether a change is not saved yet.
+  let stored = ''
   const wantedState = ref<DeliveryState>('PREPARATION')
   // Not `disabled` on the buttons: the keyboard focus would be lost (RGAA 12.8).
   let isBusy = false
+  const BUSY = 'Une autre action est en cours. Attendez, puis réessayez.'
   const loadFailure = ref('')
+  const missing = ref(false)
   const failure = ref('')
   const done = ref('')
   const confirmDialog = ref<HTMLDialogElement>()
@@ -83,10 +87,12 @@
     form.freezeDate = found.freezeDate ?? ''
     form.distributionDate = found.distributionDate ?? ''
     form.description = found.description
+    stored = JSON.stringify(form)
   }
 
   async function load() {
     loadFailure.value = ''
+    missing.value = false
     try {
       const found = await deliveryApi.get(id)
       network.value = await networkApi.getOne(found.networkId)
@@ -102,14 +108,17 @@
       fill(found)
       show(found)
     } catch (e) {
-      loadFailure.value = apiErrorMessage(e, 'Impossible de charger la commande. Réessayez.')
+      missing.value = isNotFound(e)
+      loadFailure.value = apiErrorMessage(e, 'Impossible de charger la commande. Réessayez.', {
+        404: "Cette commande n'existe pas, ou vous n'y avez pas accès.",
+      })
     }
   }
   onMounted(load)
 
-  async function save() {
-    done.value = ''
-    failure.value = ''
+  /** Throws an Error with the message for the user. */
+  async function store() {
+    const sent = JSON.stringify(form)
     try {
       const saved = await deliveryApi.update(id, {
         name: form.name,
@@ -119,7 +128,7 @@
         description: form.description,
       })
       show(saved)
-      done.value = 'Commande enregistrée.'
+      stored = sent
     } catch (e) {
       throw new Error(
         apiErrorMessage(e, "La commande n'a pas pu être enregistrée. Réessayez.", {
@@ -130,16 +139,42 @@
     }
   }
 
-  async function changeState(state: DeliveryState) {
-    if (isBusy) return
+  async function save() {
+    if (isBusy) throw new Error(BUSY)
     done.value = ''
     failure.value = ''
     isBusy = true
     try {
+      await store()
+      done.value = 'Commande enregistrée.'
+    } finally {
+      isBusy = false
+    }
+  }
+
+  async function changeState(state: DeliveryState) {
+    if (isBusy) {
+      failure.value = BUSY
+      return
+    }
+    done.value = ''
+    failure.value = ''
+    isBusy = true
+    try {
+      // The new state may close the form: what was typed is saved first, or nothing changes.
+      if (isEditable(delivery.value!.state) && JSON.stringify(form) !== stored) {
+        try {
+          await store()
+        } catch (e) {
+          failure.value = `L'état n'a pas changé. ${(e as Error).message}`
+          return
+        }
+      }
       const changed = await deliveryApi.changeState(id, state)
       show(changed)
       // The form is closed in these states, and freezing may set the freeze date (G8).
       if (!isEditable(changed.state)) fill(changed)
+      failure.value = ''
       done.value = `État de la commande : ${STATE_LABELS[changed.state]}.`
       // The button used may be gone: the focus goes to the new state.
       stateTitle.value?.focus()
@@ -152,22 +187,28 @@
 
   async function remove() {
     confirmDialog.value?.close()
-    if (isBusy) return
+    if (isBusy) {
+      failure.value = BUSY
+      return
+    }
     done.value = ''
     failure.value = ''
     isBusy = true
     try {
       await deliveryApi.remove(id)
-      await router.push('/administration')
     } catch (e) {
       failure.value = apiErrorMessage(
         e,
         "La commande n'a pas pu être supprimée. Réessayez.",
         CHANGED,
       )
+      return
     } finally {
       isBusy = false
     }
+    await router.push('/administration').catch(() => {
+      failure.value = "La commande est supprimée. Retournez à l'administration."
+    })
   }
 </script>
 
@@ -178,7 +219,7 @@
 
     <template v-if="loadFailure">
       <p role="alert" class="error">{{ loadFailure }}</p>
-      <CustomButton variant="white" @click="load">Réessayer</CustomButton>
+      <CustomButton v-if="!missing" variant="white" @click="load">Réessayer</CustomButton>
     </template>
     <p v-else-if="!delivery || !network" role="status">Chargement...</p>
     <p v-else-if="!mayChange">
@@ -198,7 +239,7 @@
           État : {{ STATE_LABELS[delivery.state] }}
         </h2>
         <p v-if="isEditable(delivery.state)">
-          Enregistrez vos changements avant de geler ou de terminer la commande.
+          Changer l'état enregistre aussi vos changements dans les informations.
         </p>
         <form v-if="manages" class="state" @submit.prevent="changeState(wantedState)">
           <label for="etat">Nouvel état</label>
