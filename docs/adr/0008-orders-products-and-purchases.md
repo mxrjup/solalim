@@ -97,6 +97,8 @@ On garde `JournalEntry` de l'ADR 0005 §8 (aucune donnée personnelle dans `deta
 
 - Pas de table : le classement est calculé à la demande (somme de `quantité × prix` des achats des commandes `FROZEN` et `TERMINATED`). Le volume est faible ; une requête SQL suffit. Plus de tâche de nuit (T2) à surveiller : écart voulu avec le texte de P21 (« calcul de nuit »), à confirmer par l'agent M.
 - Un acheteur voit **son** rang et son total (C10). La liste complète : admin national seulement (A8). Personne d'autre ne voit les montants des autres.
+- **Contrat fixé par P21** : `GET /purchase/history` (C9) : tous les achats de l'appelant, groupés par réseau puis par commande (la plus récente d'abord), `{ networks: [{ id, name, deliveries: [{ id, name, state, distributionDate, items: [{ productId, name, unit, priceCents, quantity, totalCents }], totalCents }], totalCents }], totalCents }`. Une commande en état A est écartée (l'acheteur ne la voit pas). Pas de pagination (shortcut : quelques centaines de lignes par an). Le total d'une ligne est `quantité × prix`, arrondi au centime (demi vers le haut) ; les totaux sont des sommes de lignes arrondies.
+- `GET /ranking/me` (C10) : `{ rank, totalCents }` ; `rank` vaut `null` et le total 0 tant qu'aucun achat n'est compté (commandes `FROZEN` et `TERMINATED`). Les comptes à égalité partagent le rang (rang SQL `RANK`). `GET /ranking?page=` (A8) : admin national seulement (403 sinon), `{ items: [{ rank, userId, firstName, lastName, totalCents }], total, pageSize: 50 }`, le meilleur d'abord. Calcul à la demande, sans table ni tâche de nuit (T2 : écart voulu, ci-dessus).
 
 ### 8. Droits (anomalie 3 corrigée)
 
