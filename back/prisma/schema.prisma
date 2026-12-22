@@ -66,6 +66,7 @@ model User {
   deactivatedUsers           User[]              @relation("UserDeactivatedBy")
   createdAt                  DateTime            @default(now())
   updatedAt                  DateTime            @updatedAt
+  passwordResetTokens        PasswordResetToken[]
   sessions                   Session[]           @relation("SessionUser")
   impersonatedSessions       Session[]           @relation("SessionImpersonator")
   regions                    RegionAdmin[]
@@ -88,6 +89,19 @@ model Session {
   createdAt      DateTime @default(now())
   lastSeenAt     DateTime @default(now())
   expiresAt      DateTime
+
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+/// Mot de passe oublié (V6, ADR 0009) : lien à usage unique envoyé par e-mail. Seule l'empreinte du jeton est gardée. Un jeton utilisé est supprimé.
+model PasswordResetToken {
+  /// Empreinte SHA-256 (hexadécimal) du jeton du lien. Le jeton n'est jamais écrit en base.
+  id        String   @id @db.Char(64)
+  userId    Int
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+  expiresAt DateTime
 
   @@index([userId])
   @@index([expiresAt])

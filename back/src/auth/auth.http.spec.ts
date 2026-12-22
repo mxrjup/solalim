@@ -14,6 +14,7 @@ import request from 'supertest';
 import { App } from 'supertest/types';
 import { Prisma } from '../../generated/prisma/client';
 import { setupApp } from '../app.setup';
+import { MailService } from '../mail/mail.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { AuthModule } from './auth.module';
 import type { AuthRequest } from './auth.types';
@@ -47,6 +48,12 @@ interface SessionRow {
   lastSeenAt: Date;
   expiresAt: Date;
 }
+interface ResetRow {
+  id: string;
+  userId: number;
+  createdAt: Date;
+  expiresAt: Date;
+}
 interface JournalRow {
   action: string;
   authorId?: number;
@@ -65,7 +72,8 @@ function match(row: object, where: Where): boolean {
     if (typeof want !== 'object' || want === null || want instanceof Date) {
       return value === want;
     }
-    const c = want as { lte?: Date; gte?: Date; not?: unknown };
+    const c = want as { lte?: Date; gte?: Date; gt?: Date; not?: unknown };
+    if (c.gt) return (value as Date) > c.gt;
     if (c.lte) return (value as Date) <= c.lte;
     if (c.gte) return (value as Date) >= c.gte;
     return value !== c.not;
@@ -78,6 +86,7 @@ function fakePrisma() {
     users: [] as UserRow[],
     sessions: [] as SessionRow[],
     journal: [] as JournalRow[],
+    resets: [] as ResetRow[],
     admins: [] as object[],
     memberships: [] as object[],
   };
@@ -166,6 +175,25 @@ function fakePrisma() {
         return Promise.resolve({ count: gone.length });
       },
     },
+    passwordResetToken: {
+      findUnique: ({ where }: { where: Where }) => {
+        const r = db.resets.find((x) => match(x, where));
+        return Promise.resolve(
+          r ? { ...r, user: db.users.find((u) => u.id === r.userId) } : null,
+        );
+      },
+      count: ({ where }: { where: Where }) =>
+        Promise.resolve(db.resets.filter((r) => match(r, where)).length),
+      create: ({ data }: { data: Partial<ResetRow> }) => {
+        db.resets.push({ createdAt: new Date(), ...data } as ResetRow);
+        return Promise.resolve();
+      },
+      deleteMany: ({ where }: { where: Where }) => {
+        const gone = db.resets.filter((r) => match(r, where));
+        db.resets = db.resets.filter((r) => !gone.includes(r));
+        return Promise.resolve({ count: gone.length });
+      },
+    },
     journalEntry: {
       create: ({ data }: { data: JournalRow }) => {
         db.journal.push({ createdAt: new Date(), ...data });
@@ -208,6 +236,10 @@ describe('Authentication (HTTP)', () => {
   let app: INestApplication<App>;
   let prisma: ReturnType<typeof fakePrisma>;
   let hash: string;
+  const mail = {
+    send: jest.fn<Promise<boolean>, [{ to: string; text: string }]>(),
+    link: (p: string) => `${ORIGIN}${p}`,
+  };
 
   const user = (over: Partial<UserRow> = {}): UserRow => ({
     id: 1,
@@ -250,8 +282,11 @@ describe('Authentication (HTTP)', () => {
     prisma = fakePrisma();
     @Global()
     @Module({
-      providers: [{ provide: PrismaService, useValue: prisma }],
-      exports: [PrismaService],
+      providers: [
+        { provide: PrismaService, useValue: prisma },
+        { provide: MailService, useValue: mail },
+      ],
+      exports: [PrismaService, MailService],
     })
     class FakePrismaModule {}
     const module = await Test.createTestingModule({
@@ -277,7 +312,10 @@ describe('Authentication (HTTP)', () => {
     await app.init();
   }
 
-  beforeEach(() => start());
+  beforeEach(() => {
+    mail.send.mockReset().mockResolvedValue(true);
+    return start();
+  });
 
   afterEach(() => app.close());
 
@@ -680,6 +718,140 @@ describe('Authentication (HTTP)', () => {
         .send({ currentPassword: 'x', newPassword: 'y'.repeat(12) })
         .expect(401);
       await http().post('/auth/password').send({}).expect(403);
+    });
+  });
+
+  describe('password forgotten (V6)', () => {
+    const forgot = (email: string) =>
+      post('/auth/password/forgot').send({ email });
+    const reset = (body: object) => post('/auth/password/reset').send(body);
+    /** The token of the link in the last e-mail. */
+    const sentToken = () => {
+      const { text } = mail.send.mock.calls.at(-1)![0];
+      return /token=([\w-]{43})/.exec(text)![1];
+    };
+
+    it('sends a link by e-mail and keeps only the hash of its token', async () => {
+      prisma.db.users.push(user());
+      await forgot(' ADA@Example.fr ').expect(204);
+      expect(mail.send).toHaveBeenCalledWith(
+        expect.objectContaining({ to: 'ada@example.fr' }),
+      );
+      const token = sentToken();
+      expect(prisma.db.resets).toMatchObject([
+        { id: sha256(token), userId: 1 },
+      ]);
+      const life = prisma.db.resets[0].expiresAt.getTime() - Date.now();
+      expect(life).toBeGreaterThan(59 * 60_000);
+      expect(life).toBeLessThanOrEqual(60 * 60_000);
+    });
+
+    it('answers 204 for an unknown or disabled address and sends nothing', async () => {
+      prisma.db.users.push(user({ active: false }));
+      await forgot('ada@example.fr').expect(204);
+      await forgot('nobody@example.fr').expect(204);
+      expect(mail.send).not.toHaveBeenCalled();
+      expect(prisma.db.resets).toEqual([]);
+    });
+
+    it('sends one link every five minutes at most, then a new one replaces the old', async () => {
+      prisma.db.users.push(user());
+      await forgot('ada@example.fr').expect(204);
+      await forgot('ada@example.fr').expect(204);
+      expect(mail.send).toHaveBeenCalledTimes(1);
+      prisma.db.resets[0].createdAt = new Date(Date.now() - 6 * 60_000);
+      await forgot('ada@example.fr').expect(204);
+      expect(mail.send).toHaveBeenCalledTimes(2);
+      expect(prisma.db.resets).toHaveLength(1);
+      expect(prisma.db.resets[0].id).toBe(sha256(sentToken()));
+    });
+
+    it('limits tries like the login and refuses a bad address', async () => {
+      await forgot('not an address').expect(400);
+      for (let i = 0; i < 5; i++) await forgot('nobody@example.fr').expect(204);
+      await forgot('nobody@example.fr').expect(429);
+    });
+
+    it('sets the new password, ends every session, uses the link up and clears the temporary state', async () => {
+      prisma.db.users.push(
+        user({
+          mustChangePassword: true,
+          temporaryPasswordExpiresAt: hoursAhead(24),
+        }),
+      );
+      session();
+      session({ impersonatorId: 9, userId: 2 });
+      prisma.db.sessions.push({
+        ...prisma.db.sessions[1],
+        userId: 3,
+        impersonatorId: 1,
+      });
+      await forgot('ada@example.fr').expect(204);
+      const token = sentToken();
+
+      await reset({ token, newPassword: 'a brand new password' }).expect(204);
+
+      expect(prisma.db.users[0]).toMatchObject({
+        mustChangePassword: false,
+        temporaryPasswordExpiresAt: null,
+      });
+      expect(prisma.db.users[0].passwordHash).toMatch(/^scrypt\$65536\$8\$2\$/);
+      expect(prisma.db.resets).toEqual([]);
+      // Own sessions and the support sessions opened by this account: gone. Others stay.
+      expect(prisma.db.sessions.map((s) => s.userId)).toEqual([2]);
+      expect(prisma.db.journal).toMatchObject([
+        { action: 'PASSWORD_RESET_BY_LINK', authorId: 1 },
+      ]);
+      await post('/auth/login')
+        .send({ email: 'ada@example.fr', password: 'a brand new password' })
+        .expect(200);
+      // A second use of the link fails.
+      await reset({ token, newPassword: 'another new password' }).expect(400);
+    });
+
+    it('refuses an unknown, an expired and a used link, and a disabled account, with one code', async () => {
+      prisma.db.users.push(user());
+      const body = {
+        token: 'x'.repeat(43),
+        newPassword: 'a brand new password',
+      };
+      const res = await reset(body).expect(400);
+      expect(res.body).toMatchObject({ code: 'RESET_LINK_INVALID' });
+      prisma.db.resets.push({
+        id: sha256(body.token),
+        userId: 1,
+        createdAt: hoursAgo(2),
+        expiresAt: hoursAgo(1),
+      });
+      await reset(body).expect(400);
+      prisma.db.resets[0].expiresAt = hoursAhead(1);
+      prisma.db.users[0].active = false;
+      await reset(body).expect(400);
+      expect(prisma.db.users[0].passwordHash).toBe(hash);
+    });
+
+    it('refuses a bad body and a password equal to the address', async () => {
+      prisma.db.users.push(user());
+      await forgot('ada@example.fr').expect(204);
+      const token = sentToken();
+      await reset({
+        token: 'short',
+        newPassword: 'a brand new password',
+      }).expect(400);
+      await reset({ token, newPassword: 'short' }).expect(400);
+      await reset({ token, newPassword: 'ada@example.fr' }).expect(400);
+      expect(prisma.db.users[0].passwordHash).toBe(hash);
+      expect(prisma.db.resets).toHaveLength(1);
+    });
+
+    it('answers 404 while the parity flag is off', async () => {
+      await app.close();
+      await start(false);
+      await forgot('ada@example.fr').expect(404);
+      await reset({
+        token: 'x'.repeat(43),
+        newPassword: 'a brand new password',
+      }).expect(404);
     });
   });
 
