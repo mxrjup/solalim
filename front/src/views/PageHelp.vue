@@ -512,6 +512,7 @@
           », puis sur « Supprimer définitivement ». Un producteur change seulement ses propres
           messages.
         </li>
+        <li>Admin régional : pour changer les messages d'un réseau, ouvrez d'abord ce réseau.</li>
       </ol>
       <h3>Écrire à tout le monde</h3>
       <p>

@@ -3,12 +3,12 @@
   import CustomButton from '@/modules/basic/CustomButton.vue'
   import BaseForm from '@/modules/form/BaseForm.vue'
   import ElementForm from '@/modules/form/ElementForm.vue'
-  import { apiErrorMessage } from '@/config/axios'
+  import { apiErrorMessage, isNotFound } from '@/config/axios'
   import { can } from '@/modules/auth/permissions'
   import { useAuthStore } from '@/modules/auth/store'
   import { networkApi } from '@/modules/network/services/network.api'
   import type { NetworkResponseDto } from '@/modules/network/types/NetworkResponseDto'
-  import { messageApi } from '../services/message.api'
+  import { MESSAGE_LIMIT, messageApi } from '../services/message.api'
   import type { MessageDto } from '../types'
 
   // Inventory G15, P7 (messages of a network) and A5 (messages to everybody).
@@ -19,6 +19,8 @@
   const network = ref<NetworkResponseDto | null>(null)
   // null until the list is read: an empty list after a failed load would be a false answer.
   const messages = ref<MessageDto[] | null>(null)
+  /** The API gave as many messages as it can: there may be older ones. */
+  const isCut = ref(false)
   const failure = ref('')
   const actionFailure = ref('')
   const status = ref('')
@@ -31,7 +33,7 @@
   const confirmDialog = ref<HTMLDialogElement>()
   let openedFrom: HTMLElement | null = null
   // The form of a call in progress stays: its error must have a place to show.
-  let isSaving = false
+  const isSaving = ref(false)
 
   const produces = (id: number) =>
     !!auth.user?.memberships.some((m) => m.networkId === id && m.roles.includes('PRODUCER'))
@@ -73,6 +75,7 @@
         props.networkId === null ? null : networkApi.getOne(props.networkId),
         messageApi.list(props.networkId ?? undefined),
       ])
+      isCut.value = messages.value.length >= MESSAGE_LIMIT
     } catch (e) {
       failure.value = apiErrorMessage(e, 'Impossible de charger les messages. Réessayez.', {
         403: 'Seuls les membres de ce réseau lisent ses messages.',
@@ -88,8 +91,12 @@
     text.value = ''
   }
 
+  const forget = (id: number) => {
+    messages.value = (messages.value ?? []).filter((m) => m.id !== id)
+  }
+
   async function edit(message: MessageDto) {
-    if (isSaving) return
+    if (isSaving.value) return
     edited.value = message
     title.value = message.title
     text.value = message.text
@@ -100,11 +107,12 @@
   }
 
   async function cancelEdit() {
-    if (isSaving) return
+    if (isSaving.value) return
     const id = edited.value?.id
     clearForm()
     await nextTick()
-    document.getElementById(`modifier-${id}`)?.focus()
+    // The message may be gone (404 on save).
+    ;(document.getElementById(`modifier-${id}`) ?? listTitle.value)?.focus()
   }
 
   async function save() {
@@ -118,7 +126,7 @@
     if (missing.length) throw new Error(missing.join(' '))
     const content = { title: title.value.trim(), text: text.value.trim() }
     const target = edited.value
-    isSaving = true
+    isSaving.value = true
     try {
       if (target) {
         const saved = await messageApi.update(target.id, content)
@@ -128,15 +136,16 @@
         messages.value = [created, ...(messages.value ?? [])]
       }
     } catch (e) {
+      if (target && isNotFound(e)) forget(target.id)
       throw new Error(
         apiErrorMessage(e, "Le message n'a pas pu être enregistré. Réessayez.", {
           404: target
-            ? "Ce message n'existe plus. Rechargez la page."
+            ? "Ce message n'existe plus, ou son réseau est masqué ou inactif. Copiez votre texte, puis cliquez sur « Annuler »."
             : "Ce réseau n'existe plus, ou il est masqué ou inactif.",
         }),
       )
     } finally {
-      isSaving = false
+      isSaving.value = false
     }
     status.value = target ? 'Message modifié.' : 'Message publié.'
     clearForm()
@@ -161,11 +170,15 @@
       await messageApi.remove(message.id)
     } catch (e) {
       actionFailure.value = apiErrorMessage(e, "Le message n'a pas pu être supprimé. Réessayez.", {
-        404: "Ce message n'existe plus. Rechargez la page.",
+        404: "Ce message n'existe plus, ou son réseau est masqué ou inactif.",
       })
+      if (isNotFound(e)) {
+        forget(message.id)
+        listTitle.value?.focus()
+      }
       return
     }
-    messages.value = (messages.value ?? []).filter((m) => m.id !== message.id)
+    forget(message.id)
     if (edited.value?.id === message.id) clearForm()
     status.value = `Message « ${message.title} » supprimé.`
     listTitle.value?.focus()
@@ -213,7 +226,9 @@
             :maxlength="280"
             obligatory
           />
-          <CustomButton v-if="edited" variant="white" @click="cancelEdit">Annuler</CustomButton>
+          <CustomButton v-if="edited" variant="white" :aria-disabled="isSaving" @click="cancelEdit">
+            Annuler
+          </CustomButton>
         </BaseForm>
       </div>
       <template v-if="networkId === null && writableNetworks.length">
@@ -228,6 +243,7 @@
       <h2 ref="listTitle" tabindex="-1">Messages publiés</h2>
       <p class="status" role="status">{{ status }}</p>
       <p v-if="actionFailure" class="error" role="alert">{{ actionFailure }}</p>
+      <p v-if="isCut">La liste montre seulement les messages les plus récents.</p>
       <p v-if="!messages.length">Aucun message.</p>
       <ul v-else class="messages">
         <li v-for="m in messages" :key="m.id">
@@ -239,6 +255,7 @@
               :id="`modifier-${m.id}`"
               variant="white"
               :aria-label="`Modifier ${m.title}`"
+              :aria-disabled="isSaving"
               @click="edit(m)"
             >
               Modifier

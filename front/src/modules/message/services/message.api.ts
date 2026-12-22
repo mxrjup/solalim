@@ -1,6 +1,9 @@
 import api from '@/config/axios'
 import type { MessageContent, MessageDto } from '../types'
 
+/** The most the API gives in one answer (`MESSAGE_LIMIT` of the back). */
+export const MESSAGE_LIMIT = 100
+
 export const messageApi = {
   /** The most recent first, 100 at most: one network and everybody, or all my networks and everybody. */
   async list(networkId?: number): Promise<MessageDto[]> {
