@@ -22,6 +22,8 @@
     SUBGROUP_CREATED: 'Sous-groupe créé',
     SUBGROUP_UPDATED: 'Sous-groupe modifié',
     SUBGROUP_DELETED: 'Sous-groupe supprimé',
+    PAGE_SAVED: 'Page enregistrée',
+    PAGE_DELETED: 'Page supprimée',
     REGION_OPENED: 'Région ouverte',
     REGION_CLOSED: 'Région fermée',
     REGION_ADMIN_ADDED: 'Admin régional ajouté',

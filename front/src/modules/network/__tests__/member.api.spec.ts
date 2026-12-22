@@ -23,4 +23,12 @@ describe('memberApi', () => {
       subgroupId: null,
     })
   })
+
+  it('reads the directory, with or without a sub-group', async () => {
+    http.get.mockResolvedValue({ data: { scope: 'MEMBER', entries: [] } })
+    await expect(memberApi.directory(2)).resolves.toEqual({ scope: 'MEMBER', entries: [] })
+    expect(http.get).toHaveBeenCalledWith('/network/2/directory', { params: {} })
+    await memberApi.directory(2, 7)
+    expect(http.get).toHaveBeenLastCalledWith('/network/2/directory', { params: { subgroupId: 7 } })
+  })
 })

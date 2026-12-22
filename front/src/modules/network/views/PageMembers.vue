@@ -8,6 +8,7 @@
   import { useAuthStore } from '@/modules/auth/store'
   import { can } from '@/modules/auth/permissions'
   import type { MembershipRole } from '@/modules/auth/types/AuthMeDto'
+  import { candidacyAnswerApi } from '../services/candidacyAnswer.api'
   import { memberApi } from '../services/member.api'
   import { subgroupApi } from '../services/subgroup.api'
   import type { MemberDto, MemberRequestDto } from '../types/MemberDto'
@@ -87,6 +88,24 @@
     }
   }
 
+  // Inventory G3.
+  async function toggleValidation() {
+    const network = currentNetwork.value
+    if (isSaving.value || !network) return
+    status.value = ''
+    failure.value = ''
+    isSaving.value = true
+    try {
+      await candidacyAnswerApi.setValidation(id, !network.autoValidate)
+      network.autoValidate = !network.autoValidate
+      status.value = `Validation automatique ${network.autoValidate ? 'activée' : 'désactivée'}.`
+    } catch (e) {
+      failure.value = apiErrorMessage(e, "Le réglage n'est pas enregistré. Réessayez.")
+    } finally {
+      isSaving.value = false
+    }
+  }
+
   // Buttons stay enabled: a disabled button would lose the keyboard focus. A second click meanwhile is ignored.
   async function save(m: MemberDto) {
     if (isSaving.value) return
@@ -139,6 +158,21 @@
     <div v-else-if="error" class="error" role="alert">{{ error }}</div>
     <div v-else-if="allowed && currentNetwork" class="card">
       <p class="network">{{ currentNetwork.name }}</p>
+      <section aria-labelledby="titre-candidatures">
+        <h2 id="titre-candidatures" class="name">Candidatures</h2>
+        <p>
+          Validation automatique :
+          <strong>{{ currentNetwork.autoValidate ? 'activée' : 'désactivée' }}</strong>. Quand elle
+          est activée, une personne déjà acheteur dans un autre réseau rejoint celui-ci sans
+          attendre votre réponse.
+        </p>
+        <div class="row">
+          <CustomButton variant="white" @click="toggleValidation">
+            {{ currentNetwork.autoValidate ? 'Désactiver' : 'Activer' }} la validation automatique
+          </CustomButton>
+          <CustomButton variant="white" to="/candidatures">Candidatures en attente</CustomButton>
+        </div>
+      </section>
       <p>
         Cochez les rôles de chaque membre, choisissez son sous-groupe, puis cliquez sur «
         Enregistrer ». Un membre sans aucun rôle quitte le réseau.
@@ -274,6 +308,7 @@
     border-radius: 8px;
   }
 
+  .row :deep(.custom-button),
   .member-form :deep(.custom-button) {
     padding-inline: 1.5rem;
   }

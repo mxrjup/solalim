@@ -23,3 +23,23 @@ export interface MemberRequestDto {
   isRegulator?: boolean
   subgroupId?: number | null
 }
+
+/** One line of GET /network/:id/directory (ADR 0008, P23). */
+export interface DirectoryEntryDto {
+  userId: number
+  firstName: string
+  lastName: string
+  email: string
+  phone: string | null
+  active: boolean
+  roles: MembershipRole[]
+  subgroupId: number | null
+  /** Always null until purchases exist (P15). */
+  lastPurchaseAt: string | null
+}
+
+/** `FULL`: a manager sees every member (G14). `MEMBER`: referents, producers, own regulators (C14). */
+export interface DirectoryDto {
+  scope: 'FULL' | 'MEMBER'
+  entries: DirectoryEntryDto[]
+}

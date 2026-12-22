@@ -1,8 +1,9 @@
 <script setup lang="ts">
-  import { onMounted, ref } from 'vue'
+  import { computed, onMounted, ref } from 'vue'
   import { useRoute, useRouter } from 'vue-router'
   import { storeToRefs } from 'pinia'
   import CustomButton from '@/modules/basic/CustomButton.vue'
+  import NetworkMembership from '../components/NetworkMembership.vue'
   import { useNetworkStore } from '../store'
   import { useAuthStore } from '@/modules/auth/store'
   import { can } from '@/modules/auth/permissions'
@@ -14,6 +15,14 @@
   const auth = useAuthStore()
   const { currentNetwork, isLoading, error } = storeToRefs(store)
   const id = Number(useRoute().params.id)
+  // Directory (P23): managers, and members with a role other than candidate. The back checks it again.
+  const seesDirectory = computed(
+    () =>
+      can(auth.user, 'editNetwork', id, currentNetwork.value?.commune?.region.code ?? null) ||
+      !!auth.user?.memberships.some(
+        (m) => m.networkId === id && m.roles.some((r) => r !== 'CANDIDATE'),
+      ),
+  )
   const deleteError = ref('')
   const isDeleting = ref(false)
   // Native modal dialog: the browser makes the rest of the page inert (focus stays inside) and Escape closes it.
@@ -73,6 +82,8 @@
         <p>{{ new Date(currentNetwork.createdAt).toLocaleDateString('fr-FR') }}</p>
       </section>
 
+      <NetworkMembership v-if="parityEnabled" :network-id="id" />
+
       <div class="button">
         <CustomButton
           v-if="can(auth.user, 'editNetwork', id, currentNetwork.commune?.region.code ?? null)"
@@ -100,6 +111,13 @@
           :to="`/network/${currentNetwork.id}/membres`"
         >
           Membres
+        </CustomButton>
+        <CustomButton
+          v-if="parityEnabled && seesDirectory"
+          variant="white"
+          :to="`/network/${currentNetwork.id}/annuaire`"
+        >
+          Annuaire
         </CustomButton>
         <CustomButton
           v-if="can(auth.user, 'deleteNetwork', id, currentNetwork.commune?.region.code ?? null)"

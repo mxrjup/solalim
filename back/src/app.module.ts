@@ -9,6 +9,7 @@ import { HealthModule } from './health/health.module';
 import { JournalApiModule } from './journal/journal-api.module';
 import { MemberModule } from './member/member.module';
 import { NetworkModule } from './network/network.module';
+import { PageModule } from './page/page.module';
 import { PrismaModule } from './prisma/prisma.module';
 import { SubgroupModule } from './subgroup/subgroup.module';
 import { UserModule } from './user/user.module';
@@ -25,6 +26,7 @@ import { UserModule } from './user/user.module';
     AuthModule,
     NetworkModule,
     SubgroupModule,
+    PageModule,
     MemberModule,
     CandidacyModule,
     CommunesModule,
