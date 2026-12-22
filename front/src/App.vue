@@ -45,7 +45,8 @@
   .skip-link:focus {
     transform: translateY(0);
     outline: var(--focus-ring);
-    outline-offset: var(--focus-ring-offset);
+    /* Inside the box: the link touches the top of the screen, an outer ring would be cut. */
+    outline-offset: calc(-1 * var(--focus-ring-width));
   }
 
   .main-content {
