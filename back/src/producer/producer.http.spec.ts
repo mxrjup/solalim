@@ -166,6 +166,32 @@ describe('Producer routes (HTTP, real guards)', () => {
       });
     });
 
+    it('gives a logged-in account the networks of its perimeter too', async () => {
+      await request(app.getHttpServer())
+        .get('/producer/9')
+        .set('x-role', 'NONE')
+        .set('x-id', '7')
+        .expect(200);
+      expect(firstArg(prisma.user.findFirst)).toMatchObject({
+        where: {
+          memberships: {
+            some: {
+              network: {
+                OR: [
+                  { visible: true, active: true },
+                  {
+                    memberships: {
+                      some: expect.objectContaining({ userId: 7 }) as object,
+                    },
+                  },
+                ],
+              },
+            },
+          },
+        },
+      });
+    });
+
     it('answers 404 for an account that is no producer of a visible network', async () => {
       prisma.user.findFirst.mockResolvedValue(null);
       await request(app.getHttpServer())
@@ -278,6 +304,28 @@ describe('Producer routes (HTTP, real guards)', () => {
           update: { description: undefined, latitude: null, longitude: null },
         }),
       );
+    });
+
+    it('clears the position with a null Plus Code', async () => {
+      await put({ plusCode: null }, 9, 'NONE', 9).expect(200);
+      expect(prisma.producerProfile.upsert).toHaveBeenCalledWith(
+        expect.objectContaining({
+          update: { description: undefined, latitude: null, longitude: null },
+        }),
+      );
+    });
+
+    it('lets the referent of the second network of a producer write the profile', async () => {
+      prisma.networkMembership.findMany.mockResolvedValue([
+        { network: { id: 2, communeId: 4 } },
+        { network: { id: 3, communeId: 5 } },
+      ]);
+      // Not a referent of the first network, referent of the second.
+      prisma.networkMembership.count
+        .mockResolvedValueOnce(0)
+        .mockResolvedValueOnce(1);
+      await put({ description: 'Bio' }).expect(200);
+      expect(prisma.producerProfile.upsert).toHaveBeenCalled();
     });
 
     it('refuses a bad position', async () => {
