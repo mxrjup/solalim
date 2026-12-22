@@ -41,21 +41,28 @@
     </p>
     <template v-else>
       <p class="total">
-        Total de tous mes achats : <strong>{{ priceText(history.totalCents) }} €</strong>
+        Total de tous mes achats, commandes en cours comprises :
+        <strong>{{ priceText(history.totalCents) }} €</strong>
       </p>
       <section v-for="n in history.networks" :key="n.id" :aria-labelledby="`reseau-${n.id}`">
         <h2 :id="`reseau-${n.id}`">{{ n.name }}</h2>
         <p>Total dans ce réseau : {{ priceText(n.totalCents) }} €</p>
         <template v-for="d in n.deliveries" :key="d.id">
           <h3 :id="`commande-${d.id}`">{{ d.name }}</h3>
-          <p>
+          <p :id="`etat-${d.id}`">
             {{ STATE_LABELS[d.state]
             }}<template v-if="d.distributionDate"
               >, distribution le {{ frenchDay(d.distributionDate) }}</template
             >
           </p>
           <!-- Scrolls alone on a small screen, also with the keyboard. -->
-          <div class="scroll" tabindex="0" role="region" :aria-labelledby="`commande-${d.id}`">
+          <!-- Two deliveries can have the same name: the network and the date make the region unique. -->
+          <div
+            class="scroll"
+            tabindex="0"
+            role="region"
+            :aria-labelledby="`commande-${d.id} etat-${d.id} reseau-${n.id}`"
+          >
             <table>
               <caption class="visually-hidden">
                 Achats de la commande «

@@ -47,14 +47,7 @@
     <h1>Comptes</h1>
     <CustomButton variant="white" to="/comptes/nouveau">Créer un compte</CustomButton>
     <p role="status">
-      <!-- The page number is read out too, so a screen reader hears the page change (RGAA 7.1). -->
-      {{
-        isLoading
-          ? 'Chargement...'
-          : error
-            ? ''
-            : `${total} compte${total > 1 ? 's' : ''}, page ${page}`
-      }}
+      {{ isLoading ? 'Chargement...' : error ? '' : `${total} compte${total > 1 ? 's' : ''}` }}
     </p>
     <p v-if="error" class="error" role="alert">{{ error }}</p>
     <!-- Focusable: a keyboard user can scroll the table on a phone. -->
