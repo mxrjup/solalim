@@ -320,6 +320,10 @@ describe('Purchase routes (HTTP, real guards)', () => {
       );
       expect(await text(order([1, 'abc']))).toContain('quantity');
       expect(await text({ items: [], extra: 1 })).toContain('should not exist');
+      // A null line is a 400, not a crash.
+      await call('put', '/delivery/5/purchase/me', 'NONE', {
+        items: [null],
+      }).expect(400);
       expect(prisma.purchase.upsert).not.toHaveBeenCalled();
     });
 
@@ -422,9 +426,10 @@ describe('Purchase routes (HTTP, real guards)', () => {
       prisma.purchase.groupBy.mockResolvedValue([
         { productId: 1, _sum: { quantity: d('4') } },
       ]);
-      prisma.purchase.findMany.mockResolvedValue([
-        { productId: 1, quantity: d('1') },
-      ]);
+      // Nothing ordered by the buyer before; 1 after the write.
+      prisma.purchase.findMany
+        .mockResolvedValueOnce([])
+        .mockResolvedValue([{ productId: 1, quantity: d('1') }]);
       const res = await call(
         'put',
         '/delivery/5/purchase/20',
@@ -434,6 +439,17 @@ describe('Purchase routes (HTTP, real guards)', () => {
       expect(res.body).toEqual([
         { productId: 1, quantity: '1.000', adjusted: true },
       ]);
+      // The room is the quota minus the purchases of the OTHERS, not the buyer's own.
+      expect(prisma.purchase.groupBy).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { productId: { in: [1] }, userId: { not: 20 } },
+        }),
+      );
+      expect(prisma.purchase.upsert).toHaveBeenCalledWith(
+        expect.objectContaining({
+          create: { productId: 1, userId: 20, quantity: d('1') },
+        }),
+      );
     });
 
     it('lets the linked producer write, and the regulator of the subgroup of the buyer', async () => {

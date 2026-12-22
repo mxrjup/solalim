@@ -40,7 +40,7 @@ export class PurchaseItemDto {
 export class PurchaseRequestDto {
   @IsArray()
   @ArrayMaxSize(500)
-  @ArrayUnique((item: PurchaseItemDto) => item.productId, {
+  @ArrayUnique((item: PurchaseItemDto | null) => item?.productId, {
     message: 'items must name each product once',
   })
   @ValidateNested({ each: true })

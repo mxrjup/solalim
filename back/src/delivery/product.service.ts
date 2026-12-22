@@ -239,6 +239,24 @@ export class ProductService {
     const { deliveryId } = await this.writableProduct(user, id);
     const data = this.fields(dto);
     return this.write(deliveryId, user, async (tx) => {
+      // Purchases are multiples of the quantum: it does not change under them.
+      if (data.quantum !== undefined) {
+        const current = await tx.product.findUnique({
+          where: { id },
+          select: { quantum: true },
+        });
+        if (
+          current &&
+          !current.quantum.eq(data.quantum) &&
+          (await tx.purchase.count({ where: { productId: id } }))
+        )
+          throw coded(
+            409,
+            'The quantum cannot change while the product has purchases',
+            'Conflict',
+            'PRODUCT_HAS_PURCHASES',
+          );
+      }
       // A unit that changes brings its own weight (null when it has none); the same unit leaves a weight typed by hand alone. A weight that is sent wins.
       if (dto.unit !== undefined && data.unitWeight === undefined) {
         const current = await tx.product.findUnique({
