@@ -252,7 +252,8 @@ describe('User routes (HTTP, real guards)', () => {
     it('treats a blank search as no search and refuses a text over 100 characters', async () => {
       await get('/user/page/1?q=%20%20', 'NATIONAL_ADMIN').expect(200);
       expect(prisma.user.findMany).toHaveBeenCalledTimes(1);
-      expect(arg<{ skip: number }>(prisma.user.findMany).skip).toBe(0);
+      const { skip } = arg<{ skip: number }>(prisma.user.findMany);
+      expect(skip).toBe(0);
       await get(`/user/page/1?q=${'x'.repeat(101)}`, 'NATIONAL_ADMIN').expect(
         400,
       );
