@@ -32,6 +32,7 @@
     DELIVERY_DELETED: 'Commande supprimée',
     PURCHASES_UPDATED: "Achats d'un membre modifiés",
     PURCHASE_REDUCED: "Achat d'un membre réduit par un quota",
+    INVOICE_MAIL_QUEUED: "E-mail aux acheteurs d'une commande",
     MESSAGE_CREATED: 'Message publié',
     MESSAGE_UPDATED: 'Message modifié',
     MESSAGE_DELETED: 'Message supprimé',

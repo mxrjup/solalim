@@ -155,6 +155,11 @@ export const routes: RouteRecordRaw[] = [
     meta: { title: 'Récapitulatif de la commande', parity: true, permission: 'session' },
   },
   {
+    path: '/commandes/:id(\\d+)/e-mail',
+    component: () => import('../modules/delivery/views/PageOrderMail.vue'),
+    meta: { title: 'Écrire aux acheteurs', parity: true, permission: 'dashboard' },
+  },
+  {
     path: '/commandes/:id(\\d+)/achats-membres',
     component: () => import('../modules/delivery/views/PageMembersPurchases.vue'),
     meta: { title: 'Achats des membres', parity: true, permission: 'session' },

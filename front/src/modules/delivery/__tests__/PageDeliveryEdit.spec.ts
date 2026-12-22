@@ -145,6 +145,7 @@ describe('PageDeliveryEdit', () => {
   it('lets a manager go to any state', async () => {
     vi.mocked(deliveryApi.changeState).mockResolvedValue(delivery({ state: 'PREPARATION' }))
     const { wrapper } = await open()
+    expect(wrapper.text()).not.toContain('Écrire aux acheteurs')
 
     expect(wrapper.findAll('#etat option')).toHaveLength(5)
     await wrapper.find('#etat').setValue('PREPARATION')
@@ -156,6 +157,12 @@ describe('PageDeliveryEdit', () => {
     expect(wrapper.find('[role=alert]').exists()).toBe(false)
     expect(deliveryApi.changeState).toHaveBeenCalledExactlyOnceWith(5, 'PREPARATION')
     expect(wrapper.find('#etat-titre').text()).toBe('État : En préparation')
+  })
+
+  it('offers a manager to write to the buyers of a frozen order (G16)', async () => {
+    vi.mocked(deliveryApi.get).mockResolvedValue(delivery({ state: 'FROZEN' }))
+    const { wrapper } = await open()
+    expect(wrapper.text()).toContain('Écrire aux acheteurs')
   })
 
   it('gives the linked producer the next state only, and no choice of producer (P3, P4)', async () => {
@@ -173,6 +180,8 @@ describe('PageDeliveryEdit', () => {
     await flushPromises()
     expect(deliveryApi.changeState).toHaveBeenCalledWith(5, 'FROZEN')
     expect(document.activeElement?.id).toBe('etat-titre')
+    // G16: the managers of the network only.
+    expect(wrapper.text()).not.toContain('Écrire aux acheteurs')
     // Frozen: read only, with the date set by the freeze.
     expect(wrapper.find('.base-form').exists()).toBe(false)
     expect(wrapper.text()).toContain('Date de gel : 10/01/2027')

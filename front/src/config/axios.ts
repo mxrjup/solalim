@@ -36,6 +36,7 @@ const FIELDS: Record<string, string> = {
   freezeDate: 'Date de gel',
   distributionDate: 'Date de distribution',
   title: 'Titre',
+  subject: 'Objet',
   body: 'Texte',
   priceCents: 'Prix',
   unit: 'Unité',
@@ -103,6 +104,10 @@ const RULES: [RegExp, (f: string, n: string) => string][] = [
   [
     /^(plusCode) must be a full Plus Code/,
     (f) => `${f} : code Plus complet attendu, avec 8 ou 10 caractères (exemple : 8FW4V75V+8Q).`,
+  ],
+  [
+    /^No chosen buyer has an active account$/,
+    () => 'Les comptes des acheteurs choisis sont désactivés. Choisissez une autre personne.',
   ],
   // Messages (ADR 0008): an emoji can count for more than one character in the database.
   [

@@ -113,6 +113,21 @@ test('a buyer orders, is limited by the quota, cancels, then reads a frozen orde
   }
 
   await call('post', `/delivery/${id}/state`, { state: 'FROZEN' })
+  // G16: an e-mail to the buyers. The tests have no mail server: the API really refuses, then its « yes » is simulated.
+  await page.goto(`/commandes/${id}`)
+  await page.getByRole('link', { name: 'Écrire aux acheteurs' }).click()
+  await expect(page.getByRole('checkbox', { name: 'Lucas Blanc (14,00 €)' })).toBeChecked()
+  await expectAccessible(page)
+  const send = page.getByRole('button', { name: 'Envoyer à 1 acheteur' })
+  await send.click()
+  await expect(page.getByRole('alert')).toContainText("Rien n'est parti.")
+  await page.route('**/invoice-mail', (route) =>
+    route.fulfill({ status: 202, json: { recipients: 1 } }),
+  )
+  await send.click()
+  await expect(status).toHaveText("E-mail en cours d'envoi à 1 acheteur.")
+  await expect(status).toBeFocused()
+  await expectAccessible(page)
   await page.goto(`/commandes/${id}/achats`)
   await expect(page.getByRole('row', { name: /^Miel/ })).toContainText('14,00 €')
   await expect(page.getByRole('row', { name: /^Pommes/ })).toHaveCount(0)
