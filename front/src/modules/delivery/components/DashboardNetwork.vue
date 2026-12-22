@@ -142,6 +142,13 @@
         >
       </li>
       <li>
+        <RouterLink :to="`/network/${network.id}/achats`"
+          >Achats par commande<span class="visually-hidden">
+            de {{ network.name }}</span
+          ></RouterLink
+        >
+      </li>
+      <li>
         <RouterLink :to="`/network/${network.id}/annuaire`"
           >Annuaire<span class="visually-hidden"> de {{ network.name }}</span></RouterLink
         >

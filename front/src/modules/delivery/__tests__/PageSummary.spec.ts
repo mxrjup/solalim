@@ -143,7 +143,9 @@ describe('PageSummary (G11)', () => {
     await wrapper.find('#vides').setValue(true)
     await wrapper.find('select').setValue(30)
     await flushPromises()
-    expect(links()[2]).toContain(`${base}/cards.pdf?subgroupId=30&empty=true`)
+    for (const link of links()) expect(link).toMatch(/\?subgroupId=30&empty=true$/)
+    await wrapper.find('#vides').setValue(false)
+    for (const link of links()) expect(link).toMatch(/\?subgroupId=30$/)
   })
 
   it('says when nothing is ordered, and which weight is unknown', async () => {

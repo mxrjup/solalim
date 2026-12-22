@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 import { expectAccessible, login, openAsNationalAdmin, SEED_PASSWORD } from './helpers'
 
-// History and ranking (P21: C9, C10, A8), parity flag on. This referent is used in no other test.
+// History, ranking and crosstab (P21, P19: C9, C10, A8, G12), parity flag on. This referent is used in no other test.
 const REFERENT = 'pierre.larrieu@example.org'
 test.slow()
 
@@ -58,6 +58,19 @@ test('a buyer reads their history and their rank, the national admin reads the r
     page.getByRole('region', { name }).getByRole('row', { name: /^Pommes/ }),
   ).toContainText('5,00 €')
   await expectAccessible(page)
+
+  // G12: who bought in which orders of the network, for its referent.
+  await page.goto('/administration')
+  await page.getByRole('link', { name: `Achats par commande de ${networkName}` }).click()
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Achats par commande')
+  await expect(page.getByRole('columnheader', { name: `${name} (gelée)` })).toBeVisible()
+  await expect(page.getByRole('row', { name: /^Pierre Larrieu/ })).toContainText('5,00 €')
+  await expectAccessible(page)
+  const download = page.waitForEvent('download')
+  await page.getByRole('link', { name: 'Télécharger ce tableau (PDF)' }).click()
+  expect((await download).suggestedFilename()).toBe(`reseau-${networkId}-tableau-croise.pdf`)
+  expect(await (await download).failure()).toBeNull()
+
   await page.goto('/classement')
   await expect(page).toHaveURL('/interdit')
 

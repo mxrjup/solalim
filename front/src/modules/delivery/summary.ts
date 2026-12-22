@@ -32,7 +32,12 @@ export const EXPORTS = [
 ] as const
 
 /** Address of a file of the summary, with the choices of the screen (ADR 0008, section 12). */
-export const exportUrl = (deliveryId: number, file: string, subgroupId?: number, empty = false) =>
+export const exportUrl = (
+  deliveryId: number,
+  file: (typeof EXPORTS)[number][0],
+  subgroupId?: number,
+  empty = false,
+) =>
   api.getUri({
     url: `/delivery/${deliveryId}/purchase/${file}`,
     params: { subgroupId, empty: empty || undefined },
