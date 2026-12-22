@@ -1,19 +1,12 @@
 import PDFDocument from 'pdfkit';
 import type { CrosstabDto } from './dto/crosstab.dto';
 import type { PurchaseSummaryDto } from './dto/summary.dto';
+import { decimal, money } from './money';
 
 const MARGIN = 40;
 const LINE = 16;
 const CARD_LINES = 40;
 // pdfkit cuts the text with « … » only when it has a height: 14 pt is one line, never two.
-
-/** 1250 → « 12,50 € ». */
-export const money = (cents: number): string =>
-  `${(cents / 100).toFixed(2).replace('.', ',')} €`;
-
-/** « 1.500 » → « 1,5 » (3 digits, no useless zero). */
-const decimal = (text: string): string =>
-  String(Number(text)).replace('.', ',');
 
 function render(
   draw: (doc: PDFKit.PDFDocument) => void,

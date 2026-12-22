@@ -28,9 +28,12 @@ L'app actuelle envoie des e-mails par SMTP avec le préfixe « [Circuits Courts 
   - Les deux routes sont de parité (`@Parity()`, 404 drapeau éteint) et publiques.
   - L'écran (demande, puis choix du mot de passe à `/password/reset#token=`) est à faire par l'agent W.
 
+- G16, récapitulatif aux acheteurs d'une commande gelée : `GET /delivery/:id/invoice-mail` (texte par défaut et acheteurs, gestionnaire seulement, tout état) et `POST /delivery/:id/invoice-mail` (202, `{ recipients }`). Parité (`@Parity()`). Champs remplis pour chaque acheteur : `{{prenom}}`, `{{nom}}`, `{{commande}}`, `{{achats}}`, `{{total}}` ; tout autre `{{…}}` reste tel quel. Le texte se termine par une ligne « Texte écrit par … et envoyé par Solalim ». Les e-mails partent l'un après l'autre après la réponse.
+- G16, refus : 409 `WRONG_STATE` si la commande n'est pas gelée ; 503 `MAIL_DISABLED` sans `SMTP_HOST` (rien n'est écrit au journal) ; 400 `TEXT_TOO_LONG` si le texte d'un acheteur dépasse 20 000 caractères ; 429 `TOO_SOON` s'il y a déjà eu un envoi pour cette commande depuis moins d'une heure. Cette limite vaut aussi pour d'autres destinataires de la même commande. Elle est atomique : le comptage et la ligne de journal `INVOICE_MAIL_QUEUED` (nombre de destinataires seulement) sont écrits dans une transaction sous un verrou `pg_advisory_xact_lock` par commande. L'objet est coupé à 200 caractères.
+
 ## Reste à faire en P26
 
-- G16 : e-mail récapitulatif aux acheteurs d'une commande gelée.
+Rien côté back. Les écrans sont à l'agent W (#184).
 
 ## Limites connues
 

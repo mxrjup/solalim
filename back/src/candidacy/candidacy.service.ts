@@ -3,6 +3,7 @@ import type { Prisma } from '../../generated/prisma/client';
 import type { AuthUser } from '../auth/auth.types';
 import { PermissionService } from '../auth/permission.service';
 import { coded } from '../common/coded-error';
+import { oneLine } from '../common/one-line';
 import { MailService } from '../mail/mail.service';
 import { MemberService, membershipWriteError } from '../member/member.service';
 import { PrismaService } from '../prisma/prisma.service';
@@ -12,9 +13,6 @@ import type {
 } from './dto/candidacy.dto';
 
 const PENDING_LIMIT = 200;
-
-/** A name typed by a user goes on one line of an e-mail: no line break to fake a paragraph or a link. */
-const oneLine = (text: string) => text.replace(/\s+/g, ' ').trim();
 
 /** Candidacies of an account to a network, and their answer by the managers (P04, inventory C2 to C4, G2, G3). */
 @Injectable()
