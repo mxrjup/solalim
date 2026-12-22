@@ -34,4 +34,12 @@ export const deliveryApi = {
   async remove(id: number): Promise<void> {
     await api.delete(`/delivery/${id}`)
   },
+
+  /** G10, P8: the finished deliveries without purchase; a producer deletes only their own. */
+  async removeEmpty(networkId: number): Promise<{ deleted: number }> {
+    const { data } = await api.post<{ deleted: number }>(
+      `/network/${networkId}/delivery/delete-empty`,
+    )
+    return data
+  },
 }
