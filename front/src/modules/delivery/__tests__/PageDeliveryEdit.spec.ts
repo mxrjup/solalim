@@ -111,6 +111,8 @@ describe('PageDeliveryEdit', () => {
     void wrapper.find('.state').trigger('submit')
     void wrapper.find('.state').trigger('submit')
     await flushPromises()
+    expect(deliveryApi.update).not.toHaveBeenCalled()
+    expect(wrapper.find('[role=alert]').exists()).toBe(false)
     expect(deliveryApi.changeState).toHaveBeenCalledExactlyOnceWith(5, 'PREPARATION')
     expect(wrapper.find('#etat-titre').text()).toBe('État : En préparation')
   })
@@ -133,6 +135,51 @@ describe('PageDeliveryEdit', () => {
     // Frozen: read only, with the date set by the freeze.
     expect(wrapper.find('.base-form').exists()).toBe(false)
     expect(wrapper.text()).toContain('Date de gel : 10/01/2027')
+  })
+
+  it('saves what was typed before it changes the state', async () => {
+    vi.mocked(deliveryApi.update).mockResolvedValue(delivery({ name: 'Paniers' }))
+    vi.mocked(deliveryApi.changeState).mockResolvedValue(
+      delivery({ name: 'Paniers', state: 'FROZEN' }),
+    )
+    const { wrapper } = await open(producer())
+    await wrapper.find('input[type=text]').setValue('Paniers')
+    await button(wrapper, "Passer à l'état").trigger('click')
+    await flushPromises()
+    expect(vi.mocked(deliveryApi.update).mock.calls[0]![1]).toMatchObject({ name: 'Paniers' })
+    expect(vi.mocked(deliveryApi.update).mock.invocationCallOrder[0]).toBeLessThan(
+      vi.mocked(deliveryApi.changeState).mock.invocationCallOrder[0]!,
+    )
+    expect(wrapper.find('#etat-titre').text()).toBe('État : Gelée')
+  })
+
+  it('keeps the state and what was typed when that save fails', async () => {
+    vi.mocked(deliveryApi.update).mockRejectedValue(axiosError(500))
+    const { wrapper } = await open(producer())
+    await wrapper.find('input[type=text]').setValue('Paniers')
+    await button(wrapper, "Passer à l'état").trigger('click')
+    await flushPromises()
+    expect(deliveryApi.changeState).not.toHaveBeenCalled()
+    expect(wrapper.find('[role=alert]').text()).toContain("L'état n'a pas changé.")
+    expect((wrapper.find('input[type=text]').element as HTMLInputElement).value).toBe('Paniers')
+  })
+
+  it('refuses a second action while a save runs, and says so', async () => {
+    vi.mocked(deliveryApi.update).mockReturnValue(new Promise(() => {}))
+    const { wrapper } = await open()
+    await wrapper.find('.base-form').trigger('submit')
+    await button(wrapper, 'Supprimer définitivement').trigger('click')
+    expect(deliveryApi.remove).not.toHaveBeenCalled()
+    expect(wrapper.find('[role=alert]').text()).toContain('Une autre action est en cours.')
+    await wrapper.find('.state').trigger('submit')
+    expect(deliveryApi.changeState).not.toHaveBeenCalled()
+  })
+
+  it('says that a delivery is missing, without a button to try again', async () => {
+    vi.mocked(deliveryApi.get).mockRejectedValue(axiosError(404))
+    const { wrapper } = await open()
+    expect(wrapper.find('[role=alert]').text()).toContain("Cette commande n'existe pas")
+    expect(button(wrapper, 'Réessayer')).toBeUndefined()
   })
 
   it('shows no form to someone who may only read the delivery', async () => {
