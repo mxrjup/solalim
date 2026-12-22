@@ -1,0 +1,160 @@
+<script setup lang="ts">
+  import { computed, onMounted, ref } from 'vue'
+  import CustomButton from '@/modules/basic/CustomButton.vue'
+  import { apiErrorMessage } from '@/config/axios'
+  import { useAuthStore } from '@/modules/auth/store'
+  import { can } from '@/modules/auth/permissions'
+  import { placeOf, statesOf } from '@/modules/network/place'
+  import type { NetworkResponseDto } from '@/modules/network/types/NetworkResponseDto'
+  import { deliveryApi } from '../services/delivery.api'
+  import { ACTIVE_STATES, STATE_LABELS, frenchDay, type DeliveryPageDto } from '../types'
+
+  /** `pending`: number of candidacies waiting; null when unknown. */
+  const props = defineProps<{ network: NetworkResponseDto; pending: number | null }>()
+
+  const auth = useAuthStore()
+  const deliveries = ref<DeliveryPageDto | null>(null)
+  const failure = ref('')
+  // A producer sees the network here too, without its management links.
+  const manages = computed(() =>
+    can(auth.user, 'editNetwork', props.network.id, props.network.commune?.region.code ?? null),
+  )
+
+  async function load() {
+    failure.value = ''
+    try {
+      deliveries.value = await deliveryApi.list(props.network.id, ACTIVE_STATES)
+    } catch (e) {
+      failure.value = apiErrorMessage(e, 'Impossible de charger les commandes. Réessayez.')
+    }
+  }
+  onMounted(load)
+</script>
+
+<template>
+  <section :id="`reseau-${network.id}`" class="card" :aria-labelledby="`titre-${network.id}`">
+    <h2 :id="`titre-${network.id}`">{{ network.name }}</h2>
+    <p>{{ [placeOf(network), ...statesOf(network)].filter(Boolean).join(' · ') }}</p>
+
+    <p v-if="manages && pending">
+      <RouterLink to="/candidatures"
+        >{{ pending }} candidature{{ pending > 1 ? 's' : '' }} en attente</RouterLink
+      >
+    </p>
+
+    <h3>Commandes en cours</h3>
+    <template v-if="failure">
+      <p role="alert" class="error">{{ failure }}</p>
+      <CustomButton
+        variant="white"
+        :aria-label="`Réessayer de charger les commandes de ${network.name}`"
+        @click="load"
+        >Réessayer</CustomButton
+      >
+    </template>
+    <p v-else-if="!deliveries">Chargement...</p>
+    <p v-else-if="!deliveries.total">Aucune commande en cours.</p>
+    <template v-else>
+      <p v-if="deliveries.total > deliveries.items.length">
+        Les {{ deliveries.items.length }} plus récentes, sur {{ deliveries.total }}.
+      </p>
+      <ul>
+        <li v-for="d in deliveries.items" :key="d.id">
+          <strong>{{ d.name }}</strong> : {{ STATE_LABELS[d.state] }}
+          <ul class="facts">
+            <li v-if="d.freezeDate">Commander avant le {{ frenchDay(d.freezeDate) }}</li>
+            <li v-if="d.distributionDate">Distribution le {{ frenchDay(d.distributionDate) }}</li>
+            <li>
+              Producteur :
+              {{ d.producer ? `${d.producer.firstName} ${d.producer.lastName}` : 'aucun' }}
+            </li>
+            <li v-if="!d.purchaseCount">Sans achat</li>
+          </ul>
+        </li>
+      </ul>
+    </template>
+
+    <h3>Actions</h3>
+    <!-- The hidden name keeps each link clear out of its context (RGAA 6.1). -->
+    <ul class="actions">
+      <li>
+        <RouterLink :to="`/network/${network.id}`"
+          >Voir<span class="visually-hidden"> {{ network.name }}</span></RouterLink
+        >
+      </li>
+      <template v-if="manages">
+        <li
+          v-for="[label, path] in [
+            ['Modifier', 'edit'],
+            ['Membres', 'membres'],
+            ['Sous-groupes', 'sous-groupes'],
+          ]"
+          :key="path"
+        >
+          <RouterLink :to="`/network/${network.id}/${path}`"
+            >{{ label }}<span class="visually-hidden"> de {{ network.name }}</span></RouterLink
+          >
+        </li>
+      </template>
+      <li>
+        <RouterLink :to="`/network/${network.id}/annuaire`"
+          >Annuaire<span class="visually-hidden"> de {{ network.name }}</span></RouterLink
+        >
+      </li>
+    </ul>
+  </section>
+</template>
+
+<style scoped>
+  .card {
+    margin-bottom: var(--space-6);
+    padding: var(--space-4) var(--space-6);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-lg);
+  }
+
+  h2,
+  h3 {
+    margin-block: var(--space-2);
+  }
+
+  h3 {
+    font-size: var(--font-size-base);
+  }
+
+  ul {
+    margin: 0;
+    padding-left: var(--space-6);
+  }
+
+  li {
+    margin-bottom: var(--space-2);
+  }
+
+  .facts,
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 var(--space-6);
+    padding: 0;
+    list-style: none;
+  }
+
+  a {
+    color: var(--color-primary);
+  }
+
+  .error {
+    color: #c00000;
+    font-weight: 600;
+  }
+
+  .visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+</style>

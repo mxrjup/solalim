@@ -11,6 +11,14 @@ export const networkApi = {
     return data
   },
 
+  /** The networks the account manages or produces for, hidden ones included (G1, P1). */
+  async getManaged(page: number): Promise<NetworkPageDto> {
+    const { data } = await api.get<NetworkPageDto>(`${URL}/page/${page}`, {
+      params: { scope: 'manage' },
+    })
+    return data
+  },
+
   /** Communes whose name or INSEE code starts with `q` (2 characters at least, 20 results at most). */
   async searchCommunes(q: string): Promise<CommuneDto[]> {
     const { data } = await api.get<CommuneDto[]>('/communes', { params: { q } })

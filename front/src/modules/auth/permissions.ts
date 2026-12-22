@@ -9,6 +9,7 @@ export type Permission =
   | 'manageUsers'
   | 'readJournal'
   | 'answerCandidacies'
+  | 'dashboard'
 
 declare module 'vue-router' {
   interface RouteMeta {
@@ -39,6 +40,12 @@ export function can(
     return (
       user.globalRole === 'REGIONAL_ADMIN' ||
       user.memberships.some((m) => m.roles.includes('REFERENT'))
+    )
+  // The dashboard: the same people, and the producers for their own deliveries (P1).
+  if (permission === 'dashboard')
+    return (
+      user.globalRole === 'REGIONAL_ADMIN' ||
+      user.memberships.some((m) => m.roles.includes('REFERENT') || m.roles.includes('PRODUCER'))
     )
   const referent =
     permission === 'editNetwork' &&

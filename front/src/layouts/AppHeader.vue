@@ -57,6 +57,12 @@
         <RouterButton to="/carte" img="">Carte</RouterButton>
         <RouterButton v-if="!auth.user" to="/connexion" img="">Connexion</RouterButton>
         <template v-else>
+          <RouterButton
+            v-if="parityEnabled && can(auth.user, 'dashboard')"
+            to="/administration"
+            img=""
+            >Administration</RouterButton
+          >
           <RouterButton v-if="can(auth.user, 'manageUsers')" to="/comptes" img=""
             >Comptes</RouterButton
           >
@@ -105,6 +111,9 @@
     display: flex;
     align-items: center;
     flex-direction: row;
+    /* An admin has 8 entries: they go on two lines instead of out of the screen. */
+    flex-wrap: wrap;
+    justify-content: flex-end;
     gap: 1rem;
   }
 
@@ -183,13 +192,13 @@
     .nav-links.active {
       visibility: visible;
       transition-delay: 0s;
-      max-height: 400px;
+      max-height: 40rem;
       box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
       border-top: 1px solid var(--color-surface-alt);
     }
 
     .nav-wrapper {
-      flex-direction: column;
+      flex-flow: column nowrap;
       width: 100%;
       padding: 1rem 0;
       gap: 1rem;
