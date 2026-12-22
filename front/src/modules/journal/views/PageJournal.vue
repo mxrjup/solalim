@@ -27,6 +27,7 @@
     SUBGROUP_DELETED: 'Sous-groupe supprimé',
     DELIVERY_CREATED: 'Commande créée',
     DELIVERY_UPDATED: 'Commande modifiée',
+    PRODUCTS_UPDATED: "Produits d'une commande modifiés",
     DELIVERY_STATE_CHANGED: "État d'une commande changé",
     DELIVERY_DELETED: 'Commande supprimée',
     MESSAGE_CREATED: 'Message publié',

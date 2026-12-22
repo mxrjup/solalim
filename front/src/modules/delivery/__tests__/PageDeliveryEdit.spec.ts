@@ -10,7 +10,7 @@ import { memberApi } from '@/modules/network/services/member.api'
 import { networkApi } from '@/modules/network/services/network.api'
 import type { MemberDto } from '@/modules/network/types/MemberDto'
 import { deliveryApi } from '../services/delivery.api'
-import type { DeliveryDto } from '../types'
+import type { DeliveryDetailDto } from '../types'
 import PageDeliveryEdit from '../views/PageDeliveryEdit.vue'
 
 vi.mock('@/modules/network/services/network.api', () => ({ networkApi: { getOne: vi.fn() } }))
@@ -19,7 +19,7 @@ vi.mock('../services/delivery.api', () => ({
   deliveryApi: { get: vi.fn(), update: vi.fn(), changeState: vi.fn(), remove: vi.fn() },
 }))
 
-const delivery = (extra: Partial<DeliveryDto> = {}): DeliveryDto => ({
+const delivery = (extra: Partial<DeliveryDetailDto> = {}): DeliveryDetailDto => ({
   id: 5,
   networkId: 2,
   name: 'Janvier 2027',
@@ -29,6 +29,7 @@ const delivery = (extra: Partial<DeliveryDto> = {}): DeliveryDto => ({
   freezeDate: '2027-01-10',
   distributionDate: null,
   purchaseCount: 0,
+  products: [],
   ...extra,
 })
 const member = (userId: number, firstName: string, roles: MemberDto['roles']) =>

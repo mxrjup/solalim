@@ -37,6 +37,12 @@ const FIELDS: Record<string, string> = {
   distributionDate: 'Date de distribution',
   title: 'Titre',
   body: 'Texte',
+  priceCents: 'Prix',
+  unit: 'Unité',
+  packageQuantity: 'Quantité par carton',
+  quota: 'Quota',
+  quantum: 'Fraction commandable',
+  unitWeight: 'Poids',
   text: 'Texte',
 }
 
@@ -86,6 +92,13 @@ const RULES: [RegExp, (f: string, n: string) => string][] = [
     /^(producerId) must be a producer of this network$/,
     (f) => `${f} : cette personne n'est plus producteur du réseau.`,
   ],
+  [
+    /^(packageQuantity|quota|quantum|unitWeight) must be a decimal number/,
+    (f) => `${f} : nombre attendu, avec 7 chiffres au plus avant la virgule et 3 après.`,
+  ],
+  [/^(quantum) must be above 0$/, (f) => `${f} : nombre plus grand que 0 attendu.`],
+  [/^(priceCents) must /, (f) => `${f} : montant invalide.`],
+  [/^a delivery has (\d+) products at most$/, () => 'Cette commande a déjà 500 produits.'],
   // Messages (ADR 0008): an emoji can count for more than one character in the database.
   [
     /^title or text is too long once stored$/,

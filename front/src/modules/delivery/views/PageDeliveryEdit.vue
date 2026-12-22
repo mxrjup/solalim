@@ -8,10 +8,10 @@
   import RichText from '@/modules/basic/RichText.vue'
   import { apiErrorMessage, isNotFound } from '@/config/axios'
   import { useAuthStore } from '@/modules/auth/store'
-  import { can } from '@/modules/auth/permissions'
   import { memberApi } from '@/modules/network/services/member.api'
   import { networkApi } from '@/modules/network/services/network.api'
   import type { NetworkResponseDto } from '@/modules/network/types/NetworkResponseDto'
+  import { managesNetwork, mayChangeDelivery } from '../rights'
   import { deliveryApi } from '../services/delivery.api'
   import {
     PRODUCER_NEXT,
@@ -22,7 +22,7 @@
     type DeliveryState,
   } from '../types'
 
-  // Inventory G6 (without the products: #163), G7, G8, P3 and P4.
+  // Inventory G6 (the products have their own page), G7, G8, P3 and P4.
   const id = Number(useRoute().params.id)
   const router = useRouter()
   const auth = useAuthStore()
@@ -52,22 +52,14 @@
   const stateTitle = ref<HTMLElement>()
   const deleteButton = ref<{ $el: HTMLElement }>()
 
-  const manages = computed(
-    () =>
-      !!network.value &&
-      can(auth.user, 'editNetwork', network.value.id, network.value.commune?.region.code ?? null),
-  )
+  const manages = computed(() => !!network.value && managesNetwork(auth.user, network.value))
   // Anyone in the network may read an open delivery: this page is for those who change it.
-  const mayChange = computed(() => {
-    const me = auth.user
-    if (!me || !delivery.value) return false
-    const { producer, networkId } = delivery.value
-    return (
-      manages.value ||
-      (producer?.id === me.id &&
-        me.memberships.some((m) => m.networkId === networkId && m.roles.includes('PRODUCER')))
-    )
-  })
+  const mayChange = computed(
+    () =>
+      !!delivery.value &&
+      !!network.value &&
+      mayChangeDelivery(auth.user, delivery.value, network.value),
+  )
   const next = computed(() => delivery.value && PRODUCER_NEXT[delivery.value.state])
 
   const CHANGED = {
@@ -305,6 +297,13 @@
           </li>
         </ul>
         <RichText :html="delivery.description" />
+      </section>
+
+      <section aria-labelledby="produits-titre" class="card">
+        <h2 id="produits-titre">Produits</h2>
+        <CustomButton variant="white" :to="`/commandes/${id}/produits`">
+          {{ isEditable(delivery.state) ? 'Gérer les produits' : 'Voir les produits' }}
+        </CustomButton>
       </section>
 
       <CustomButton

@@ -1,5 +1,11 @@
 import api from '@/config/axios'
-import type { DeliveryDto, DeliveryPageDto, DeliveryRequestDto, DeliveryState } from '../types'
+import type {
+  DeliveryDetailDto,
+  DeliveryDto,
+  DeliveryPageDto,
+  DeliveryRequestDto,
+  DeliveryState,
+} from '../types'
 
 export const deliveryApi = {
   /** The most recent first, 10 per page. `mine`: only the deliveries whose producer is the caller (P1). */
@@ -15,8 +21,8 @@ export const deliveryApi = {
     return data
   },
 
-  async get(id: number): Promise<DeliveryDto> {
-    const { data } = await api.get<DeliveryDto>(`/delivery/${id}`)
+  async get(id: number): Promise<DeliveryDetailDto> {
+    const { data } = await api.get<DeliveryDetailDto>(`/delivery/${id}`)
     return data
   },
 
