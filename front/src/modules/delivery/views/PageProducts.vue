@@ -184,6 +184,8 @@
         throw new Error(
           apiErrorMessage(e, "Le produit n'a pas pu être enregistré. Réessayez.", {
             ...ERRORS,
+            PRODUCT_HAS_PURCHASES:
+              'Ce produit a des achats : sa fraction commandable ne peut pas changer.',
             404: isNew ? "Cette commande n'existe plus, ou vous n'y avez plus accès." : ERRORS[404],
             413: 'Description : 20 000 caractères au plus, mise en forme comprise.',
           }),

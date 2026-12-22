@@ -18,6 +18,7 @@
         <li v-if="parityEnabled">
           <a href="#administration">Voir ses réseaux en un coup d'œil</a>
         </li>
+        <li v-if="parityEnabled"><a href="#acheter">Commander des produits</a></li>
         <li v-if="parityEnabled"><a href="#commandes">Gérer une commande</a></li>
         <li v-if="parityEnabled"><a href="#sous-groupes">Gérer les sous-groupes</a></li>
         <li v-if="parityEnabled"><a href="#candidatures">Répondre aux candidatures</a></li>
@@ -306,6 +307,44 @@
           messages.
         </li>
       </ol>
+    </section>
+
+    <section v-if="parityEnabled" id="acheter" aria-labelledby="acheter-titre">
+      <h2 id="acheter-titre">Commander des produits</h2>
+      <p>Pour les acheteurs d'un réseau.</p>
+      <h3>Voir les commandes en cours</h3>
+      <ol>
+        <li>
+          Une fois connecté, cliquez sur « Mes commandes » en haut de l'écran (dans le menu sur
+          téléphone).
+        </li>
+        <li>
+          Pour chaque réseau, la page montre les commandes en cours, les dates, le nombre de jours
+          qui restent, vos achats et les derniers messages.
+        </li>
+      </ol>
+      <h3>Commander, changer ou annuler</h3>
+      <ol>
+        <li>Cliquez sur « Commander ». Le bouton existe seulement si la commande est ouverte.</li>
+        <li>
+          Écrivez une quantité pour chaque produit voulu. Certains produits se commandent par
+          fraction, par exemple 0,5. La page l'indique.
+        </li>
+        <li>Vérifiez le total, puis cliquez sur « Enregistrer mes achats ».</li>
+        <li>
+          Si un produit n'est plus disponible en quantité suffisante, la page dit la quantité que
+          vous gardez. Le premier qui commande est servi en premier.
+        </li>
+        <li>
+          Vous pouvez changer vos quantités tant que la commande est ouverte. Pour annuler un achat,
+          effacez sa quantité, puis enregistrez.
+        </li>
+      </ol>
+      <h3>Revoir ses achats</h3>
+      <p>
+        Quand la commande est gelée, cliquez sur « Voir la commande ». Un tableau montre vos achats
+        et leur montant.
+      </p>
     </section>
 
     <section v-if="parityEnabled" id="commandes" aria-labelledby="commandes-titre">

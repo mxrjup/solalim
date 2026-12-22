@@ -135,6 +135,16 @@ export const routes: RouteRecordRaw[] = [
     meta: { title: 'Gérer une commande', parity: true, permission: 'dashboard' },
   },
   {
+    path: '/mes-commandes',
+    component: () => import('../modules/delivery/views/PageMyOrders.vue'),
+    meta: { title: 'Mes commandes', parity: true, permission: 'session' },
+  },
+  {
+    path: '/commandes/:id(\\d+)/achats',
+    component: () => import('../modules/delivery/views/PagePurchase.vue'),
+    meta: { title: 'Commander', parity: true, permission: 'session' },
+  },
+  {
     path: '/commandes/:id(\\d+)/produits',
     component: () => import('../modules/delivery/views/PageProducts.vue'),
     meta: { title: 'Produits de la commande', parity: true, permission: 'dashboard' },
