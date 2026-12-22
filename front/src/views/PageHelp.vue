@@ -426,6 +426,10 @@
         <li>L'image est coupée en carré et réduite avant l'envoi.</li>
         <li>« Monter » et « Descendre » changent l'ordre des produits.</li>
         <li>
+          Avant d'ouvrir la commande, cliquez sur « Prévisualiser la commande » dans la page de la
+          commande. Vous voyez les produits comme les acheteurs les verront.
+        </li>
+        <li>
           « Modifier » ouvre le produit dans le formulaire, sous la liste. « Supprimer » demande de
           confirmer.
         </li>
@@ -447,6 +451,17 @@
           sous le tableau, puis enregistrez. Une quantité effacée retire l'achat.
         </li>
         <li>Les quotas s'appliquent. Une commande gelée ou terminée ne se modifie plus.</li>
+      </ol>
+      <h3>Voir le récapitulatif d'une commande</h3>
+      <ol>
+        <li>Dans « Achats des membres », cliquez sur « Voir le récapitulatif ».</li>
+        <li>
+          Le premier tableau donne, par produit, la quantité, le nombre de cartons à commander, le
+          poids et le montant. Le second donne les produits, le poids et le montant de chaque
+          acheteur.
+        </li>
+        <li>Si le réseau a des sous-groupes, choisissez-en un pour voir ses totaux seulement.</li>
+        <li>Cochez la case pour voir aussi les produits et les acheteurs sans achat.</li>
       </ol>
       <h3>Changer l'état d'une commande</h3>
       <ul>
