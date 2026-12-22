@@ -11,6 +11,7 @@
   import { memberApi } from '@/modules/network/services/member.api'
   import { networkApi } from '@/modules/network/services/network.api'
   import type { NetworkResponseDto } from '@/modules/network/types/NetworkResponseDto'
+  import { producerApi } from '@/modules/producer/services/producer.api'
   import { managesNetwork, mayChangeDelivery } from '../rights'
   import { deliveryApi } from '../services/delivery.api'
   import {
@@ -49,6 +50,8 @@
   const failure = ref('')
   const done = ref('')
   const confirmDialog = ref<HTMLDialogElement>()
+  // A new key makes the editor read the text again.
+  const editorKey = ref(0)
   const stateTitle = ref<HTMLElement>()
   const deleteButton = ref<{ $el: HTMLElement }>()
 
@@ -139,6 +142,33 @@
     try {
       await store()
       done.value = 'Commande enregistrée.'
+    } finally {
+      isBusy = false
+    }
+  }
+
+  /** P6: the text of the producer's profile is the usual description. Added after the one already typed, never in its place. */
+  async function addProfileText() {
+    if (isBusy) {
+      failure.value = BUSY
+      return
+    }
+    done.value = ''
+    failure.value = ''
+    isBusy = true
+    try {
+      const { description } = await producerApi.get(form.producerId!)
+      if (description) {
+        form.description += description
+        editorKey.value++
+      }
+      done.value = description
+        ? 'Texte de la fiche ajouté à la description. Il reste à enregistrer.'
+        : "La fiche de ce producteur n'a pas encore de texte."
+    } catch (e) {
+      failure.value = apiErrorMessage(e, 'Impossible de lire la fiche du producteur. Réessayez.', {
+        404: "La fiche de ce producteur n'est pas accessible.",
+      })
     } finally {
       isBusy = false
     }
@@ -276,7 +306,10 @@
           type="date"
         />
         <ElementForm v-model="form.distributionDate" title="Date de distribution" type="date" />
-        <RichTextEditor v-model="form.description" title="Description" />
+        <CustomButton v-if="form.producerId" variant="white" @click="addProfileText">
+          Ajouter le texte de la fiche du producteur
+        </CustomButton>
+        <RichTextEditor :key="editorKey" v-model="form.description" title="Description" />
       </BaseForm>
 
       <section v-else aria-labelledby="infos-titre" class="card">

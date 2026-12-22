@@ -9,12 +9,15 @@ import { axiosError, network } from '@/modules/network/__tests__/fixtures'
 import { memberApi } from '@/modules/network/services/member.api'
 import { networkApi } from '@/modules/network/services/network.api'
 import type { MemberDto } from '@/modules/network/types/MemberDto'
+import { producerApi } from '@/modules/producer/services/producer.api'
+import type { ProducerDto } from '@/modules/producer/types'
 import { deliveryApi } from '../services/delivery.api'
 import type { DeliveryDetailDto } from '../types'
 import PageDeliveryEdit from '../views/PageDeliveryEdit.vue'
 
 vi.mock('@/modules/network/services/network.api', () => ({ networkApi: { getOne: vi.fn() } }))
 vi.mock('@/modules/network/services/member.api', () => ({ memberApi: { list: vi.fn() } }))
+vi.mock('@/modules/producer/services/producer.api', () => ({ producerApi: { get: vi.fn() } }))
 vi.mock('../services/delivery.api', () => ({
   deliveryApi: { get: vi.fn(), update: vi.fn(), changeState: vi.fn(), remove: vi.fn() },
 }))
@@ -100,6 +103,32 @@ describe('PageDeliveryEdit', () => {
       description: '<p>Bio</p>',
     })
     expect(wrapper.find('.done').text()).toBe('Commande enregistrée.')
+  })
+
+  it("adds the text of the producer's profile after the description, and does not save it alone (P6)", async () => {
+    vi.mocked(producerApi.get).mockResolvedValue({ description: '<p>Verger</p>' } as ProducerDto)
+    vi.mocked(deliveryApi.update).mockResolvedValue(delivery())
+    const { wrapper } = await open()
+    await button(wrapper, 'Ajouter le texte de la fiche').trigger('click')
+    await flushPromises()
+    expect(producerApi.get).toHaveBeenCalledWith(1)
+    expect(wrapper.find('.rich-text-input').text()).toBe('BioVerger')
+    expect(wrapper.find('.done').text()).toContain('Il reste à enregistrer')
+    expect(deliveryApi.update).not.toHaveBeenCalled()
+    await wrapper.find('.base-form').trigger('submit')
+    await flushPromises()
+    expect(deliveryApi.update).toHaveBeenCalledWith(
+      5,
+      expect.objectContaining({ description: '<p>Bio</p><p>Verger</p>' }),
+    )
+
+    vi.mocked(producerApi.get).mockResolvedValue({ description: '' } as ProducerDto)
+    await button(wrapper, 'Ajouter le texte de la fiche').trigger('click')
+    await flushPromises()
+    expect(wrapper.find('.done').text()).toContain("n'a pas encore de texte")
+
+    await wrapper.find('#producteur').setValue(null)
+    expect(button(wrapper, 'Ajouter le texte de la fiche')).toBeUndefined()
   })
 
   it('lets a manager go to any state', async () => {

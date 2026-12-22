@@ -1,32 +1,48 @@
 <script setup lang="ts">
-  import { nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
+  import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
   // Leaflet loads with this page only (lazy route), not with the rest of the app (RGESN).
   import L from 'leaflet'
   import 'leaflet/dist/leaflet.css'
+  import { parityEnabled } from '@/config/features'
+  import { producerApi } from '@/modules/producer/services/producer.api'
+  import type { ProducerMapPointDto } from '@/modules/producer/types'
   import { mapApi } from '../services/map.api'
   import type { NetworkMapPointDto } from '../types/NetworkMapPointDto'
 
   const FRANCE: L.LatLngTuple = [46.6, 2.4]
   const points = ref<NetworkMapPointDto[]>([])
+  const producers = ref<ProducerMapPointDto[]>([])
   const status = ref('Chargement des réseaux…')
   const error = ref('')
   const container = ref<HTMLElement>()
   const isMapShown = ref(false)
+  const hasPoints = computed(() => points.value.length + producers.value.length > 0)
   let map: L.Map | undefined
 
   const place = (p: NetworkMapPointDto) =>
     p.commune ? `${p.commune.name}, ${p.commune.region.name}` : ''
 
+  const fullName = (p: ProducerMapPointDto) => `${p.firstName} ${p.lastName}`
+
   onMounted(async () => {
     try {
+      // Producers (V2) are an addition: without them the map of networks still works.
+      const located = parityEnabled ? producerApi.map().catch(() => null) : Promise.resolve([])
       points.value = await mapApi.points()
+      producers.value = (await located) ?? []
+      if ((await located) === null)
+        error.value = 'Les producteurs ne se chargent pas. Rechargez la page.'
     } catch {
       status.value = ''
       error.value = 'La carte ne se charge pas. Rechargez la page.'
       return
     }
     const n = points.value.length
-    status.value = n ? `${n} réseau${n > 1 ? 'x' : ''} sur la carte.` : 'Aucun réseau à afficher.'
+    const m = producers.value.length
+    status.value =
+      n || m
+        ? `${n} réseau${n > 1 ? 'x' : ''}${m ? ` et ${m} producteur${m > 1 ? 's' : ''}` : ''} sur la carte.`
+        : 'Aucun réseau à afficher.'
   })
 
   /** The tiles come from OpenStreetMap, a third-party service: the user turns it on (NumÉcoDiag 4.5). */
@@ -53,13 +69,18 @@
       L.circleMarker([p.latitude, p.longitude], { radius: 8, color: '#1f6f3f', weight: 2 })
         .bindPopup(`<a href="/network/${p.id}">${escape(p.name)}</a>`)
         .addTo(map)
+    // Smaller, and with another colour: the size tells them apart without the colour (RGAA 3.1).
+    for (const p of producers.value)
+      L.circleMarker([p.latitude, p.longitude], { radius: 4, color: '#8a3b00', weight: 2 })
+        .bindPopup(`<a href="/producteurs/${p.id}">${escape(fullName(p))}</a>, producteur`)
+        .addTo(map)
     // The button is gone: the focus goes to the map, usable with the keyboard (RGAA 12.8).
     container.value.focus()
   }
 
   onBeforeUnmount(() => map?.remove())
 
-  // A network name is user text: it must not become HTML in the popup.
+  // A name is user text: it must not become HTML in the popup.
   function escape(text: string) {
     const div = document.createElement('div')
     div.textContent = text
@@ -71,18 +92,21 @@
   <div class="content">
     <h1>Carte des réseaux</h1>
     <p>
-      La liste sous la carte donne les mêmes réseaux. Utilisez-la au clavier ou avec un lecteur
-      d'écran.
+      La liste sous la carte donne les mêmes {{ producers.length ? 'points' : 'réseaux' }}.
+      Utilisez-la au clavier ou avec un lecteur d'écran.
     </p>
     <p role="status">{{ status }}</p>
     <p v-if="error" role="alert" class="error">{{ error }}</p>
     <!-- The list below is the text alternative of the map: its points are not keyboard targets. -->
-    <p v-if="points.length && !isMapShown">
+    <p v-if="hasPoints && !isMapShown">
       La carte charge ses fonds de plan depuis OpenStreetMap, un service externe.
       <button type="button" class="show-map" @click="showMap">Afficher la carte</button>
     </p>
+    <p v-if="producers.length && isMapShown">
+      Grands cercles verts : les réseaux. Petits cercles bruns : les producteurs.
+    </p>
     <div
-      v-if="points.length && isMapShown"
+      v-if="hasPoints && isMapShown"
       ref="container"
       class="map"
       role="region"
@@ -95,6 +119,15 @@
         <li v-for="p in points" :key="p.id">
           <RouterLink :to="`/network/${p.id}`">{{ p.name }}</RouterLink>
           <span v-if="p.commune">, {{ place(p) }}</span>
+        </li>
+      </ul>
+    </section>
+    <section v-if="producers.length" aria-labelledby="producers-title">
+      <h2 id="producers-title">Liste des producteurs de la carte</h2>
+      <ul>
+        <li v-for="p in producers" :key="p.id">
+          <RouterLink :to="`/producteurs/${p.id}`">{{ fullName(p) }}</RouterLink>
+          <span v-if="p.networks.length">, {{ p.networks.map((n) => n.name).join(', ') }}</span>
         </li>
       </ul>
     </section>
