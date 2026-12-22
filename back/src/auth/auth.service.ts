@@ -219,16 +219,21 @@ export class AuthService {
     });
     const token = randomBytes(32).toString('base64url');
     const now = new Date();
-    await this.prisma.$transaction([
-      this.prisma.session.deleteMany({ where: { id: sessionId } }),
-      this.prisma.session.create({
+    await this.prisma.$transaction(async (tx) => {
+      // Two `stop` at once: only the one that really ends the session gets an admin session.
+      const { count } = await tx.session.deleteMany({
+        where: { id: sessionId },
+      });
+      if (!count)
+        throw coded(409, 'No support session', 'Conflict', 'NOT_IMPERSONATING');
+      await tx.session.create({
         data: {
           id: sha256(token),
           userId: row.id,
           expiresAt: new Date(now.getTime() + IDLE_MS),
         },
-      }),
-    ]);
+      });
+    });
     await this.journal.write('IMPERSONATION_ENDED', {
       authorId: row.id,
       targetType: 'User',
@@ -386,8 +391,12 @@ export class AuthService {
           temporaryPasswordExpiresAt: null,
         },
       }),
+      // Also the support sessions this account opened: they would otherwise outlive the password.
       this.prisma.session.deleteMany({
-        where: { userId: user.id, id: { not: sessionId } },
+        where: {
+          OR: [{ userId: user.id }, { impersonatorId: user.id }],
+          id: { not: sessionId },
+        },
       }),
     ]);
     await this.journal.write('PASSWORD_CHANGED', { authorId: user.id });

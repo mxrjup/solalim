@@ -57,9 +57,10 @@ interface JournalRow {
 type Where = Record<string, unknown>;
 type Json = Record<string, unknown>;
 
-/** Does the row fit a Prisma `where` (a value, or `lte`, `gte` or `not`)? */
+/** Does the row fit a Prisma `where` (a value, or `lte`, `gte` or `not`; `OR` is a list of wheres)? */
 function match(row: object, where: Where): boolean {
   return Object.entries(where).every(([key, want]) => {
+    if (key === 'OR') return (want as Where[]).some((w) => match(row, w));
     const value = (row as Json)[key];
     if (typeof want !== 'object' || want === null || want instanceof Date) {
       return value === want;
@@ -177,7 +178,9 @@ function fakePrisma() {
     },
     regionAdmin: { findMany: () => Promise.resolve(db.admins) },
     networkMembership: { findMany: () => Promise.resolve(db.memberships) },
-    $transaction: (calls: Promise<unknown>[]) => Promise.all(calls),
+    // A list of calls or a function that gets the same tables.
+    $transaction: (work: Promise<unknown>[] | ((tx: unknown) => unknown)) =>
+      Array.isArray(work) ? Promise.all(work) : work(prisma),
   };
   return prisma;
 }
@@ -989,6 +992,21 @@ describe('Authentication (HTTP)', () => {
         }),
       );
       await post('/auth/impersonate/stop', support()).expect(200);
+    });
+
+    it('ends the support sessions of an admin who changes their password', async () => {
+      prisma.db.users.push(admin(), target());
+      const mine = session();
+      const helping = support();
+      await post('/auth/password', mine)
+        .send({
+          currentPassword: PASSWORD,
+          newPassword: 'a brand new password',
+        })
+        .expect(204);
+      // The stolen cookie of the admin could otherwise get an admin session back with `stop`.
+      await post('/auth/impersonate/stop', helping).expect(401);
+      expect(prisma.db.sessions).toHaveLength(1);
     });
 
     it('has nothing to stop in a normal session', async () => {
