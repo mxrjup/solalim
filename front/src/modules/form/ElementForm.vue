@@ -5,7 +5,7 @@
   const props = withDefaults(
     defineProps<{
       title: string
-      type?: 'text' | 'email' | 'password' | 'file'
+      type?: 'text' | 'email' | 'password' | 'date' | 'file'
       obligatory?: boolean
       /** Accepted file types, for type="file". */
       accept?: string

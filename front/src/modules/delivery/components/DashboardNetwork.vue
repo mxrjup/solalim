@@ -1,5 +1,6 @@
 <script setup lang="ts">
   import { computed, onMounted, ref } from 'vue'
+  import { useRouter } from 'vue-router'
   import CustomButton from '@/modules/basic/CustomButton.vue'
   import { apiErrorMessage } from '@/config/axios'
   import { useAuthStore } from '@/modules/auth/store'
@@ -13,6 +14,7 @@
   const props = defineProps<{ network: NetworkResponseDto; pending: number | null }>()
 
   const auth = useAuthStore()
+  const router = useRouter()
   const deliveries = ref<DeliveryPageDto | null>(null)
   const failure = ref('')
   // A producer sees the network here too, without its management links.
@@ -38,6 +40,31 @@
     }
   }
   onMounted(load)
+
+  // G5, P2: one click creates an empty delivery, in preparation, then opens it.
+  // Not `disabled` on the button: the keyboard focus would be lost after a failure (RGAA 12.8).
+  let isCreating = false
+  const creationFailure = ref('')
+  async function create() {
+    if (isCreating) return
+    isCreating = true
+    creationFailure.value = ''
+    try {
+      const { id } = await deliveryApi.create(props.network.id)
+      // The order exists: a page that does not open must not invite to create a second one.
+      await router.push(`/commandes/${id}`).catch(async () => {
+        creationFailure.value = 'La commande est créée. Ouvrez-la dans la liste.'
+        await load()
+      })
+    } catch (e) {
+      creationFailure.value = apiErrorMessage(e, "La commande n'a pas pu être créée. Réessayez.", {
+        404: 'Ce réseau est masqué ou inactif : ses commandes ne sont pas accessibles.',
+        NETWORK_INACTIVE: 'Ce réseau est inactif : il ne peut pas avoir de nouvelle commande.',
+      })
+    } finally {
+      isCreating = false
+    }
+  }
 </script>
 
 <template>
@@ -72,7 +99,8 @@
       </p>
       <ul v-if="shown.length">
         <li v-for="d in shown" :key="d.id">
-          <strong>{{ d.name }}</strong> : {{ STATE_LABELS[d.state] }}
+          <RouterLink :to="`/commandes/${d.id}`">{{ d.name }}</RouterLink> :
+          {{ STATE_LABELS[d.state] }}
           <ul class="facts">
             <li v-if="d.freezeDate">Commander avant le {{ frenchDay(d.freezeDate) }}</li>
             <li v-if="d.distributionDate">Distribution le {{ frenchDay(d.distributionDate) }}</li>
@@ -85,6 +113,10 @@
         </li>
       </ul>
     </template>
+    <p v-if="creationFailure" role="alert" class="error">{{ creationFailure }}</p>
+    <CustomButton variant="white" class="create" @click="create">
+      Créer une commande<span class="visually-hidden"> pour {{ network.name }}</span>
+    </CustomButton>
 
     <h3>Actions</h3>
     <!-- The hidden name keeps each link clear out of its context (RGAA 6.1). -->
@@ -141,6 +173,10 @@
 
   li {
     margin-bottom: var(--space-2);
+  }
+
+  .create {
+    margin-block: var(--space-2);
   }
 
   .facts,

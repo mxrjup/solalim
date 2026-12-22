@@ -18,6 +18,7 @@
         <li v-if="parityEnabled">
           <a href="#administration">Voir ses réseaux en un coup d'œil</a>
         </li>
+        <li v-if="parityEnabled"><a href="#commandes">Gérer une commande</a></li>
         <li v-if="parityEnabled"><a href="#sous-groupes">Gérer les sous-groupes</a></li>
         <li v-if="parityEnabled"><a href="#candidatures">Répondre aux candidatures</a></li>
         <li v-if="parityEnabled"><a href="#membres">Gérer les membres d'un réseau</a></li>
@@ -294,8 +295,57 @@
           propres commandes.
         </li>
         <li>Un référent ou un admin voit aussi le nombre de candidatures en attente.</li>
+        <li>Cliquez sur le nom d'une commande pour la modifier ou changer son état.</li>
         <li>Sous « Actions », ouvrez le réseau, ses membres, ses sous-groupes ou son annuaire.</li>
       </ol>
+    </section>
+
+    <section v-if="parityEnabled" id="commandes" aria-labelledby="commandes-titre">
+      <h2 id="commandes-titre">Gérer une commande</h2>
+      <p>
+        Pour le référent du réseau, l'admin de sa région, l'admin national, et le producteur pour
+        ses propres commandes.
+      </p>
+      <h3>Créer une commande</h3>
+      <ol>
+        <li>Cliquez sur « Administration » en haut de l'écran (dans le menu sur téléphone).</li>
+        <li>
+          Sous le réseau, cliquez sur « Créer une commande ». La commande a le nom du mois, par
+          exemple « Janvier 2027 ». Elle est en préparation : les acheteurs ne la voient pas.
+        </li>
+        <li>
+          Changez le nom, les dates et la description, puis cliquez sur « Enregistrer ». Un
+          producteur est toujours le producteur de ses commandes. Un référent ou un admin peut
+          choisir un autre producteur.
+        </li>
+      </ol>
+      <h3>Changer l'état d'une commande</h3>
+      <ul>
+        <li><strong>En préparation</strong> : les acheteurs ne voient pas la commande.</li>
+        <li><strong>Ouverte</strong> : les acheteurs peuvent commander.</li>
+        <li>
+          <strong>Admins seulement</strong> : les acheteurs voient la commande, mais ne la changent
+          plus.
+        </li>
+        <li><strong>Gelée</strong> : personne ne change plus la commande.</li>
+        <li><strong>Terminée</strong> : la commande est finie.</li>
+      </ul>
+      <ol>
+        <li>Dans « Administration », cliquez sur le nom de la commande.</li>
+        <li>
+          Un référent ou un admin choisit un état, puis clique sur « Changer l'état ». Il peut
+          revenir à un état d'avant.
+        </li>
+        <li>
+          Un producteur avance d'un état à la fois : ouverte, gelée, terminée. Il ne peut pas
+          revenir en arrière. En cas d'erreur, il demande au référent du réseau.
+        </li>
+      </ol>
+      <h3>Supprimer une commande</h3>
+      <p>
+        En bas de la page de la commande, cliquez sur « Supprimer la commande », puis confirmez.
+        Cette action est définitive.
+      </p>
     </section>
 
     <section v-if="parityEnabled" id="sous-groupes" aria-labelledby="sous-groupes-titre">

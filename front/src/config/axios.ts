@@ -32,6 +32,9 @@ const FIELDS: Record<string, string> = {
   globalRole: 'Rôle global',
   regionIds: 'Régions',
   referentNetworkIds: 'Réseaux du référent',
+  producerId: 'Producteur',
+  freezeDate: 'Date de gel',
+  distributionDate: 'Date de distribution',
   title: 'Titre',
   body: 'Texte',
 }
@@ -77,6 +80,12 @@ const RULES: [RegExp, (f: string, n: string) => string][] = [
     (f) => `${f} : seul un admin régional a des régions.`,
   ],
   [/^(regionIds) must only contain existing regions$/, (f) => `${f} : région inconnue.`],
+  // Orders (ADR 0008).
+  [
+    /^(producerId) must be a producer of this network$/,
+    (f) => `${f} : cette personne n'est plus producteur du réseau.`,
+  ],
+  [/^(freezeDate|distributionDate) must /, (f) => `${f} : date invalide.`],
   [/^(referentNetworkIds) must only contain existing networks$/, (f) => `${f} : réseau inconnu.`],
 ]
 

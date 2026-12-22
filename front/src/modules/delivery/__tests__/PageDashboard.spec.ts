@@ -17,7 +17,9 @@ vi.mock('@/modules/network/services/network.api', () => ({ networkApi: { getMana
 vi.mock('@/modules/network/services/candidacyAnswer.api', () => ({
   candidacyAnswerApi: { pending: vi.fn() },
 }))
-vi.mock('../services/delivery.api', () => ({ deliveryApi: { list: vi.fn() } }))
+vi.mock('../services/delivery.api', () => ({
+  deliveryApi: { list: vi.fn(), create: vi.fn() },
+}))
 
 const delivery = (extra: Partial<DeliveryDto> = {}): DeliveryDto => ({
   id: 5,
@@ -91,6 +93,37 @@ describe('PageDashboard', () => {
     expect(candidacyAnswerApi.pending).not.toHaveBeenCalled()
     const links = wrapper.findAll('a').map((a) => a.attributes('href'))
     expect(links).toEqual(['/network/2', '/network/2/annuaire'])
+  })
+
+  it('creates an empty delivery and opens it (G5, P2)', async () => {
+    vi.mocked(networkApi.getManaged).mockResolvedValue(networks(2))
+    const inactive = axiosError(409)
+    Object.assign(inactive.response.data, { code: 'NETWORK_INACTIVE' })
+    vi.mocked(deliveryApi.create).mockRejectedValueOnce(inactive).mockResolvedValue(delivery())
+    const wrapper = await open()
+    const push = vi.spyOn(wrapper.vm.$router, 'push')
+
+    await wrapper.find('.create').trigger('click')
+    await flushPromises()
+    expect(wrapper.find('[role=alert]').text()).toContain('Ce réseau est inactif')
+    expect(push).not.toHaveBeenCalled()
+
+    await wrapper.find('.create').trigger('click')
+    await flushPromises()
+    expect(deliveryApi.create).toHaveBeenLastCalledWith(2)
+    expect(push).toHaveBeenCalledWith('/commandes/5')
+  })
+
+  it('does not say that the creation failed when only the page does not open', async () => {
+    vi.mocked(networkApi.getManaged).mockResolvedValue(networks(2))
+    vi.mocked(deliveryApi.create).mockResolvedValue(delivery())
+    const wrapper = await open()
+    vi.spyOn(wrapper.vm.$router, 'push').mockRejectedValue(new Error('chunk'))
+    const lists = vi.mocked(deliveryApi.list).mock.calls.length
+    await wrapper.find('.create').trigger('click')
+    await flushPromises()
+    expect(wrapper.find('[role=alert]').text()).toContain('La commande est créée.')
+    expect(deliveryApi.list).toHaveBeenCalledTimes(lists + 1)
   })
 
   it('shows a producer their own deliveries only (P1)', async () => {
