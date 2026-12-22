@@ -39,6 +39,7 @@ model Network {
   memberships      NetworkMembership[]
   subgroups        NetworkSubgroup[]
   deliveries       Delivery[]
+  messages         Message[]
 
   @@index([communeId])
 }
@@ -71,6 +72,7 @@ model User {
   memberships                NetworkMembership[]
   journalEntries             JournalEntry[]
   deliveries                 Delivery[]
+  messages                   Message[]
 }
 
 model Session {
@@ -201,6 +203,23 @@ model Delivery {
 
   @@index([networkId, state])
   @@index([producerId])
+}
+
+/// Message affiché avec les commandes ouvertes (ADR 0008, section 5). networkId NULL = message à tout le monde.
+model Message {
+  id        Int      @id @default(autoincrement())
+  networkId Int?
+  network   Network? @relation(fields: [networkId], references: [id], onDelete: Cascade)
+  /// NULL après l'effacement RGPD de l'auteur.
+  authorId  Int?
+  author    User?    @relation(fields: [authorId], references: [id], onDelete: SetNull)
+  title     String   @db.VarChar(100)
+  text      String   @db.VarChar(280)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([networkId, createdAt])
+  @@index([authorId])
 }
 
 /// Journal des actions. Aucune donnée personnelle dans details : une personne n'apparaît que dans
