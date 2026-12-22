@@ -163,8 +163,10 @@ export function apiErrorMessage(
   return STATUS_MESSAGES[status] ?? fallback
 }
 
-export function isNotFound(error: unknown): boolean {
-  return axios.isAxiosError(error) && error.response?.status === 404
-}
+const hasStatus = (error: unknown, status: number) =>
+  axios.isAxiosError(error) && error.response?.status === status
+
+export const isNotFound = (error: unknown) => hasStatus(error, 404)
+export const isForbidden = (error: unknown) => hasStatus(error, 403)
 
 export default api

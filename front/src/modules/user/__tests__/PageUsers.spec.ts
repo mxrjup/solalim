@@ -41,7 +41,7 @@ describe('PageUsers', () => {
     const wrapper = mount(PageUsers, { global: { plugins: [router] } })
     await flushPromises()
 
-    expect(wrapper.find('[role=status]').text()).toBe('13 comptes, page 1')
+    expect(wrapper.find('[role=status]').text()).toBe('13 comptes')
     const rows = wrapper.findAll('tbody tr').map((r) => r.findAll('th, td').map((c) => c.text()))
     expect(rows).toEqual([
       ['Ana Martin', 'a@example.org', 'Référent', 'Réseau 3', 'Actif'],

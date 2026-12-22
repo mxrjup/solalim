@@ -119,6 +119,33 @@ describe('PageSummary (G11)', () => {
     expect(wrapper.findAll('option')).toHaveLength(2)
   })
 
+  it('drops the late answer of the subgroup chosen before', async () => {
+    const { wrapper } = await open()
+    let late!: (value: PurchaseSummaryDto) => void
+    vi.mocked(purchaseApi.summary).mockReturnValueOnce(new Promise((r) => (late = r)))
+    await wrapper.find('select').setValue(30)
+    await wrapper.find('select').setValue('')
+    await flushPromises()
+    late({ ...summary, totals: { weightKg: '1.000', amountCents: 100 } })
+    await flushPromises()
+    expect(wrapper.find('[role=status]').text()).toBe('Total : 18,75 €, 3,75 kg')
+  })
+
+  it('gives the files with the choices of the screen', async () => {
+    const { wrapper } = await open()
+    const links = () => wrapper.findAll('.files a').map((a) => a.attributes('href'))
+    const base = '/delivery/5/purchase'
+    expect(links()).toEqual([
+      expect.stringMatching(new RegExp(`${base}/summary\\.xlsx$`)),
+      expect.stringMatching(new RegExp(`${base}/summary\\.pdf$`)),
+      expect.stringMatching(new RegExp(`${base}/cards\\.pdf$`)),
+    ])
+    await wrapper.find('#vides').setValue(true)
+    await wrapper.find('select').setValue(30)
+    await flushPromises()
+    expect(links()[2]).toContain(`${base}/cards.pdf?subgroupId=30&empty=true`)
+  })
+
   it('says when nothing is ordered, and which weight is unknown', async () => {
     const nothing = { products: [], buyers: [], totals: { weightKg: '0.000', amountCents: 0 } }
     vi.mocked(purchaseApi.summary).mockResolvedValueOnce(nothing)

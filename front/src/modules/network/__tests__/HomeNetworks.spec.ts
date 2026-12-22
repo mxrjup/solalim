@@ -30,6 +30,8 @@ async function openHome() {
     global: { stubs: { RouterLink: RouterLinkStub } },
     attachTo: document.body,
   })
+  // The networks are in their own chunk.
+  await vi.dynamicImportSettled()
   await flushPromises()
   return wrapper
 }
@@ -82,6 +84,21 @@ describe('Logged-in home page (C1)', () => {
     expect(wrapper.find('h2').text()).toBe('Texte du CIVAM')
   })
 
+  it('says which networks are hidden or inactive', async () => {
+    useAuthStore().user = user('NATIONAL_ADMIN')
+    vi.mocked(networkApi.getPage).mockResolvedValue({
+      items: [network(7), { ...network(8), visible: false }, { ...network(9), active: false }],
+      total: 3,
+      pageSize: 10,
+    })
+    const rows = (await openHome()).findAll('section')[1]!.findAll('li')
+    expect(rows.map((li) => li.find('strong').exists() && li.find('strong').text())).toEqual([
+      false,
+      'Réseau masqué',
+      'Réseau inactif',
+    ])
+  })
+
   it('offers no order page to someone who is only a candidate', async () => {
     useAuthStore().user = user('NONE', [{ networkId: 3, roles: ['CANDIDATE'] }])
     vi.mocked(networkApi.getPage).mockResolvedValue({ items: [], total: 0, pageSize: 10 })
@@ -105,6 +122,7 @@ describe('Logged-in home page (C1)', () => {
     expect(document.activeElement?.id).toBe('autres-reseaux')
     await flushPromises()
     expect(networkApi.getPage).toHaveBeenLastCalledWith(2)
+    expect(wrapper.find('nav [aria-live=polite]').text()).toBe('Page 2')
     expect(wrapper.text()).toContain('Réseau 8')
   })
 

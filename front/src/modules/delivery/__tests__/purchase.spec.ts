@@ -278,6 +278,29 @@ describe('PageMyOrders', () => {
     expect(wrapper.find('.card').text()).not.toContain('Message 1')
   })
 
+  it.each([
+    ['BUYER', 4, false],
+    ['REGULATOR', null, false],
+    ['REGULATOR', 4, true],
+    ['REFERENT', null, true],
+  ] as const)(
+    'links a %s of the subgroup %s to the purchases of the members: %s',
+    async (role, subgroupId, links) => {
+      const me = user('NONE', [{ networkId: 2, roles: [role] }])
+      me.memberships[0]!.subgroupId = subgroupId
+      useAuthStore().user = me
+      vi.mocked(deliveryApi.list).mockResolvedValue({
+        items: [{ ...delivery([]), purchaseCount: 0 }],
+        total: 1,
+        pageSize: 10,
+      })
+      vi.mocked(messageApi.list).mockResolvedValue([])
+      const wrapper = mount(PageMyOrders, { global })
+      await flushPromises()
+      expect(wrapper.text().includes('Achats des membres')).toBe(links)
+    },
+  )
+
   it('keeps the deliveries when the messages do not load, and says it when I have no network', async () => {
     useAuthStore().user = user('NONE')
     vi.mocked(messageApi.list).mockRejectedValue(axiosError(500))

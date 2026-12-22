@@ -178,7 +178,7 @@ describe('PageProductImport (G6)', () => {
     const next = wrapper.findAll('button').find((b) => b.text() === 'Suivant')!
     void next.trigger('click')
     await click('Voir les produits')
-    expect(wrapper.text()).toContain('page 2')
+    expect(wrapper.text()).toContain('Page 2')
     await wrapper.findAll('option')[1]!.setValue()
     answer(delivery(4, { products }))
     await flushPromises()
