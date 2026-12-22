@@ -20,6 +20,9 @@ describe('apiErrorMessage', () => {
     expect(msg(400, 'The image must be a JPEG, PNG or WebP file')).toBe(
       "L'image doit être un fichier JPEG, PNG ou WebP.",
     )
+    expect(msg(400, ['title or text is too long once stored'])).toBe(
+      'Le titre ou le texte est trop long. Un émoji compte pour plusieurs caractères.',
+    )
     expect(msg(400, 'File is required')).toBe('Image : champ obligatoire.')
     expect(msg(400, 'property constructor should not exist')).toBe('constructor : champ non prévu.')
   })

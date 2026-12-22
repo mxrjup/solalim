@@ -90,6 +90,16 @@ export const routes: RouteRecordRaw[] = [
     meta: { title: 'Annuaire du réseau', parity: true, permission: 'session' },
   },
   {
+    path: '/network/:id(\\d+)/messages',
+    component: () => import('../modules/message/views/PageMessages.vue'),
+    meta: { title: 'Messages du réseau', parity: true, permission: 'session' },
+  },
+  {
+    path: '/messages',
+    component: () => import('../modules/message/views/PageMessages.vue'),
+    meta: { title: 'Messages', parity: true, permission: 'session' },
+  },
+  {
     path: '/network/:id(\\d+)/archives',
     component: () => import('../modules/delivery/views/PageArchives.vue'),
     meta: { title: 'Archives des commandes', parity: true, permission: 'dashboard' },

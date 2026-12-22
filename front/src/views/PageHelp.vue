@@ -23,6 +23,7 @@
         <li v-if="parityEnabled"><a href="#candidatures">Répondre aux candidatures</a></li>
         <li v-if="parityEnabled"><a href="#membres">Gérer les membres d'un réseau</a></li>
         <li v-if="parityEnabled"><a href="#annuaire">Voir l'annuaire d'un réseau</a></li>
+        <li v-if="parityEnabled"><a href="#messages">Lire et écrire des messages</a></li>
         <li><a href="#comptes">Pour gérer les comptes</a></li>
         <li v-if="parityEnabled"><a href="#pages">Écrire les pages d'information</a></li>
         <li v-if="parityEnabled"><a href="#journal">Voir le journal des actions</a></li>
@@ -297,7 +298,10 @@
         </li>
         <li>Un référent ou un admin voit aussi le nombre de candidatures en attente.</li>
         <li>Cliquez sur le nom d'une commande pour la modifier ou changer son état.</li>
-        <li>Sous « Actions », ouvrez le réseau, ses membres, ses sous-groupes ou son annuaire.</li>
+        <li>
+          Sous « Actions », ouvrez le réseau, ses membres, ses sous-groupes, son annuaire ou ses
+          messages.
+        </li>
       </ol>
     </section>
 
@@ -442,6 +446,41 @@
         <li>Cliquez sur une adresse e-mail ou un numéro pour écrire ou appeler.</li>
         <li>Un candidat voit l'annuaire quand le réseau l'a accepté comme acheteur.</li>
       </ol>
+    </section>
+
+    <section v-if="parityEnabled" id="messages" aria-labelledby="messages-titre">
+      <h2 id="messages-titre">Lire et écrire des messages</h2>
+      <h3>Lire les messages</h3>
+      <ol>
+        <li>
+          Une fois connecté, cliquez sur « Messages » en haut de l'écran (dans le menu sur
+          téléphone).
+        </li>
+        <li>
+          Vous voyez les messages de vos réseaux et les messages à tout le monde, le plus récent
+          d'abord. Sous le titre, la page dit à qui est le message, et sa date.
+        </li>
+        <li>Un candidat voit les messages quand le réseau l'a accepté.</li>
+      </ol>
+      <h3>Écrire à un réseau</h3>
+      <p>Pour le référent du réseau, ses producteurs, l'admin de sa région et l'admin national.</p>
+      <ol>
+        <li>Ouvrez le réseau, puis cliquez sur « Messages ».</li>
+        <li>
+          Écrivez un titre (100 caractères au plus) et un texte court (280 caractères au plus), puis
+          cliquez sur « Publier ». Tous les membres du réseau voient le message.
+        </li>
+        <li>
+          Pour changer un message, cliquez sur « Modifier ». Pour l'enlever, cliquez sur « Supprimer
+          », puis sur « Supprimer définitivement ». Un producteur change seulement ses propres
+          messages.
+        </li>
+      </ol>
+      <h3>Écrire à tout le monde</h3>
+      <p>
+        Pour l'admin national seulement : écrivez le message sur la page « Messages ». Toutes les
+        personnes connectées le voient.
+      </p>
     </section>
 
     <section id="comptes" aria-labelledby="comptes-titre">

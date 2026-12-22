@@ -97,7 +97,12 @@ describe('PageDashboard', () => {
 
     expect(candidacyAnswerApi.pending).not.toHaveBeenCalled()
     const links = wrapper.findAll('a').map((a) => a.attributes('href'))
-    expect(links).toEqual(['/network/2', '/network/2/archives', '/network/2/annuaire'])
+    expect(links).toEqual([
+      '/network/2',
+      '/network/2/archives',
+      '/network/2/annuaire',
+      '/network/2/messages',
+    ])
   })
 
   it('creates an empty delivery and opens it (G5, P2)', async () => {
