@@ -196,6 +196,9 @@
         } catch (e) {
           // The product exists: sending the form again must change it, not create a second one.
           edited.value = saved
+          // As the back wrote them: else the next « Enregistrer » would see a change and erase the weight.
+          form.unit = saved.unit
+          form.unitWeight = decimal(saved.unitWeight)
           throw new Error(
             `Le produit est enregistré, mais pas son image. ${apiErrorMessage(e, 'Réessayez.', ERRORS)}`,
           )

@@ -177,13 +177,16 @@ describe('PageProducts', () => {
     const { wrapper, field, submit, names, pick } = await open()
     await field('Nom').setValue('Miel')
     await field('Prix').setValue('2')
-    await field('Unité').setValue('pot')
+    await field('Unité').setValue('0,5 kg')
     await pick()
     await submit()
     expect(wrapper.find('form [role=alert]').text()).toContain('mais pas son image')
     await submit()
     expect(productApi.create).toHaveBeenCalledTimes(1)
-    expect(productApi.update).toHaveBeenCalledWith(4, expect.anything())
+    // The weight the back read in the unit is not erased.
+    const sent = vi.mocked(productApi.update).mock.calls[0]!
+    expect(sent[0]).toBe(4)
+    expect(Object.keys(sent[1])).not.toContain('unitWeight')
     expect(names()).toHaveLength(4)
   })
 
