@@ -14,6 +14,8 @@ import type {
   PurchaseGridQueryDto,
   PurchaseRequestDto,
 } from './dto/purchase.dto';
+import type { PurchaseSummaryDto } from './dto/summary.dto';
+import { summarize } from './purchase-summary';
 import { fitQuantity } from './purchase-quota';
 import { ProductService } from './product.service';
 
@@ -155,6 +157,15 @@ export class PurchaseService {
         quantity: p.quantity.toFixed(3),
       })),
     };
+  }
+
+  /** G11: the totals of the grid the caller may read (same rights, same `subgroupId` filter). */
+  async summary(
+    user: AuthUser,
+    deliveryId: number,
+    query: PurchaseGridQueryDto,
+  ): Promise<PurchaseSummaryDto> {
+    return summarize(await this.grid(user, deliveryId, query));
   }
 
   /** `'all'` for a manager and the linked producer, else the subgroups the caller regulates; 403 for anyone else. */

@@ -707,6 +707,36 @@ describe('Purchase routes (HTTP, real guards)', () => {
       await call('get', '/delivery/5/purchase').expect(403);
     });
 
+    it('gives the totals of the grid on /summary, with the same rights (G11)', async () => {
+      is.referent = true;
+      prisma.networkMembership.findMany.mockResolvedValue([
+        { subgroupId: null, user: bea },
+      ]);
+      prisma.purchase.findMany.mockResolvedValue([]);
+      prisma.product.findMany.mockResolvedValue([]);
+      const res = await call('get', '/delivery/5/purchase/summary').expect(200);
+      expect(body(res)).toEqual({
+        products: [],
+        buyers: [
+          {
+            userId: 20,
+            firstName: 'Béa',
+            lastName: 'Arnaud',
+            subgroupId: null,
+            weightKg: '0.000',
+            amountCents: 0,
+            lines: [],
+          },
+        ],
+        totals: { weightKg: '0.000', amountCents: 0 },
+      });
+    });
+
+    it('answers 403 on /summary to a plain buyer (G11)', async () => {
+      is.memberships = [buyer];
+      await call('get', '/delivery/5/purchase/summary').expect(403);
+    });
+
     it('answers 400 for a subgroupId that is no number', async () => {
       is.referent = true;
       await call('get', '/delivery/5/purchase?subgroupId=abc').expect(400);
