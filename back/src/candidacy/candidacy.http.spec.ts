@@ -8,6 +8,7 @@ import { setupApp } from '../app.setup';
 import type { AuthRequest, AuthUser } from '../auth/auth.types';
 import { PermissionService } from '../auth/permission.service';
 import { WriteRightsGuard } from '../auth/write-rights.guard';
+import { MailService } from '../mail/mail.service';
 import { MemberService } from '../member/member.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { CandidacyController } from './candidacy.controller';
@@ -24,7 +25,7 @@ describe('Candidacy routes (HTTP, real guards)', () => {
       updateMany: jest.fn(),
     },
     commune: { count: jest.fn() },
-    user: { count: jest.fn() },
+    user: { count: jest.fn(), findUnique: jest.fn() },
     networkSubgroup: { count: jest.fn() },
     networkMembership: {
       count: jest.fn(),
@@ -36,6 +37,7 @@ describe('Candidacy routes (HTTP, real guards)', () => {
     journalEntry: { create: jest.fn() },
     $transaction: jest.fn(),
   };
+  const mail = { send: jest.fn(), link: (p: string) => `https://app.test${p}` };
   const at = new Date('2027-01-01T00:00:00Z');
   const row = (roles: object = {}) => ({
     id: 40,
@@ -60,6 +62,7 @@ describe('Candidacy routes (HTTP, real guards)', () => {
         MemberService,
         PermissionService,
         { provide: PrismaService, useValue: prisma },
+        { provide: MailService, useValue: mail },
         { provide: ConfigService, useValue: { get: () => parity } },
         {
           provide: APP_GUARD,
@@ -95,9 +98,17 @@ describe('Candidacy routes (HTTP, real guards)', () => {
       communeId: 9,
       autoValidate: false,
     });
-    prisma.network.findUnique.mockResolvedValue({ autoValidate: false });
+    prisma.network.findUnique.mockResolvedValue({
+      autoValidate: false,
+      name: 'Lac et montagne',
+    });
     prisma.commune.count.mockResolvedValue(0);
     prisma.user.count.mockResolvedValue(1);
+    prisma.user.findUnique.mockResolvedValue({
+      email: 'tom@example.org',
+      firstName: 'Tom',
+    });
+    mail.send.mockResolvedValue(true);
     prisma.networkSubgroup.count.mockResolvedValue(1);
     prisma.networkMembership.count.mockResolvedValue(0);
     prisma.networkMembership.findFirst.mockResolvedValue(null);
@@ -364,6 +375,30 @@ describe('Candidacy routes (HTTP, real guards)', () => {
       prisma.networkMembership.create.mockClear();
       await answer('NATIONAL_ADMIN', false).expect(204);
       expect(prisma.networkMembership.create).not.toHaveBeenCalled();
+    });
+
+    it('tells the candidate the answer by e-mail (C15), and answers even if the e-mail fails', async () => {
+      prisma.network.findUnique.mockResolvedValue({
+        autoValidate: false,
+        name: 'Lac et montagne',
+      });
+      prisma.networkMembership.findFirst.mockResolvedValue(
+        row({ userId: 12, isCandidate: true }),
+      );
+      await answer('NATIONAL_ADMIN', true).expect(204);
+      expect(mail.send).toHaveBeenCalledWith({
+        to: 'tom@example.org',
+        subject: 'Candidature acceptée',
+        text: expect.stringContaining(
+          'au réseau « Lac et montagne » est acceptée',
+        ) as string,
+      });
+      mail.send.mockClear();
+      mail.send.mockResolvedValue(false);
+      await answer('NATIONAL_ADMIN', false).expect(204);
+      expect(mail.send).toHaveBeenCalledWith(
+        expect.objectContaining({ subject: 'Candidature refusée' }),
+      );
     });
 
     it("refuses to answer one's own candidacy and a stopped account", async () => {

@@ -3,6 +3,7 @@ import type { Prisma } from '../../generated/prisma/client';
 import type { AuthUser } from '../auth/auth.types';
 import { PermissionService } from '../auth/permission.service';
 import { coded } from '../common/coded-error';
+import { MailService } from '../mail/mail.service';
 import { MemberService, membershipWriteError } from '../member/member.service';
 import { PrismaService } from '../prisma/prisma.service';
 import type {
@@ -19,6 +20,7 @@ export class CandidacyService {
     private readonly prisma: PrismaService,
     private readonly permissions: PermissionService,
     private readonly members: MemberService,
+    private readonly mail: MailService,
   ) {}
 
   /**
@@ -172,6 +174,39 @@ export class CandidacyService {
       (c) => !!c?.isCandidate,
       'No pending candidacy',
     );
+    await this.tellAnswer(networkId, userId, accept);
+  }
+
+  /** C15. The candidate learns the answer by e-mail. A failed e-mail never undoes the answer (the service does not throw). */
+  private async tellAnswer(
+    networkId: number,
+    userId: number,
+    accept: boolean,
+  ): Promise<void> {
+    const [user, network] = await Promise.all([
+      this.prisma.user.findUnique({
+        where: { id: userId },
+        select: { email: true, firstName: true },
+      }),
+      this.prisma.network.findUnique({
+        where: { id: networkId },
+        select: { name: true },
+      }),
+    ]);
+    if (!user || !network) return;
+    await this.mail.send({
+      to: user.email,
+      subject: accept ? 'Candidature acceptée' : 'Candidature refusée',
+      text: [
+        `Bonjour ${user.firstName},`,
+        '',
+        accept
+          ? `Votre candidature au réseau « ${network.name} » est acceptée. Vous pouvez maintenant commander.`
+          : `Votre candidature au réseau « ${network.name} » n'a pas été retenue.`,
+        '',
+        this.mail.link(`/network/${networkId}`),
+      ].join('\n'),
+    });
   }
 
   /** G3. Turns the automatic validation of the candidacies on or off. */

@@ -108,4 +108,22 @@ describe('validateEnv', () => {
       /MINIO_USE_SSL/,
     );
   });
+
+  it('keeps the e-mail optional, and asks for a sender once a server is set', () => {
+    const env = validateEnv({ ...valid, SMTP_HOST: '', SMTP_PORT: '' });
+    expect(env.SMTP_HOST).toBeUndefined();
+    expect(env.SMTP_PORT).toBe(587);
+    expect(env.MAIL_SUBJECT_PREFIX).toBe('[Circuits Courts Civam]');
+    expect(() =>
+      validateEnv({ ...valid, SMTP_HOST: 'smtp.example.org' }),
+    ).toThrow(/SMTP_FROM/);
+    const ok = validateEnv({
+      ...valid,
+      SMTP_HOST: 'smtp.example.org',
+      SMTP_FROM: 'noreply@example.org',
+      SMTP_PORT: '465',
+      SMTP_SECURE: 'true',
+    });
+    expect([ok.SMTP_PORT, ok.SMTP_SECURE]).toEqual([465, true]);
+  });
 });
