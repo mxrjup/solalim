@@ -128,6 +128,7 @@
           }}</a>
         </li>
       </ul>
+      <p>Si le téléchargement échoue, rechargez la page : elle dit pourquoi.</p>
       <h2 id="par-produit">Par produit</h2>
       <p v-if="!products.length">Aucun achat.</p>
       <!-- Focusable: a keyboard user can scroll the table. -->

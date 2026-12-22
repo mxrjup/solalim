@@ -117,6 +117,8 @@
       <p>
         <!-- `download`: the page stays open when the API refuses, instead of showing its raw answer. -->
         <a :href="crosstabApi.pdfUrl(id, shown)" download>Télécharger ce tableau (PDF)</a>
+        <br />
+        Si le téléchargement échoue, rechargez la page : elle dit pourquoi.
       </p>
       <p v-if="!table.buyers.length">Aucun achat dans ces commandes.</p>
       <!-- Focusable: a keyboard user can scroll the table. -->
