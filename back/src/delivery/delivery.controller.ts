@@ -18,6 +18,7 @@ import {
   type DeliveryDto,
   DeliveryListQueryDto,
   type DeliveryPageDto,
+  DeliveryCreateDto,
   DeliveryRequestDto,
   DeliveryStateDto,
 } from './dto/delivery.dto';
@@ -57,7 +58,7 @@ export class DeliveryController {
   create(
     @CurrentUser() user: AuthUser,
     @Param('id', PositiveIntPipe) id: number,
-    @Body() dto: DeliveryRequestDto,
+    @Body() dto: DeliveryCreateDto,
   ): Promise<DeliveryDto> {
     return this.deliveries.create(user, id, dto);
   }
