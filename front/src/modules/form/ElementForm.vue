@@ -32,9 +32,7 @@
 
 <template>
   <div class="form-element">
-    <label :for="inputId">
-      {{ title }}<span v-if="obligatory" aria-hidden="true"> *</span>
-    </label>
+    <label :for="inputId"> {{ title }}<span v-if="obligatory" aria-hidden="true"> *</span> </label>
     <input
       v-if="type === 'file'"
       :id="inputId"
