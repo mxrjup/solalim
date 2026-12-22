@@ -4,6 +4,7 @@ import { createPinia, setActivePinia } from 'pinia'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import { AxiosError, AxiosHeaders } from 'axios'
 import { networkApi } from '../services/network.api'
+import { candidacyAnswerApi } from '../services/candidacyAnswer.api'
 import { memberApi } from '../services/member.api'
 import { subgroupApi } from '../services/subgroup.api'
 import PageMembers from '../views/PageMembers.vue'
@@ -14,6 +15,9 @@ import { useAuthStore } from '@/modules/auth/store'
 import type { GlobalRole } from '@/modules/auth/types/AuthMeDto'
 
 vi.mock('../services/network.api', () => ({ networkApi: { getOne: vi.fn() } }))
+vi.mock('../services/candidacyAnswer.api', () => ({
+  candidacyAnswerApi: { setValidation: vi.fn() },
+}))
 vi.mock('../services/member.api', () => ({ memberApi: { list: vi.fn(), update: vi.fn() } }))
 vi.mock('../services/subgroup.api', () => ({ subgroupApi: { list: vi.fn() } }))
 
@@ -79,7 +83,7 @@ describe('PageMembers', () => {
     const { wrapper } = await mountPage()
 
     expect(memberApi.list).toHaveBeenCalledWith(2)
-    expect(wrapper.findAll('h2').map((h) => h.text())).toEqual([
+    expect(wrapper.findAll('li h2').map((h) => h.text())).toEqual([
       'Léa Blanc (compte arrêté)',
       'Léa Roux',
     ])
@@ -137,7 +141,7 @@ describe('PageMembers', () => {
 
     expect(memberApi.update).toHaveBeenCalledWith(2, 3, { isBuyer: false })
     expect(wrapper.get('[role=status]').text()).toBe("Léa Blanc n'est plus membre du réseau.")
-    expect(wrapper.find('h2').exists()).toBe(false)
+    expect(wrapper.find('li h2').exists()).toBe(false)
     expect(document.activeElement?.id).toBe('titre-membres')
   })
 
@@ -174,13 +178,35 @@ describe('PageMembers', () => {
     expect(wrapper.get('[role=alert]').text()).toBe(text)
   })
 
+  it('turns the automatic validation on, and keeps the old value after a failure (G3)', async () => {
+    vi.mocked(memberApi.list).mockResolvedValue([])
+    vi.mocked(candidacyAnswerApi.setValidation).mockResolvedValueOnce(undefined)
+    const { wrapper } = await mountPage()
+    const toggle = wrapper.findAll('button').find((b) => b.text().includes('validation'))!
+    await toggle.trigger('click')
+    await flushPromises()
+    expect(candidacyAnswerApi.setValidation).toHaveBeenCalledWith(2, true)
+    expect(wrapper.get('[role=status]').text()).toBe('Validation automatique activée.')
+    expect(toggle.text()).toBe('Désactiver la validation automatique')
+
+    vi.mocked(candidacyAnswerApi.setValidation).mockRejectedValueOnce(apiError(500))
+    await toggle.trigger('click')
+    await flushPromises()
+    expect(candidacyAnswerApi.setValidation).toHaveBeenLastCalledWith(2, false)
+    expect(wrapper.get('[role=alert]').text()).toContain('Réessayez')
+    expect(toggle.text()).toBe('Désactiver la validation automatique')
+  })
+
   it('offers to retry when the list cannot be read', async () => {
     vi.mocked(memberApi.list).mockRejectedValueOnce(apiError(500))
     vi.mocked(memberApi.list).mockResolvedValueOnce([])
     const { wrapper } = await mountPage()
 
     expect(wrapper.find('[role=alert]').exists()).toBe(true)
-    await wrapper.get('button').trigger('click')
+    await wrapper
+      .findAll('button')
+      .find((b) => b.text() === 'Réessayer')!
+      .trigger('click')
     await flushPromises()
     expect(wrapper.text()).toContain("Ce réseau n'a pas encore de membre.")
   })

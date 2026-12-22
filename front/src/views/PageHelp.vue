@@ -16,6 +16,7 @@
         <li><a href="#compte">Se connecter, changer son mot de passe</a></li>
         <li><a href="#gerer">Pour gérer les réseaux</a></li>
         <li v-if="parityEnabled"><a href="#sous-groupes">Gérer les sous-groupes</a></li>
+        <li v-if="parityEnabled"><a href="#candidatures">Répondre aux candidatures</a></li>
         <li v-if="parityEnabled"><a href="#membres">Gérer les membres d'un réseau</a></li>
         <li v-if="parityEnabled"><a href="#annuaire">Voir l'annuaire d'un réseau</a></li>
         <li><a href="#comptes">Pour gérer les comptes</a></li>
@@ -216,6 +217,29 @@
           Pour supprimer : cliquez sur « Supprimer », puis sur « Supprimer définitivement ». Un
           sous-groupe qui a encore des membres ne peut pas être supprimé : changez d'abord ses
           membres de sous-groupe.
+        </li>
+      </ol>
+    </section>
+
+    <section v-if="parityEnabled" id="candidatures" aria-labelledby="candidatures-titre">
+      <h2 id="candidatures-titre">Répondre aux candidatures</h2>
+      <p>Pour le référent du réseau, l'admin de sa région et l'admin national.</p>
+      <ol>
+        <li>Dans la liste des réseaux, cliquez sur « Candidatures en attente ».</li>
+        <li>
+          Vous voyez les candidatures de tous les réseaux que vous gérez, la plus ancienne d'abord.
+        </li>
+        <li>
+          Cliquez sur « Accepter » : la personne devient acheteur du réseau. Cliquez sur « Refuser »
+          : la candidature est fermée. La personne peut refaire une candidature. L'application
+          n'envoie pas encore d'e-mail : prévenez la personne.
+        </li>
+        <li>Vous ne pouvez pas répondre à votre propre candidature.</li>
+        <li>
+          Pour gagner du temps, ouvrez le réseau, cliquez sur « Membres », puis sur « Activer la
+          validation automatique ». Une personne déjà acheteur dans un autre réseau rejoint alors le
+          vôtre tout de suite. Les autres attendent votre réponse. Les candidatures déjà en attente
+          ne changent pas.
         </li>
       </ol>
     </section>
