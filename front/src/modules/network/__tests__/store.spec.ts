@@ -42,7 +42,20 @@ describe('useNetworkStore', () => {
 
       await store.fetchNetworks(1)
 
-      expect(mockedApi.getPage).toHaveBeenCalledWith(1, '76')
+      expect(mockedApi.getPage).toHaveBeenCalledWith(1, '76', undefined)
+    })
+
+    it('sends the trimmed search words, and nothing for a search of spaces', async () => {
+      mockedApi.getPage.mockResolvedValue({ items: [], total: 0, pageSize: 10 })
+      const store = useNetworkStore()
+
+      store.search = '  hérault '
+      await store.fetchNetworks(1)
+      expect(mockedApi.getPage).toHaveBeenLastCalledWith(1, undefined, 'hérault')
+
+      store.search = '   '
+      await store.fetchNetworks(1)
+      expect(mockedApi.getPage).toHaveBeenLastCalledWith(1, undefined, undefined)
     })
 
     it('keeps the answer of the last call when an older one comes late', async () => {
@@ -82,7 +95,7 @@ describe('useNetworkStore', () => {
 
       await store.fetchNetworks(2)
 
-      expect(mockedApi.getPage).toHaveBeenLastCalledWith(1, undefined)
+      expect(mockedApi.getPage).toHaveBeenLastCalledWith(1, undefined, undefined)
       expect(store.currentPage).toBe(1)
       expect(store.networks).toEqual([network(10)])
       expect(store.hasNextPage).toBe(false)

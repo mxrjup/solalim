@@ -14,6 +14,7 @@ export interface MembershipDto {
   networkId: number
   networkName: string
   roles: MembershipRole[]
+  subgroupId: number | null
   validFrom: string
 }
 

@@ -62,7 +62,7 @@ Deux niveaux.
 - **historisée** : une modification ferme la ligne en cours (`validUntil = maintenant`) et en crée une nouvelle. L'adhésion courante est celle dont `validUntil` est `NULL`. Une modification sans changement n'ouvre pas de nouvelle ligne ; retirer le dernier rôle ferme la ligne sans en rouvrir. Une contrainte unique partielle garantit au plus une ligne courante par utilisateur et réseau ;
 - `subgroupId` (facultatif) est ajouté avec les sous-groupes, à l'étape parité (P02). Le MVP n'utilise que `isReferent`.
 
-Le MVP crée des admins nationaux, des admins régionaux et des référents (R8). Les rôles acheteur, candidat, producteur et régulateur existent dans le modèle dès T11, mais aucune route ne les donne avant la parité : il n'y aura donc pas de migration cassante.
+Le MVP crée des admins nationaux, des admins régionaux et des référents (R8). Les rôles acheteur, candidat, producteur et régulateur existent dans le modèle dès T11, mais aucune route ne les donne avant la parité (P08, `PUT /network/:id/member/:userId`, ADR 0008) : il n'y aura donc pas de migration cassante.
 
 Alternatives pour le modèle : voir « Alternatives écartées ».
 
@@ -190,7 +190,7 @@ interface NetworkResponseDto {            // T22 : remplace `location` par la co
 
 | Route | Entrée | Succès | Erreurs |
 |---|---|---|---|
-| `GET /network/page/:page` | requête : `regionId` (facultatif), `scope=manage` (facultatif, réservé aux admins et référents : seulement les réseaux que l'appelant gère, cachés compris) | 200 `{ items: NetworkResponseDto[], total, pageSize }` ; sans `scope`, visiteurs et connectés voient les réseaux `visible` et `active`, plus leurs réseaux cachés si le garde lit une session | 400 `scope` ou `regionId` invalide ; 401 si `scope=manage` sans session ; un compte connecté sans aucun droit de gestion reçoit **200 avec une liste vide** (`total: 0`) |
+| `GET /network/page/:page` | requête : `regionId` (facultatif), `q` (facultatif, 100 caractères au plus : mots cherchés dans le nom, la description courte, la commune et le département, sans tenir compte des majuscules ni des accents ; chaque mot doit être trouvé ; `total` compte les réseaux trouvés), `scope=manage` (facultatif, réservé aux admins et référents : seulement les réseaux que l'appelant gère, cachés compris) | 200 `{ items: NetworkResponseDto[], total, pageSize }` ; sans `scope`, visiteurs et connectés voient les réseaux `visible` et `active`, plus leurs réseaux cachés si le garde lit une session | 400 `scope` ou `regionId` invalide ; 401 si `scope=manage` sans session ; un compte connecté sans aucun droit de gestion reçoit **200 avec une liste vide** (`total: 0`) |
 | `GET /network/:id` | | 200 `NetworkResponseDto` | 404 `Network not found` (inexistant, ou caché hors périmètre) |
 | `GET /network/map` (public, T28) | | 200 `{ id, name, commune, latitude, longitude }[]`, réseaux visibles et actifs avec position | |
 | `GET /network/options?q=&limit=20` (T20, T21) | | 200 `{ id, name, commune }[]` limités au périmètre de l'appelant, pour choisir les réseaux d'un référent | 401, 403 |

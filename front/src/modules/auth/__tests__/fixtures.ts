@@ -14,6 +14,7 @@ export function user(
     memberships: memberships.map((m) => ({
       ...m,
       networkName: `Réseau ${m.networkId}`,
+      subgroupId: null,
       validFrom: '2026-01-01T00:00:00.000Z',
     })),
     mustChangePassword: false,

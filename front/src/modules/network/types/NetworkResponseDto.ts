@@ -20,6 +20,8 @@ export interface NetworkResponseDto {
   longitude: number | null
   visible: boolean
   active: boolean
+  /** Automatic validation of the candidacies (P04, inventory G3). */
+  autoValidate: boolean
   createdAt: string
   updatedAt: string
   imageUrl: string

@@ -5,9 +5,9 @@ const URL = '/network'
 
 /** The FormData holds the fields of NetworkRequestDto (back) and the image in "file". */
 export const networkApi = {
-  /** `region`: INSEE code of a region; left out, every region. */
-  async getPage(page: number, region?: string): Promise<NetworkPageDto> {
-    const { data } = await api.get<NetworkPageDto>(`${URL}/page/${page}`, { params: { region } })
+  /** `region`: INSEE code of a region; left out, every region. `q`: words to find (T5); left out, no search. */
+  async getPage(page: number, region?: string, q?: string): Promise<NetworkPageDto> {
+    const { data } = await api.get<NetworkPageDto>(`${URL}/page/${page}`, { params: { region, q } })
     return data
   },
 

@@ -3,14 +3,20 @@
   import { useNetworkStore } from '../store'
   import NetworkElement from './NetworkElement.vue'
 
-  const { networks, isLoading, error } = storeToRefs(useNetworkStore())
+  const { networks, isLoading, error, search } = storeToRefs(useNetworkStore())
 </script>
 
 <template>
   <div class="network-list">
     <div v-if="isLoading">Chargement...</div>
     <div v-else-if="error" class="error" role="alert">{{ error }}</div>
-    <p v-else-if="networks.length === 0">Aucun réseau sur cette page.</p>
+    <p v-else-if="networks.length === 0">
+      {{
+        search.trim()
+          ? 'Aucun réseau ne correspond à la recherche.'
+          : 'Aucun réseau sur cette page.'
+      }}
+    </p>
     <ul v-else>
       <li v-for="network in networks" :key="network.id">
         <NetworkElement class="network-element" :network="network"></NetworkElement>

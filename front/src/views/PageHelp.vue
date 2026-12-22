@@ -15,6 +15,10 @@
         <li><a href="#tout-le-monde">Pour tout le monde</a></li>
         <li><a href="#compte">Se connecter, changer son mot de passe</a></li>
         <li><a href="#gerer">Pour gérer les réseaux</a></li>
+        <li v-if="parityEnabled"><a href="#sous-groupes">Gérer les sous-groupes</a></li>
+        <li v-if="parityEnabled"><a href="#candidatures">Répondre aux candidatures</a></li>
+        <li v-if="parityEnabled"><a href="#membres">Gérer les membres d'un réseau</a></li>
+        <li v-if="parityEnabled"><a href="#annuaire">Voir l'annuaire d'un réseau</a></li>
         <li><a href="#comptes">Pour gérer les comptes</a></li>
         <li v-if="parityEnabled"><a href="#journal">Voir le journal des actions</a></li>
         <li><a href="#roles">Qui peut faire quoi ?</a></li>
@@ -49,6 +53,12 @@
           Pour voir les réseaux d'une seule région, choisissez-la dans la liste « Région ». Pour
           revenir à tous les réseaux, choisissez « Toutes les régions ».
         </li>
+        <li v-if="parityEnabled">
+          Pour chercher un réseau, écrivez un ou plusieurs mots dans « Rechercher un réseau », puis
+          cliquez sur « Rechercher ». Les mots sont cherchés dans le nom, la description courte, la
+          commune et le département. Les majuscules et les accents ne comptent pas. Chaque mot doit
+          être trouvé. Pour revoir tous les réseaux, videz le champ et cliquez sur « Rechercher ».
+        </li>
         <li>Utilisez « Précédent » et « Suivant » pour changer de page.</li>
       </ol>
 
@@ -79,6 +89,29 @@
         </li>
         <li>Pour revenir, cliquez sur « Retour à la liste ».</li>
       </ol>
+
+      <template v-if="parityEnabled">
+        <h3>Rejoindre ou quitter un réseau</h3>
+        <ol>
+          <li>
+            Connectez-vous, puis ouvrez le réseau. La partie « Votre adhésion » dit votre statut.
+          </li>
+          <li>
+            Pour rejoindre le réseau, cliquez sur « Rejoindre le réseau ». Un responsable du réseau
+            répond à votre candidature. Certains réseaux acceptent tout de suite une personne déjà
+            membre d'un autre réseau.
+          </li>
+          <li>
+            Tant que la candidature est en attente, vous pouvez cliquer sur « Annuler ma candidature
+            ».
+          </li>
+          <li>
+            Pour quitter le réseau, cliquez sur « Quitter le réseau », puis sur « Confirmer le
+            départ ». Vous n'êtes alors plus acheteur ni régulateur. Un rôle de référent ou de
+            producteur reste : demandez à un responsable de le retirer.
+          </li>
+        </ol>
+      </template>
 
       <h3>Savoir comment le site limite son impact sur l'environnement</h3>
       <p>
@@ -185,6 +218,92 @@
         message s'affiche aussi sous le champ à corriger. Les champs marqués d'un astérisque (*)
         sont obligatoires.
       </p>
+    </section>
+
+    <section v-if="parityEnabled" id="sous-groupes" aria-labelledby="sous-groupes-titre">
+      <h2 id="sous-groupes-titre">Gérer les sous-groupes</h2>
+      <p>
+        Un sous-groupe est une partie d'un réseau, souvent un lieu de retrait. Il est facultatif.
+        Pour le référent du réseau, l'admin de sa région et l'admin national.
+      </p>
+      <ol>
+        <li>Ouvrez le réseau, puis cliquez sur « Sous-groupes ».</li>
+        <li>
+          Pour ajouter : tapez le nom (100 caractères au plus), puis cliquez sur « Ajouter ». Deux
+          sous-groupes d'un réseau ont des noms différents.
+        </li>
+        <li>
+          Pour renommer : cliquez sur « Renommer », changez le nom, puis cliquez sur « Enregistrer
+          ».
+        </li>
+        <li>
+          Pour supprimer : cliquez sur « Supprimer », puis sur « Supprimer définitivement ». Un
+          sous-groupe qui a encore des membres ne peut pas être supprimé : changez d'abord ses
+          membres de sous-groupe.
+        </li>
+      </ol>
+    </section>
+
+    <section v-if="parityEnabled" id="candidatures" aria-labelledby="candidatures-titre">
+      <h2 id="candidatures-titre">Répondre aux candidatures</h2>
+      <p>Pour le référent du réseau, l'admin de sa région et l'admin national.</p>
+      <ol>
+        <li>Dans la liste des réseaux, cliquez sur « Candidatures en attente ».</li>
+        <li>
+          Vous voyez les candidatures de tous les réseaux que vous gérez, la plus ancienne d'abord.
+        </li>
+        <li>
+          Cliquez sur « Accepter » : la personne devient acheteur du réseau. Cliquez sur « Refuser »
+          : la candidature est fermée. La personne peut refaire une candidature. L'application
+          n'envoie pas encore d'e-mail : prévenez la personne.
+        </li>
+        <li>Vous ne pouvez pas répondre à votre propre candidature.</li>
+        <li>
+          Pour gagner du temps, ouvrez le réseau, cliquez sur « Membres », puis sur « Activer la
+          validation automatique ». Une personne déjà acheteur dans un autre réseau rejoint alors le
+          vôtre tout de suite. Les autres attendent votre réponse. Les candidatures déjà en attente
+          ne changent pas.
+        </li>
+      </ol>
+    </section>
+
+    <section v-if="parityEnabled" id="membres" aria-labelledby="membres-titre">
+      <h2 id="membres-titre">Gérer les membres d'un réseau</h2>
+      <p>Pour le référent du réseau, l'admin de sa région et l'admin national.</p>
+      <ol>
+        <li>Ouvrez le réseau, puis cliquez sur « Membres ».</li>
+        <li>
+          Chaque membre a son nom, son e-mail et son téléphone. Cochez ses rôles : acheteur,
+          candidat, producteur, référent du réseau, régulateur du sous-groupe.
+        </li>
+        <li>Choisissez son sous-groupe. Un régulateur doit avoir un sous-groupe.</li>
+        <li>
+          Cliquez sur le bouton « Enregistrer » de ce membre. Chaque changement va dans le journal.
+        </li>
+        <li>Un membre sans aucun rôle quitte le réseau : il n'est plus dans la liste.</li>
+        <li>
+          Vous ne pouvez pas changer vous-même votre rôle acheteur ou candidat. Seul l'admin
+          national change un compte arrêté ou un compte admin.
+        </li>
+      </ol>
+    </section>
+
+    <section v-if="parityEnabled" id="annuaire" aria-labelledby="annuaire-titre">
+      <h2 id="annuaire-titre">Voir l'annuaire d'un réseau</h2>
+      <p>Pour les membres du réseau et pour ceux qui le gèrent.</p>
+      <ol>
+        <li>Ouvrez le réseau, puis cliquez sur « Annuaire ».</li>
+        <li>
+          Un membre voit les référents et les producteurs du réseau, et les régulateurs de son
+          sous-groupe. Il ne voit pas les autres acheteurs.
+        </li>
+        <li>
+          Le référent, l'admin de la région et l'admin national voient tous les membres. Ils peuvent
+          choisir un sous-groupe, puis cliquer sur « Afficher ».
+        </li>
+        <li>Cliquez sur une adresse e-mail ou un numéro pour écrire ou appeler.</li>
+        <li>Un candidat voit l'annuaire quand le réseau l'a accepté comme acheteur.</li>
+      </ol>
     </section>
 
     <section id="comptes" aria-labelledby="comptes-titre">
