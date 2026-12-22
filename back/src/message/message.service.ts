@@ -34,6 +34,11 @@ const toDto = (row: Row): MessageDto => ({
   updatedAt: row.updatedAt.toISOString(),
 });
 
+/** A candidate alone (no role yet) is not a member (ADR 0008, section 8): no reading. */
+const READER = {
+  OR: [{ isBuyer: true }, { isRegulator: true }, { isProducer: true }],
+};
+
 /** Messages of a network, or to everybody (ADR 0008, section 5). */
 @Injectable()
 export class MessageService {
@@ -53,8 +58,16 @@ export class MessageService {
         OR: [
           { networkId: null },
           {
+            // A hidden or inactive network outside the perimeter answers nothing, as with `networkId`.
             network: {
-              memberships: { some: { userId: user.id, validUntil: null } },
+              AND: [
+                this.permissions.networkScope(user),
+                {
+                  memberships: {
+                    some: { userId: user.id, validUntil: null, ...READER },
+                  },
+                },
+              ],
             },
           },
         ],
@@ -140,7 +153,7 @@ export class MessageService {
           userId: user.id,
           networkId,
           validUntil: null,
-          ...(producer && { isProducer: true }),
+          ...(producer ? { isProducer: true } : READER),
         },
       })) > 0
     );

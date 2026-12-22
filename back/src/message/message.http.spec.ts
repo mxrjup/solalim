@@ -346,8 +346,37 @@ describe('Message routes (HTTP, real guards)', () => {
             OR: [
               { networkId: null },
               {
+                // The hidden networks stay out, as with `networkId` (404).
                 network: {
-                  memberships: { some: { userId: 7, validUntil: null } },
+                  AND: [
+                    {
+                      OR: [
+                        { visible: true, active: true },
+                        {
+                          memberships: {
+                            some: {
+                              userId: 7,
+                              validUntil: null,
+                              OR: [{ isReferent: true }, { isProducer: true }],
+                            },
+                          },
+                        },
+                      ],
+                    },
+                    {
+                      memberships: {
+                        some: {
+                          userId: 7,
+                          validUntil: null,
+                          OR: [
+                            { isBuyer: true },
+                            { isRegulator: true },
+                            { isProducer: true },
+                          ],
+                        },
+                      },
+                    },
+                  ],
                 },
               },
             ],
@@ -366,6 +395,15 @@ describe('Message routes (HTTP, real guards)', () => {
           where: { OR: [{ networkId: null }, { networkId: 2 }] },
         }),
       );
+      // A candidate alone is not a member: the count asks for a reading role.
+      expect(prisma.networkMembership.count).toHaveBeenLastCalledWith({
+        where: {
+          userId: 7,
+          networkId: 2,
+          validUntil: null,
+          OR: [{ isBuyer: true }, { isRegulator: true }, { isProducer: true }],
+        },
+      });
       is.member = false;
       await call('get', '/message?networkId=2').expect(403);
       await call('get', '/message?networkId=2', 'NATIONAL_ADMIN').expect(200);
