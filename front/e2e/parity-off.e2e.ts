@@ -4,6 +4,8 @@ import { openAsNationalAdmin } from './helpers'
 // The MVP as delivered: FEATURE_PARITE and VITE_FEATURE_PARITE are false. Runs only with
 // E2E_PARITY=false (see playwright.config.ts and the e2e job of ci.yml, issue #392).
 
+test.slow()
+
 // A sample of parity pages (router.ts, meta.parity). Without the flag they are not registered:
 // the address falls back to the home page.
 const PARITY_PAGES = [
@@ -25,7 +27,8 @@ const PARITY_PAGES = [
   '/network/1/achats',
 ]
 
-// Routes of back/src/**/*.controller.ts under @Parity(): 404, as if they did not exist.
+// A sample of the routes under @Parity() (back/src/**/*.controller.ts): 404, as if they did not exist.
+// The guard sits on the controller class, so a sample proves the mechanism.
 const PARITY_PUBLIC_GET = ['/api/page', '/api/page/accueil', '/api/producer/map', '/api/producer/1']
 const PARITY_PUBLIC_POST = ['/api/auth/register', '/api/auth/password/forgot', '/api/auth/password/reset']
 const PARITY_SESSION_GET = [
@@ -40,6 +43,9 @@ const PARITY_SESSION_GET = [
   '/api/network/1/member',
   '/api/network/1/directory',
   '/api/network/1/subgroup',
+  '/api/network/1/crosstab',
+  '/api/delivery/1',
+  '/api/delivery/1/invoice-mail',
 ]
 
 // A link to a parity page: the path starts with one of these.
@@ -89,7 +95,7 @@ test('no parity link is shown, to a visitor or to the national admin', async ({
   const { items } = (await (await page.request.get('/api/network/page/1')).json()) as {
     items: { id: number }[]
   }
-  const pages = ['/', '/network', '/carte', '/connexion', `/network/${items[0]!.id}`]
+  const pages = ['/', '/network', '/carte', '/connexion', '/aide', `/network/${items[0]!.id}`]
   for (const path of pages) {
     await page.goto(path)
     await expect(page.locator('h1')).toBeVisible()
@@ -99,7 +105,10 @@ test('no parity link is shown, to a visitor or to the national admin', async ({
   // The session of the worker: the API allows 5 logins per account in 15 minutes (ADR 0006).
   await context.clearCookies()
   await openAsNationalAdmin(page)
-  for (const path of ['/', '/network', `/network/${items[0]!.id}`, '/comptes']) {
+  const { items: users } = (await (await page.request.get('/api/user/page/1')).json()) as {
+    items: { id: number }[]
+  }
+  for (const path of ['/', '/network', `/network/${items[0]!.id}`, '/comptes', `/comptes/${users[0]!.id}`]) {
     await page.goto(path)
     await expect(page.locator('h1')).toBeVisible()
     expect(await parityLinks(), `national admin on ${path}`).toEqual([])
