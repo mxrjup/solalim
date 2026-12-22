@@ -3,6 +3,8 @@ import type { PurchaseSummaryDto } from './dto/summary.dto';
 
 const MARGIN = 40;
 const LINE = 16;
+const CARD_LINES = 40;
+// pdfkit cuts the text with « … » only when it has a height: 14 pt is one line, never two.
 
 /** 1250 → « 12,50 € ». */
 export const money = (cents: number): string =>
@@ -41,6 +43,7 @@ function table(
         width: widths[i],
         align: i === 0 ? 'left' : 'right',
         lineBreak: false,
+        height: 14,
         ellipsis: true,
       });
       x += widths[i];
@@ -116,50 +119,67 @@ export function cardsPdf(
   const width = 595.28 - 2 * MARGIN;
   return render((doc) => {
     const buyers = summary.buyers.filter((b) => b.lines.length > 0);
-    buyers.forEach((b) => {
-      const height = (b.lines.length + 3) * LINE + 12;
+    // A card holds 40 lines at most (it must fit on a page): a longer purchase goes on a second card.
+    const cards = buyers.flatMap((b) => {
+      const parts = Math.max(1, Math.ceil(b.lines.length / CARD_LINES));
+      return Array.from({ length: parts }, (_, i) => ({
+        b,
+        lines: b.lines.slice(i * CARD_LINES, (i + 1) * CARD_LINES),
+        title: `${b.firstName} ${b.lastName}${parts > 1 ? ` (${i + 1}/${parts})` : ''}`,
+        last: i === parts - 1,
+      }));
+    });
+    cards.forEach(({ b, lines, title, last }) => {
+      const height = (lines.length + (last ? 3 : 2)) * LINE + 12;
       if (doc.y + height > doc.page.height - MARGIN) doc.addPage();
       const top = doc.y;
       doc.rect(MARGIN, top, width, height).stroke();
       doc.font('Helvetica-Bold').fontSize(12);
-      doc.text(`${b.firstName} ${b.lastName}`, MARGIN + 8, top + 6, {
+      doc.text(title, MARGIN + 8, top + 6, {
         width: width - 16,
         lineBreak: false,
+        height: 14,
         ellipsis: true,
       });
       doc.font('Helvetica').fontSize(9).fillColor('#444444');
       doc.text(name, MARGIN + 8, top + 6 + LINE, {
         width: width - 16,
         lineBreak: false,
+        height: 14,
         ellipsis: true,
       });
       doc.fillColor('black').fontSize(10);
-      b.lines.forEach((l, i) => {
+      lines.forEach((l, i) => {
         const p = products.get(l.productId);
         const y = top + 6 + (i + 2) * LINE;
         doc.text(
           `${p?.name ?? ''} — ${decimal(l.quantity)} ${p?.unit ?? ''}`,
           MARGIN + 8,
           y,
-          { width: width - 100, lineBreak: false, ellipsis: true },
+          { width: width - 100, lineBreak: false, height: 14, ellipsis: true },
         );
         doc.text(money(l.amountCents), MARGIN + width - 90, y, {
           width: 82,
           align: 'right',
           lineBreak: false,
+          height: 14,
         });
       });
-      doc.font('Helvetica-Bold');
-      const y = top + 6 + (b.lines.length + 2) * LINE;
-      doc.text(`Total (${decimal(b.weightKg)} kg)`, MARGIN + 8, y, {
-        width: width - 100,
-        lineBreak: false,
-      });
-      doc.text(money(b.amountCents), MARGIN + width - 90, y, {
-        width: 82,
-        align: 'right',
-        lineBreak: false,
-      });
+      if (last) {
+        doc.font('Helvetica-Bold');
+        const y = top + 6 + (lines.length + 2) * LINE;
+        doc.text(`Total (${decimal(b.weightKg)} kg)`, MARGIN + 8, y, {
+          width: width - 100,
+          lineBreak: false,
+          height: 14,
+        });
+        doc.text(money(b.amountCents), MARGIN + width - 90, y, {
+          width: 82,
+          align: 'right',
+          lineBreak: false,
+          height: 14,
+        });
+      }
       doc.y = top + height + 10;
     });
     if (!buyers.length) doc.text('Aucun achat.', MARGIN, MARGIN);

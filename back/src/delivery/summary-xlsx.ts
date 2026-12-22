@@ -5,8 +5,14 @@ import type { PurchaseSummaryDto } from './dto/summary.dto';
 const escape = (text: string): string =>
   [...text]
     .filter((c) => {
-      const code = c.charCodeAt(0);
-      return code >= 32 || code === 9 || code === 10 || code === 13;
+      const code = c.codePointAt(0)!;
+      // Lone surrogates and U+FFFE, U+FFFF are forbidden too (a full pair is one character here).
+      return (
+        (code >= 32 || code === 9 || code === 10 || code === 13) &&
+        !(code >= 0xd800 && code <= 0xdfff) &&
+        code !== 0xfffe &&
+        code !== 0xffff
+      );
     })
     .join('')
     .replace(/&/g, '&amp;')
@@ -35,7 +41,7 @@ type Cell =
 const cellXml = (ref: string, cell: Cell | undefined): string => {
   if (!cell) return '';
   if ('text' in cell)
-    return `<c r="${ref}" t="inlineStr"><is><t>${escape(cell.text)}</t></is></c>`;
+    return `<c r="${ref}" t="inlineStr"><is><t xml:space="preserve">${escape(cell.text)}</t></is></c>`;
   const style = cell.style ? ` s="${cell.style}"` : '';
   if ('formula' in cell)
     return `<c r="${ref}"${style}><f>${escape(cell.formula)}</f><v>${cell.value}</v></c>`;

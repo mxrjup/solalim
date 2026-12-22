@@ -81,6 +81,17 @@ describe('summaryXlsx', () => {
     expect(xml).toContain('<f>SUM(I2:I2)</f><v>15</v>');
   });
 
+  it('drops the characters XML cannot hold, and keeps an emoji', () => {
+    const odd: PurchaseSummaryDto = {
+      ...summary,
+      products: [{ ...summary.products[0], name: 'A\uFFFEB\uD800C😀\u0001D' }],
+    };
+    const xml = strFromU8(
+      unzipSync(summaryXlsx('Odd', odd))['xl/worksheets/sheet1.xml'],
+    );
+    expect(xml).toContain('>ABC😀D</t>');
+  });
+
   it('writes plain values, without formula, when nobody bought anything', () => {
     const empty: PurchaseSummaryDto = {
       ...summary,
@@ -101,6 +112,23 @@ describe('PDF exports', () => {
       expect(pdf.subarray(0, 5).toString()).toBe('%PDF-');
       expect(pdf.length).toBeGreaterThan(500);
     }
+  });
+
+  it('puts a long purchase on several cards, none over a page', async () => {
+    const lines = Array.from({ length: 100 }, (_, i) => ({
+      productId: 1,
+      quantity: '1.000',
+      amountCents: 100 + i,
+    }));
+    const long: PurchaseSummaryDto = {
+      ...summary,
+      buyers: [{ ...summary.buyers[0], lines }],
+    };
+    const pdf = (await cardsPdf('Commande', long)).toString('latin1');
+    // 3 cards (40 + 40 + 20 lines), one per page or two.
+    expect((pdf.match(/\/Type \/Page\b/g) ?? []).length).toBeGreaterThanOrEqual(
+      3,
+    );
   });
 
   it('writes the euro with a comma', () => {
