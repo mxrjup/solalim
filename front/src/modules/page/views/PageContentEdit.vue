@@ -45,6 +45,9 @@
   })
 
   async function save() {
+    // An empty text would hide the default text of the home page, and publish a blank page.
+    const text = new DOMParser().parseFromString(body.value, 'text/html').body.textContent
+    if (!text?.trim()) throw new Error('Texte : champ obligatoire.')
     const target = slug ?? slugOf(title.value)
     if (!target) throw new Error('Titre : il doit contenir au moins une lettre ou un chiffre.')
     try {
@@ -97,7 +100,7 @@
 
     <BaseForm v-if="loaded" title="Contenu de la page" submit-label="Enregistrer" :action="save">
       <ElementForm v-model="title" title="Titre" obligatory />
-      <RichTextEditor v-model="body" title="Texte" />
+      <RichTextEditor v-model="body" title="Texte" obligatory />
     </BaseForm>
 
     <CustomButton

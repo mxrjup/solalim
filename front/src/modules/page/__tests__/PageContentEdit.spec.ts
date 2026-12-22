@@ -4,6 +4,7 @@ import { createMemoryHistory, createRouter } from 'vue-router'
 import { AxiosError, AxiosHeaders } from 'axios'
 import { pageApi } from '../services/page.api'
 import { slugOf } from '../slug'
+import RichTextEditor from '@/modules/form/RichTextEditor.vue'
 import PageContentEdit from '../views/PageContentEdit.vue'
 
 vi.mock('../services/page.api', () => ({
@@ -94,12 +95,13 @@ describe('PageContentEdit', () => {
     vi.mocked(pageApi.get).mockRejectedValue(httpError(404))
     const { wrapper, router } = await open('/nouvelle-page')
     await wrapper.find('input').setValue('Lancez votre réseau !')
+    wrapper.findComponent(RichTextEditor).vm.$emit('update:modelValue', '<p>Bio</p>')
     await wrapper.find('form').trigger('submit')
     await flushPromises()
 
     expect(pageApi.save).toHaveBeenCalledWith('lancez-votre-reseau', {
       title: 'Lancez votre réseau !',
-      body: '',
+      body: '<p>Bio</p>',
     })
     expect(router.currentRoute.value.path).toBe('/pages/lancez-votre-reseau')
   })
@@ -108,11 +110,45 @@ describe('PageContentEdit', () => {
     vi.mocked(pageApi.get).mockResolvedValue(legal)
     const { wrapper } = await open('/nouvelle-page')
     await wrapper.find('input').setValue('Mentions légales')
+    wrapper.findComponent(RichTextEditor).vm.$emit('update:modelValue', '<p>Bio</p>')
     await wrapper.find('form').trigger('submit')
     await flushPromises()
 
     expect(pageApi.save).not.toHaveBeenCalled()
     expect(wrapper.find('[role=alert]').text()).toContain('une page a déjà ce titre')
+  })
+
+  it.each(['', '<h2></h2><p> </p>'])('refuses an empty text (%s)', async (body) => {
+    vi.mocked(pageApi.get).mockRejectedValue(httpError(404))
+    const { wrapper } = await open('/pages/accueil/modifier')
+    wrapper.findComponent(RichTextEditor).vm.$emit('update:modelValue', body)
+    await wrapper.find('form').trigger('submit')
+    await flushPromises()
+
+    expect(pageApi.save).not.toHaveBeenCalled()
+    expect(wrapper.find('[role=alert]').text()).toBe('Texte : champ obligatoire.')
+    expect(wrapper.find('[role=textbox]').attributes('aria-invalid')).toBe('true')
+  })
+
+  it('writes a link with its address when no text is selected, and refuses a wrong one', async () => {
+    vi.mocked(pageApi.get).mockResolvedValue(legal)
+    const { wrapper } = await open('/pages/mentions-legales/modifier')
+    const click = (name: string) =>
+      wrapper
+        .findAll('button')
+        .find((b) => b.text() === name)!
+        .trigger('click')
+    await click('Lien')
+    await wrapper.findAll('input')[1]!.setValue('javascript:alert(1)')
+    await click('Appliquer le lien')
+    expect(wrapper.text()).toContain("Cette adresse n'est pas valide.")
+    expect(wrapper.find('[role=textbox] a').exists()).toBe(false)
+
+    await wrapper.findAll('input')[1]!.setValue('www.civam.org')
+    await click('Appliquer le lien')
+    const link = wrapper.find('[role=textbox] a')
+    expect(link.text()).toBe('www.civam.org')
+    expect(link.attributes('href')).toBe('https://www.civam.org')
   })
 
   it('links an error of the text to the text field', async () => {

@@ -6,7 +6,7 @@
   import { hrefOf, isKeptHref } from './href'
 
   // Rich text field (ADR 0008, section 9). Load it only from an editing page: Tiptap is heavy.
-  const props = defineProps<{ title: string }>()
+  const props = defineProps<{ title: string; obligatory?: boolean }>()
   const model = defineModel<string>({ default: '' })
 
   const id = useId()
@@ -38,6 +38,7 @@
         'aria-multiline': 'true',
         'aria-labelledby': `${id}-label`,
         'aria-describedby': describedBy.value,
+        ...(props.obligatory && { 'aria-required': 'true' }),
         ...(error.value && { 'aria-invalid': 'true' }),
         class: 'rich-text-input',
       }),
@@ -129,7 +130,9 @@
 
 <template>
   <div class="form-element">
-    <span :id="`${id}-label`" class="label" @click="editor?.commands.focus()">{{ title }}</span>
+    <span :id="`${id}-label`" class="label" @click="editor?.commands.focus()"
+      >{{ title }}<span v-if="obligatory" aria-hidden="true"> *</span></span
+    >
     <p :id="`${id}-help`" class="hint">
       20 000 caractères au plus, mise en forme comprise. Pour mettre en forme, sélectionnez du
       texte, puis cliquez sur un bouton.
