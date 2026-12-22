@@ -290,6 +290,38 @@ export class DeliveryService {
     );
   }
 
+  /**
+   * Archives (P20, G10): deletes the finished (state E) deliveries of a network that have no purchase.
+   * A manager: all of them. A producer: only their own. Anyone else: 404 if not a member, else 403.
+   */
+  async deleteEmpty(
+    user: AuthUser,
+    networkId: number,
+  ): Promise<{ deleted: number }> {
+    const ctx = await this.context(user, networkId);
+    if (!ctx.manager && !ctx.producer) {
+      if (!ctx.member) throw new NotFoundException('Network not found');
+      throw forbidden();
+    }
+    // shortcut: no purchase exists yet; P15 (#167) adds `purchases: { none: {} }` here and in `delete`.
+    const where: Prisma.DeliveryWhereInput = {
+      networkId,
+      state: 'TERMINATED',
+      ...(!ctx.manager && { producerId: user.id }),
+    };
+    return this.prisma.$transaction(async (tx) => {
+      const ids = (
+        await tx.delivery.findMany({ where, select: { id: true } })
+      ).map((row) => row.id);
+      // The same filter again: a delivery changed meanwhile is kept.
+      const { count } = await tx.delivery.deleteMany({
+        where: { AND: [where, { id: { in: ids } }] },
+      });
+      for (const id of ids) await this.log(tx, 'DELIVERY_DELETED', user, id);
+      return { deleted: count };
+    });
+  }
+
   /** The network if the caller may see it (404 otherwise), and what the caller is in it. */
   private async context(user: AuthUser, networkId: number): Promise<Context> {
     const network = await this.prisma.network.findFirst({
