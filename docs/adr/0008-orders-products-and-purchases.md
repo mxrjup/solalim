@@ -136,7 +136,7 @@ On garde `JournalEntry` de l'ADR 0005 §8 (aucune donnée personnelle dans `deta
 - Position : soit `plusCode`, soit `latitude` avec `longitude`, jamais les deux ; `null` efface. Le Plus Code est un code complet de 8 ou 10 chiffres (`8FW4V75V+8Q`) ; le centre de la zone est écrit. Pas de code court (il faut un lieu de référence) ni d'11e chiffre (shortcut).
 - Effacement RGPD d'un compte : la fiche part en cascade, mais l'objet MinIO de l'image reste (shortcut : à supprimer avec la purge des images orphelines, avant l'allumage de la parité).
 - Description par défaut des commandes (P6) : le front lit la fiche et la propose ; l'API des commandes ne change pas.
-- Image : `POST /producer/:id/image`, mêmes règles que celle d'un produit (signature, 5 Mo, déjà réduite par le front). L'ancien objet est supprimé s'il n'est plus cité par un réseau ni par une fiche. Les images des produits sont comptées aussi (les deux `removeImage` regardent les produits).
+- Image : `POST /producer/:id/image`, mêmes règles que celle d'un produit (signature, 5 Mo, déjà réduite par le front). L'ancien objet est supprimé s'il n'est plus cité par un réseau ni par une fiche. Les `removeImage` du producteur et du produit comptent aussi les produits ; celui du réseau ne compte rien (aucune clé n'est partagée avec un réseau aujourd'hui).
 
 ## Contrat d'API
 

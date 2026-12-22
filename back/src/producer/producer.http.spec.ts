@@ -166,6 +166,21 @@ describe('Producer routes (HTTP, real guards)', () => {
       });
     });
 
+    it('gives the same map to a logged-in account', async () => {
+      await request(app.getHttpServer())
+        .get('/producer/map')
+        .set('x-role', 'NONE')
+        .set('x-id', '7')
+        .expect(200);
+      expect(firstArg(prisma.user.findMany)).toMatchObject({
+        where: {
+          memberships: {
+            some: { network: { visible: true, active: true } },
+          },
+        },
+      });
+    });
+
     it('gives a logged-in account the networks of its perimeter too', async () => {
       await request(app.getHttpServer())
         .get('/producer/9')
@@ -325,6 +340,7 @@ describe('Producer routes (HTTP, real guards)', () => {
         .mockResolvedValueOnce(0)
         .mockResolvedValueOnce(1);
       await put({ description: 'Bio' }).expect(200);
+      expect(prisma.networkMembership.count).toHaveBeenCalledTimes(2);
       expect(prisma.producerProfile.upsert).toHaveBeenCalled();
     });
 
