@@ -101,6 +101,16 @@ test('a buyer orders, is limited by the quota, cancels, then reads a frozen orde
   await page.getByLabel('Montrer aussi les produits et les acheteurs sans achat').check()
   await expect(byProduct.getByRole('row', { name: /^Pommes/ })).toBeVisible()
   await expectAccessible(page)
+  for (const [name, file] of [
+    ['Récapitulatif (Excel)', `commande-${id}-recapitulatif.xlsx`],
+    ['Récapitulatif (PDF)', `commande-${id}-recapitulatif.pdf`],
+    ['Cartes à imprimer', `commande-${id}-cartes.pdf`],
+  ]) {
+    const download = page.waitForEvent('download')
+    await page.getByRole('link', { name }).click()
+    expect((await download).suggestedFilename()).toBe(file)
+    expect(await (await download).failure()).toBeNull()
+  }
 
   await call('post', `/delivery/${id}/state`, { state: 'FROZEN' })
   await page.goto(`/commandes/${id}/achats`)

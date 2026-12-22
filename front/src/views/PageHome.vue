@@ -1,11 +1,17 @@
 <script setup lang="ts">
-  import { ref, watch } from 'vue'
+  import { defineAsyncComponent, h, ref, watch } from 'vue'
   import { parityEnabled } from '@/config/features'
   import { useAuthStore } from '@/modules/auth/store'
-  import HomeNetworks from '@/modules/network/components/HomeNetworks.vue'
   import RichText from '@/modules/basic/RichText.vue'
   import { pageApi } from '@/modules/page/services/page.api'
   import { HOME_SLUG, type PageDto } from '@/modules/page/types'
+
+  // Its own chunk: a visitor does not download it (RGESN).
+  const HomeNetworks = defineAsyncComponent({
+    loader: () => import('@/modules/network/components/HomeNetworks.vue'),
+    errorComponent: () =>
+      h('p', { role: 'alert' }, "Vos réseaux n'ont pas pu être chargés. Rechargez la page."),
+  })
 
   // Home text edited by a national admin (V1). Without one, or when the API fails: the text below.
   const text = ref<PageDto | null>(null)
