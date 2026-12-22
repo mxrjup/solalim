@@ -19,6 +19,8 @@ import { clearCookie, cookieName, readCookie, sessionCookie } from './cookie';
 import { CurrentUser } from './current-user.decorator';
 import { ChangePasswordDto } from './dto/change-password.dto';
 import { LoginDto } from './dto/login.dto';
+import { RegisterDto } from './dto/register.dto';
+import { Parity } from '../config/parity.guard';
 import { LoginThrottlerGuard } from './login-throttler.guard';
 import { AllowPasswordChange, Public } from './public.decorator';
 
@@ -51,6 +53,26 @@ export class AuthController {
         dto.password,
         readCookie(req.headers.cookie, this.cookie),
       ),
+    );
+    res.setHeader('Set-Cookie', sessionCookie(this.cookie, token, this.secure));
+    return me;
+  }
+
+  /** V4: parity route (P00), 5 tries per IP + address and 30 per IP in 15 minutes, like the login. */
+  @Public()
+  @Post('register')
+  @HttpCode(201)
+  @UseGuards(LoginThrottlerGuard)
+  // Last decorator = first guard: with the flag off, the answer is 404 and no try is counted.
+  @Parity()
+  @SkipThrottle({ account: true })
+  async register(
+    @Body() dto: RegisterDto,
+    @Req() req: AuthRequest,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<AuthMeDto> {
+    const { token, me } = await this.retryLater(res, () =>
+      this.auth.register(dto, readCookie(req.headers.cookie, this.cookie)),
     );
     res.setHeader('Set-Cookie', sessionCookie(this.cookie, token, this.secure));
     return me;

@@ -8,6 +8,9 @@ import {
 } from 'class-validator';
 import { given } from './create-user.dto';
 
+/** A phone number: at least 6 digits, with spaces, dots, dashes and brackets allowed. */
+export const PHONE = /^\+?(?:[ .()-]*\d){6,}[ .()-]*$/;
+
 const trim = ({ value }: { value: unknown }) =>
   typeof value === 'string' ? value.trim() : value;
 
@@ -35,7 +38,7 @@ export class UpdateAccountDto {
   @ValidateIf((_, value) => value !== undefined && value !== null)
   @IsString()
   @MaxLength(20)
-  @Matches(/^\+?(?:[ .()-]*\d){6,}[ .()-]*$/, {
+  @Matches(PHONE, {
     message: 'phone must be a phone number',
   })
   phone?: string | null;

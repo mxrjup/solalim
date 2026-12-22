@@ -7,6 +7,7 @@ import {
   IsInt,
   IsNotEmpty,
   IsString,
+  Matches,
   Max,
   MaxLength,
   Min,
@@ -28,6 +29,7 @@ export class CreateUserDto {
     typeof value === 'string' ? normalizeEmail(value) : value,
   )
   @IsEmail()
+  @Matches(/^\S+$/, { message: 'email must not contain spaces' }) // the database refuses them too
   @MaxLength(254)
   email: string;
 
