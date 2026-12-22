@@ -59,7 +59,7 @@ export class PermissionService {
   /**
    * The networks the account may see. Everyone: visible and active networks. Also, hidden or
    * inactive ones: all for a national admin, those of their regions for a regional admin, their
-   * own for a referent.
+   * own for a referent or a producer (a producer linked to a hidden network manages its orders, #325).
    */
   networkScope(user?: AuthUser): Prisma.NetworkWhereInput {
     if (user?.globalRole === 'NATIONAL_ADMIN') return {};
@@ -71,7 +71,11 @@ export class PermissionService {
     if (user)
       scope.push({
         memberships: {
-          some: { userId: user.id, isReferent: true, validUntil: null },
+          some: {
+            userId: user.id,
+            validUntil: null,
+            OR: [{ isReferent: true }, { isProducer: true }],
+          },
         },
       });
     return { OR: scope };
