@@ -25,11 +25,14 @@ test('a national admin writes a page and the home text, a visitor reads and find
     const text = page.getByRole('textbox', { name: 'Texte' })
     const tools = page.getByRole('group', { name: 'Mise en forme : Texte' })
     await text.click()
+    // The focus comes back to the text one frame after a click on a tool: wait for it before typing.
     await tools.getByRole('button', { name: 'Titre', exact: true }).click()
+    await expect(text).toBeFocused()
     await page.keyboard.type('Une partie')
     await page.keyboard.press('Enter')
     await page.keyboard.type('2026. mot-introuvable-ailleurs ')
     await tools.getByRole('button', { name: 'Gras' }).click()
+    await expect(text).toBeFocused()
     await expect(tools.getByRole('button', { name: 'Gras' })).toHaveAttribute(
       'aria-pressed',
       'true',
@@ -37,7 +40,9 @@ test('a national admin writes a page and the home text, a visitor reads and find
     await page.keyboard.type('important')
     await page.keyboard.press('Enter')
     await tools.getByRole('button', { name: 'Gras' }).click()
+    await expect(text).toBeFocused()
     await tools.getByRole('button', { name: 'Liste à puces' }).click()
+    await expect(text).toBeFocused()
     await page.keyboard.type('Un')
     await page.keyboard.press('Enter')
     await tools.getByRole('button', { name: 'Lien' }).click()
