@@ -41,6 +41,7 @@
     <p>
       La copie est une nouvelle commande, en préparation. Elle reprend le nom, la description et les
       produits enregistrés. Les quotas, les dates, le producteur et les achats ne sont pas copiés.
+      Enregistrez d'abord vos changements dans les informations.
     </p>
     <ManagedNetworkSelect v-model="target" label="Réseau de la copie" />
     <p v-if="failure" role="alert" class="error">{{ failure }}</p>

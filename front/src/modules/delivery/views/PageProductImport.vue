@@ -1,5 +1,5 @@
 <script setup lang="ts">
-  import { computed, nextTick, onMounted, ref, watch } from 'vue'
+  import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
   import { useRoute, useRouter } from 'vue-router'
   import CustomButton from '@/modules/basic/CustomButton.vue'
   import { apiErrorMessage, isNotFound } from '@/config/axios'
@@ -31,6 +31,7 @@
   const loadFailure = ref('')
   const missing = ref(false)
   const failure = ref('')
+  const importFailure = ref('')
 
   const deliveries = ref<DeliveryPageDto | null>(null)
   const page = ref(1)
@@ -39,6 +40,9 @@
   const title = ref<HTMLElement>()
   const sourceTitle = ref<HTMLElement>()
   let lastCall = 0
+  let lastOpen = 0
+  let isLeft = false
+  onBeforeUnmount(() => (isLeft = true))
   let isImporting = false
 
   const others = computed(() => deliveries.value?.items.filter((d) => d.id !== id) ?? [])
@@ -87,45 +91,56 @@
   watch(network, () => {
     deliveries.value = null
     source.value = null
+    lastOpen++
     if (target.value && !isEditable(target.value.state)) return
     void list(1)
   })
 
   async function open(deliveryId: number) {
-    const call = ++lastCall
+    const call = ++lastOpen
     failure.value = ''
     try {
       const found = await deliveryApi.get(deliveryId)
-      if (call !== lastCall) return
+      if (call !== lastOpen) return
       source.value = found
+      importFailure.value = ''
       chosen.value = found.products.map((p) => p.id)
       await nextTick()
       sourceTitle.value?.focus()
     } catch (e) {
-      if (call === lastCall)
+      if (call === lastOpen)
         failure.value = apiErrorMessage(e, 'Impossible de charger les produits. Réessayez.')
     }
   }
 
   async function importChosen() {
     if (isImporting) return
-    failure.value = ''
+    importFailure.value = ''
     // In the order of the source, not in the order of the clicks.
     const ids = source.value!.products.map((p) => p.id).filter((p) => chosen.value.includes(p))
     if (!ids.length) {
-      failure.value = 'Choisissez au moins un produit.'
+      importFailure.value = 'Choisissez au moins un produit.'
       return
     }
     isImporting = true
     try {
       await productApi.import(id, ids)
-      await router.push(`/commandes/${id}/produits`)
+      // The copies exist: a page that does not open must not invite to import them again.
+      if (!isLeft)
+        await router.push(`/commandes/${id}/produits`).catch(() => {
+          source.value = null
+          failure.value = 'Les produits sont importés. Cliquez sur « Retour aux produits ».'
+        })
     } catch (e) {
-      failure.value = apiErrorMessage(e, "Les produits n'ont pas pu être importés. Réessayez.", {
-        400: 'Une commande a 500 produits au plus. Choisissez moins de produits.',
-        404: "Un de ces produits n'existe plus. Choisissez la commande de nouveau.",
-        DELIVERY_STATE: 'La commande a changé entre-temps. Rechargez la page, puis réessayez.',
-      })
+      importFailure.value = apiErrorMessage(
+        e,
+        "Les produits n'ont pas pu être importés. Réessayez.",
+        {
+          400: 'Une commande a 500 produits au plus. Choisissez moins de produits.',
+          404: "Un de ces produits ou la commande n'existe plus. Rechargez la page.",
+          DELIVERY_STATE: 'La commande a changé entre-temps. Rechargez la page, puis réessayez.',
+        },
+      )
     } finally {
       isImporting = false
     }
@@ -200,6 +215,7 @@
               >
             </div>
           </fieldset>
+          <p v-if="importFailure" role="alert" class="error">{{ importFailure }}</p>
           <CustomButton variant="green" type="submit">Importer les produits cochés</CustomButton>
         </form>
       </template>

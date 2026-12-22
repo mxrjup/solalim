@@ -102,6 +102,14 @@ describe('CopyDelivery (G5, P2)', () => {
     expect(router.currentRoute.value.path).toBe('/commandes/9')
   })
 
+  it('says that the copy exists when its page does not open', async () => {
+    vi.mocked(deliveryApi.copy).mockResolvedValue(delivery(9))
+    const { wrapper, click, router } = await open('copy')
+    vi.spyOn(router, 'push').mockRejectedValue(new Error('chunk'))
+    await click('Créer la copie')
+    expect(wrapper.find('[role=alert]').text()).toContain('La copie est créée')
+  })
+
   it('reads every page of the managed networks on demand, and copies in the chosen one', async () => {
     vi.mocked(deliveryApi.copy).mockRejectedValue(axiosError(404))
     const { wrapper, click } = await open('copy')
@@ -138,6 +146,43 @@ describe('PageProductImport (G6)', () => {
     await flushPromises()
     expect(productApi.import).toHaveBeenCalledExactlyOnceWith(5, [21, 23])
     expect(router.currentRoute.value.path).toBe('/commandes/5/produits')
+  })
+
+  it('does not invite to import again when only the products page fails to open', async () => {
+    const { wrapper, click, router } = await open('import')
+    await click('Voir les produits')
+    vi.spyOn(router, 'push').mockRejectedValue(new Error('chunk'))
+    // A double submit imports once.
+    void wrapper.find('form').trigger('submit')
+    void wrapper.find('form').trigger('submit')
+    await flushPromises()
+    expect(productApi.import).toHaveBeenCalledOnce()
+    expect(wrapper.find('[role=alert]').text()).toContain('Les produits sont importés')
+    expect(wrapper.find('form').exists()).toBe(false)
+  })
+
+  it('says why an import is refused, next to its button', async () => {
+    vi.mocked(productApi.import).mockRejectedValue(axiosError(400))
+    const { wrapper, click } = await open('import')
+    await click('Voir les produits')
+    await wrapper.find('form').trigger('submit')
+    await flushPromises()
+    expect(wrapper.find('form [role=alert]').text()).toContain('500 produits au plus')
+  })
+
+  it('keeps the next page when products are opened meanwhile, and drops a late answer of the old network', async () => {
+    const { wrapper, click } = await open('import')
+    await click('Voir mes autres réseaux')
+    let answer = (() => {}) as (found: DeliveryDetailDto) => void
+    vi.mocked(deliveryApi.get).mockReturnValueOnce(new Promise((r) => (answer = r)))
+    const next = wrapper.findAll('button').find((b) => b.text() === 'Suivant')!
+    void next.trigger('click')
+    await click('Voir les produits')
+    expect(wrapper.text()).toContain('page 2')
+    await wrapper.findAll('option')[1]!.setValue()
+    answer(delivery(4, { products }))
+    await flushPromises()
+    expect(wrapper.find('form').exists()).toBe(false)
   })
 
   it('asks for one product at least', async () => {
