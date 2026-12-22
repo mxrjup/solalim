@@ -1,5 +1,7 @@
 <script setup lang="ts">
   import { RouterLink } from 'vue-router'
+  import { parityEnabled } from '@/config/features'
+  import { LEGAL_SLUG } from '@/modules/page/types'
   import civam from '@/assets/brand/civam.webp'
   import regionOccitanie from '@/assets/brand/region-occitanie.webp'
   import toulouseMetropole from '@/assets/brand/toulouse-metropole.webp'
@@ -28,6 +30,10 @@
       <p>&copy; 2025 Solalim - Tous droits réservés.</p>
     </div>
     <nav class="right-footer-content" aria-label="Pied de page">
+      <template v-if="parityEnabled">
+        <RouterLink :to="`/pages/${LEGAL_SLUG}`"><p>Mentions légales</p></RouterLink>
+        <RouterLink to="/pages"><p>Pages d'information</p></RouterLink>
+      </template>
       <RouterLink to="/privacy"><p>Politique de Confidentialité</p></RouterLink>
       <RouterLink to="/eco-conception"><p>Écoconception</p></RouterLink>
     </nav>

@@ -23,6 +23,10 @@
     SUBGROUP_CREATED: 'Sous-groupe créé',
     SUBGROUP_UPDATED: 'Sous-groupe modifié',
     SUBGROUP_DELETED: 'Sous-groupe supprimé',
+    DELIVERY_CREATED: 'Commande créée',
+    DELIVERY_UPDATED: 'Commande modifiée',
+    DELIVERY_STATE_CHANGED: "État d'une commande changé",
+    DELIVERY_DELETED: 'Commande supprimée',
     PAGE_SAVED: 'Page enregistrée',
     PAGE_DELETED: 'Page supprimée',
     REGION_OPENED: 'Région ouverte',
@@ -73,9 +77,12 @@
 
   function targetText(entry: JournalEntryDto): string {
     const kind =
-      { Network: 'réseau', User: 'compte', NetworkSubgroup: 'sous-groupe' }[
-        entry.targetType ?? ''
-      ] ?? entry.targetType
+      {
+        Network: 'réseau',
+        User: 'compte',
+        NetworkSubgroup: 'sous-groupe',
+        ContentPage: 'page',
+      }[entry.targetType ?? ''] ?? entry.targetType
     return `${kind} n° ${entry.targetId}`
   }
 

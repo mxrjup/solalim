@@ -15,6 +15,9 @@
         <li><a href="#tout-le-monde">Pour tout le monde</a></li>
         <li><a href="#compte">Se connecter, changer son mot de passe</a></li>
         <li><a href="#gerer">Pour gérer les réseaux</a></li>
+        <li v-if="parityEnabled">
+          <a href="#administration">Voir ses réseaux en un coup d'œil</a>
+        </li>
         <li v-if="parityEnabled"><a href="#sous-groupes">Gérer les sous-groupes</a></li>
         <li v-if="parityEnabled"><a href="#candidatures">Répondre aux candidatures</a></li>
         <li v-if="parityEnabled"><a href="#membres">Gérer les membres d'un réseau</a></li>
@@ -109,6 +112,22 @@
             Pour quitter le réseau, cliquez sur « Quitter le réseau », puis sur « Confirmer le
             départ ». Vous n'êtes alors plus acheteur ni régulateur. Un rôle de référent ou de
             producteur reste : demandez à un responsable de le retirer.
+          </li>
+        </ol>
+      </template>
+
+      <template v-if="parityEnabled">
+        <h3>Lire les pages d'information et les mentions légales</h3>
+        <ol>
+          <li>
+            En bas de chaque page, cliquez sur « Pages d'information » pour voir toutes les pages,
+            ou sur « Mentions légales ».
+          </li>
+          <li>Cliquez sur le titre d'une page pour la lire.</li>
+          <li>
+            Pour chercher, écrivez un mot dans « Rechercher dans les pages », puis cliquez sur «
+            Rechercher ». Le mot est cherché dans les titres et dans les textes. Pour revoir toutes
+            les pages, videz le champ et cliquez sur « Rechercher ».
           </li>
         </ol>
       </template>
@@ -257,6 +276,25 @@
         message s'affiche aussi sous le champ à corriger. Les champs marqués d'un astérisque (*)
         sont obligatoires.
       </p>
+    </section>
+
+    <section v-if="parityEnabled" id="administration" aria-labelledby="administration-titre">
+      <h2 id="administration-titre">Voir ses réseaux en un coup d'œil</h2>
+      <p>Pour les référents, les producteurs et les admins.</p>
+      <ol>
+        <li>Cliquez sur « Administration » en haut de l'écran (dans le menu sur téléphone).</li>
+        <li>
+          Vous voyez vos réseaux, 10 par page. Si vous en avez plusieurs, cliquez sur un nom en haut
+          de la page pour aller à ce réseau.
+        </li>
+        <li>
+          Pour chaque réseau, la page montre les commandes en cours : état, dates, producteur, et la
+          mention « Sans achat » si personne n'a encore commandé. Un producteur voit seulement ses
+          propres commandes.
+        </li>
+        <li>Un référent ou un admin voit aussi le nombre de candidatures en attente.</li>
+        <li>Sous « Actions », ouvrez le réseau, ses membres, ses sous-groupes ou son annuaire.</li>
+      </ol>
     </section>
 
     <section v-if="parityEnabled" id="sous-groupes" aria-labelledby="sous-groupes-titre">

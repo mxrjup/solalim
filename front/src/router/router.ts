@@ -35,6 +35,16 @@ export const routes: RouteRecordRaw[] = [
     meta: { title: 'Aide' },
   },
   {
+    path: '/pages',
+    component: () => import('../modules/page/views/PageContentList.vue'),
+    meta: { title: "Pages d'information", parity: true },
+  },
+  {
+    path: '/pages/:slug',
+    component: () => import('../modules/page/views/PageContent.vue'),
+    meta: { title: "Page d'information", parity: true },
+  },
+  {
     path: '/network',
     component: () => import('../modules/network/views/PageNetwork.vue'),
     meta: { title: 'Liste des réseaux' },
@@ -78,6 +88,11 @@ export const routes: RouteRecordRaw[] = [
     path: '/candidatures',
     component: () => import('../modules/network/views/PageCandidacies.vue'),
     meta: { title: 'Candidatures en attente', parity: true, permission: 'answerCandidacies' },
+  },
+  {
+    path: '/administration',
+    component: () => import('../modules/delivery/views/PageDashboard.vue'),
+    meta: { title: 'Administration', parity: true, permission: 'dashboard' },
   },
   {
     path: '/comptes',
