@@ -68,6 +68,16 @@ describe('can (ADR 0005, section 7)', () => {
     expect(can(null, 'answerCandidacies')).toBe(false)
   })
 
+  it('opens the dashboard to managers and producers, not to buyers', () => {
+    const member = (role: 'BUYER' | 'PRODUCER') => user('NONE', [{ networkId: 3, roles: [role] }])
+    expect(can(user('NATIONAL_ADMIN'), 'dashboard')).toBe(true)
+    expect(can(user('REGIONAL_ADMIN'), 'dashboard')).toBe(true)
+    expect(can(referentOf3, 'dashboard')).toBe(true)
+    expect(can(member('PRODUCER'), 'dashboard')).toBe(true)
+    expect(can(member('BUYER'), 'dashboard')).toBe(false)
+    expect(can(null, 'dashboard')).toBe(false)
+  })
+
   it('opens the action log to the national admin only', () => {
     expect(can(user('NATIONAL_ADMIN'), 'readJournal')).toBe(true)
     expect(can(user('REGIONAL_ADMIN'), 'readJournal')).toBe(false)
