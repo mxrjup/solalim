@@ -86,7 +86,7 @@ Alternatives pour le modèle : voir « Alternatives écartées ».
 | Changer son propre mot de passe | non | oui | oui | oui |
 
 Règles :
-- Sans session : **401**. Écriture hors périmètre sur un réseau **visible et actif** : **403** (la ressource est publique). Lecture **ou écriture** sur un **compte**, ou sur un réseau caché hors périmètre : **404** (on ne révèle pas ce qui existe). Un compte qui n'a pas le droit de gérer les comptes du tout (visiteur, référent) reçoit **403**.
+- Sans session : **401**. Écriture hors périmètre sur un réseau **visible et actif** : **403** (la ressource est publique). Lecture **ou écriture** sur un **compte**, ou sur un réseau caché hors périmètre : **404** (on ne révèle pas ce qui existe). Le périmètre d'un réseau caché ou inactif comprend ses référents et ses producteurs liés (adhésion en cours) : un producteur lié lit le réseau et ses commandes. Un compte qui n'a pas le droit de gérer les comptes du tout (visiteur, référent) reçoit **403**.
 - Les filtres de lecture des réseaux (`visible` et `active`, périmètre) s'appliquent à `GET /network/page/:page`, à son `total` et à `GET /network/:id`.
 - Un admin régional agit seulement sur un compte dont `globalRole = NONE` et qui ont **au moins une** adhésion référent, **toutes** dans son périmètre. Un compte sans aucune adhésion référent (« orphelin ») n'est visible et modifiable que par l'admin national. Un admin régional qui crée un compte doit donner `referentNetworkIds` non vide. Un référent de deux régions ne dépend donc que de l'admin national. `referentNetworkIds` ne touche que les réseaux du périmètre de l'appelant : les autres adhésions restent intactes.
 - `globalRole` et `regionIds` ne changent que par un admin national, aussi dans `PUT /user/:id`.
