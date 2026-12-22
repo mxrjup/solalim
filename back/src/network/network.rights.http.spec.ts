@@ -154,8 +154,11 @@ describe('Network write rights (HTTP, real guards)', () => {
 
     prisma.commune.count.mockResolvedValue(1);
     await put('REGIONAL_ADMIN').field('active', 'false').expect(200);
-    prisma.commune.count.mockResolvedValue(0); // a region that is not theirs
+    // Regional admin of another region, but referent of this network: a referent for `active`.
+    prisma.commune.count.mockResolvedValue(0);
+    prisma.networkMembership.count.mockResolvedValue(1);
     await put('REGIONAL_ADMIN').field('active', 'false').expect(403);
+    await put('REGIONAL_ADMIN').field('visible', 'false').expect(200);
     await put('NATIONAL_ADMIN').field('active', 'false').expect(200);
   });
 
