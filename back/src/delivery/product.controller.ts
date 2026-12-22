@@ -20,6 +20,7 @@ import { ImageTypeValidator } from '../minio/image-type';
 import { MAX_IMAGE_BYTES } from '../network/network.controller';
 import {
   type ProductDto,
+  ProductImportDto,
   ProductOrderDto,
   ProductRequestDto,
 } from './dto/product.dto';
@@ -62,7 +63,7 @@ export class ProductController {
   import(
     @CurrentUser() user: AuthUser,
     @Param('id', PositiveIntPipe) id: number,
-    @Body() dto: ProductOrderDto,
+    @Body() dto: ProductImportDto,
   ): Promise<ProductDto[]> {
     return this.products.import(user, id, dto);
   }

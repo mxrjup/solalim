@@ -359,6 +359,8 @@ describe('Delivery routes (HTTP, real guards)', () => {
 
       it('takes name, description and products, without quota, and what the request sends wins', async () => {
         prisma.product.findMany.mockResolvedValue(products);
+        // The copy is delivery 9: the products are read from 5 and written to 9.
+        prisma.delivery.create.mockResolvedValue({ ...row, id: 9 });
         await call('post', '/network/2/delivery', 'NATIONAL_ADMIN', {
           copyFromId: 5,
           freezeDate: '2027-02-01',
@@ -377,8 +379,8 @@ describe('Delivery routes (HTTP, real guards)', () => {
         );
         expect(prisma.product.createMany).toHaveBeenCalledWith({
           data: [
-            { ...products[0], deliveryId: 5, position: 0 },
-            { ...products[1], deliveryId: 5, position: 1 },
+            { ...products[0], deliveryId: 9, position: 0 },
+            { ...products[1], deliveryId: 9, position: 1 },
           ],
         });
         // No quota is read, so none is copied.
@@ -401,6 +403,17 @@ describe('Delivery routes (HTTP, real guards)', () => {
             }) as object,
           }),
         );
+      });
+
+      it('copies a delivery that is over (state E)', async () => {
+        prisma.delivery.findUnique.mockResolvedValue({
+          ...row,
+          state: 'TERMINATED',
+        });
+        await call('post', '/network/2/delivery', 'NATIONAL_ADMIN', {
+          copyFromId: 5,
+        }).expect(201);
+        expect(prisma.product.createMany).toHaveBeenCalled();
       });
 
       it('lets a producer copy their own delivery only', async () => {

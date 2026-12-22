@@ -195,7 +195,7 @@ interface MessageDto { id: number; networkId: number | null; title: string; text
 | `POST /network/:id/delivery/delete-empty` | P20 | gestionnaire ; producteur : ses commandes seulement | `{ deleted: number }` |
 | `POST /delivery/:id/product`, `PUT /product/:id`, `DELETE /product/:id` | P11 | selon §8 | `ProductDto` / 204 ; 409 `DELIVERY_STATE` |
 | `POST /delivery/:id/product/order` `{ productIds: number[] }` | P11 | selon §8 | `ProductDto[]` |
-| `POST /delivery/:id/product/import` `{ productIds: number[] }` | P12 | selon §8, et gestionnaire ou producteur lié de la commande de chaque produit source | 201 `ProductDto[]` (copies, sans quota, image partagée, après les produits présents, dans l'ordre demandé) ; 404 si un produit est inconnu ou caché ; 400 au-delà de 500 produits ; 409 `DELIVERY_STATE` |
+| `POST /delivery/:id/product/import` `{ productIds: number[] }` | P12 | selon §8, et gestionnaire ou producteur lié de la commande de chaque produit source | 201 `ProductDto[]` (copies, sans quota, image partagée, après les produits présents, dans l'ordre demandé) ; 403 si la commande source est visible mais pas à lui ; 404 si un produit est inconnu ou caché ; 400 pour une liste vide ou au-delà de 500 produits ; 409 `DELIVERY_STATE` |
 | `POST /product/:id/image` (multipart, champ `image`) | P11 | selon §8 | `ProductDto` |
 | `GET /delivery/:id/purchase/me` | P15 | acheteur | `MyPurchaseDto[]` |
 | `PUT /delivery/:id/purchase/me` `{ items: { productId, quantity }[] }` | P15 | acheteur, état B | `MyPurchaseDto[]` ; 409 `DELIVERY_STATE` |

@@ -1,6 +1,7 @@
 import { Transform } from 'class-transformer';
 import {
   ArrayMaxSize,
+  ArrayNotEmpty,
   ArrayUnique,
   IsInt,
   IsNotEmpty,
@@ -94,6 +95,17 @@ export class ProductRequestDto {
   @IsString()
   @MaxLength(RICH_TEXT_MAX)
   description?: string;
+}
+
+/** Body of POST /delivery/:id/product/import: the products to copy, at least one, in the wanted order. */
+export class ProductImportDto {
+  @ArrayNotEmpty()
+  @ArrayMaxSize(500)
+  @ArrayUnique()
+  @IsInt({ each: true })
+  @Min(1, { each: true })
+  @Max(MAX_INT, { each: true })
+  productIds: number[];
 }
 
 /** Body of POST /delivery/:id/product/order: every product of the delivery, in the wanted order. */

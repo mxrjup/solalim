@@ -11,6 +11,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { DeliveryService } from './delivery.service';
 import type {
   ProductDto,
+  ProductImportDto,
   ProductOrderDto,
   ProductRequestDto,
 } from './dto/product.dto';
@@ -139,7 +140,7 @@ export class ProductService {
   async import(
     user: AuthUser,
     deliveryId: number,
-    dto: ProductOrderDto,
+    dto: ProductImportDto,
   ): Promise<ProductDto[]> {
     const delivery = await this.deliveries.writable(user, deliveryId);
     this.assertEditable(delivery.state);
@@ -155,8 +156,15 @@ export class ProductService {
           ? new NotFoundException('Product not found')
           : error;
       });
-    const byId = new Map(sources.map((p) => [p.id, p]));
     return this.write(deliveryId, user, async (tx) => {
+      // Read again under the lock: a source deleted meanwhile is not copied, and its image is not removed under the copy.
+      const fresh = await tx.product.findMany({
+        where: { id: { in: dto.productIds } },
+        select,
+      });
+      if (fresh.length !== dto.productIds.length)
+        throw new NotFoundException('Product not found');
+      const byId = new Map(fresh.map((p) => [p.id, p]));
       const count = await tx.product.count({ where: { deliveryId } });
       if (count + dto.productIds.length > MAX_PRODUCTS)
         throw new BadRequestException([

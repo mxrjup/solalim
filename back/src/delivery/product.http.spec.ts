@@ -482,6 +482,15 @@ describe('Product routes (HTTP, real guards)', () => {
       journal();
     });
 
+    it('takes a delivery up to 500 products', async () => {
+      is.referent = true;
+      prisma.product.findMany.mockResolvedValue([source(21), source(22)]);
+      prisma.product.count.mockResolvedValue(498);
+      await call('post', '/delivery/5/product/import', 'NONE', {
+        productIds: [21, 22],
+      }).expect(201);
+    });
+
     it('answers 404 for an unknown product, and 400 when a delivery would hold too many', async () => {
       is.referent = true;
       prisma.product.findMany.mockResolvedValue([source(21)]);
@@ -529,6 +538,9 @@ describe('Product routes (HTTP, real guards)', () => {
         productIds: [21, 21],
       }).expect(400);
       await call('post', '/delivery/5/product/import', 'NONE', {}).expect(400);
+      await call('post', '/delivery/5/product/import', 'NONE', {
+        productIds: [],
+      }).expect(400);
     });
   });
 
