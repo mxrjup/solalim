@@ -150,9 +150,24 @@
         <li>Cliquez sur « Se connecter ».</li>
       </ol>
       <p>
-        Pas de compte ? Un administrateur de votre région le crée pour vous. Mot de passe oublié ?
-        Demandez-en un nouveau à un administrateur.
+        <template v-if="!parityEnabled">
+          Pas de compte ? Un administrateur de votre région le crée pour vous.
+        </template>
+        Mot de passe oublié ? Demandez-en un nouveau à un administrateur.
       </p>
+
+      <template v-if="parityEnabled">
+        <h3>Créer son compte</h3>
+        <ol>
+          <li>Sur la page « Connexion », cliquez sur « Créer un compte ».</li>
+          <li>
+            Écrivez votre prénom, votre nom et votre adresse e-mail. Le téléphone est facultatif.
+          </li>
+          <li>Choisissez un mot de passe de 12 caractères au moins. Écrivez-le deux fois.</li>
+          <li>Cliquez sur « Créer mon compte ». Vous êtes alors connecté.</li>
+          <li>Pour commander, rejoignez ensuite un réseau.</li>
+        </ol>
+      </template>
 
       <h3>Première connexion : choisir son mot de passe</h3>
       <ol>

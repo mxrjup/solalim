@@ -2,7 +2,7 @@ import { defineStore } from 'pinia'
 import { ref } from 'vue'
 import axios from 'axios'
 import { apiErrorMessage } from '@/config/axios'
-import { authApi } from '../services/auth.api'
+import { authApi, type RegisterRequest } from '../services/auth.api'
 import type { AuthMeDto } from '../types/AuthMeDto'
 
 export const useAuthStore = defineStore('auth', () => {
@@ -30,7 +30,7 @@ export const useAuthStore = defineStore('auth', () => {
     return pending
   }
 
-  // login, logout and changePassword throw an Error with a readable message: the caller shows it.
+  // login, register, logout and changePassword throw an Error with a readable message: the caller shows it.
   async function login(email: string, password: string): Promise<AuthMeDto> {
     try {
       user.value = await authApi.login(email, password)
@@ -42,6 +42,20 @@ export const useAuthStore = defineStore('auth', () => {
           401: 'Adresse e-mail ou mot de passe incorrect.',
           TEMP_PASSWORD_EXPIRED:
             'Votre mot de passe temporaire a expiré. Demandez-en un nouveau à un administrateur.',
+        }),
+      )
+    }
+  }
+
+  async function register(account: RegisterRequest) {
+    try {
+      user.value = await authApi.register(account)
+      isLoaded.value = true
+    } catch (e) {
+      throw new Error(
+        apiErrorMessage(e, 'Impossible de créer le compte.', {
+          EMAIL_TAKEN:
+            'Adresse e-mail : un compte existe déjà avec cette adresse. Connectez-vous, ou demandez un nouveau mot de passe à un administrateur.',
         }),
       )
     }
@@ -65,5 +79,5 @@ export const useAuthStore = defineStore('auth', () => {
     if (user.value) user.value.mustChangePassword = false
   }
 
-  return { user, isLoaded, fetchMe, login, logout, changePassword }
+  return { user, isLoaded, fetchMe, login, register, logout, changePassword }
 })
