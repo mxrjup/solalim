@@ -16,6 +16,7 @@
   const producer = ref<ProducerDto | null>(null)
   const failure = ref('')
   const missing = ref(false)
+  const title = ref<HTMLElement>()
   let isLeft = false
 
   const name = computed(() => `${producer.value?.firstName} ${producer.value?.lastName}`)
@@ -34,20 +35,25 @@
     }
   }
   onMounted(load)
+
+  /** The button goes away during the call: the focus goes to the title (RGAA 12.8). */
+  function retry() {
+    title.value?.focus()
+    return load()
+  }
   onBeforeUnmount(() => (isLeft = true))
 </script>
 
 <template>
   <div class="content">
+    <h1 ref="title" tabindex="-1">{{ producer ? name : "Fiche d'un producteur" }}</h1>
     <template v-if="failure">
-      <h1>Fiche d'un producteur</h1>
       <p role="alert" class="error">{{ failure }}</p>
-      <CustomButton v-if="!missing" variant="white" @click="load">Réessayer</CustomButton>
+      <CustomButton v-if="!missing" variant="white" @click="retry">Réessayer</CustomButton>
     </template>
     <p v-else-if="!producer" role="status">Chargement...</p>
 
     <template v-else>
-      <h1>{{ name }}</h1>
       <img v-if="producer.imageUrl" :src="producer.imageUrl" alt="" width="300" height="300" />
       <RichText v-if="producer.description" :html="producer.description" />
       <p v-else>Ce producteur n'a pas encore écrit sa présentation.</p>
