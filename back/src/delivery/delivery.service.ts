@@ -313,12 +313,17 @@ export class DeliveryService {
       const ids = (
         await tx.delivery.findMany({ where, select: { id: true } })
       ).map((row) => row.id);
-      // The same filter again: a delivery changed meanwhile is kept.
-      const { count } = await tx.delivery.deleteMany({
-        where: { AND: [where, { id: { in: ids } }] },
-      });
-      for (const id of ids) await this.log(tx, 'DELIVERY_DELETED', user, id);
-      return { deleted: count };
+      let deleted = 0;
+      for (const id of ids) {
+        // The same filter again: a delivery changed or deleted meanwhile is kept and not journaled.
+        const { count } = await tx.delivery.deleteMany({
+          where: { AND: [where, { id }] },
+        });
+        if (!count) continue;
+        deleted += count;
+        await this.log(tx, 'DELIVERY_DELETED', user, id);
+      }
+      return { deleted };
     });
   }
 
