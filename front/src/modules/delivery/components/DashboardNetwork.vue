@@ -25,7 +25,9 @@
     try {
       deliveries.value = await deliveryApi.list(props.network.id, ACTIVE_STATES)
     } catch (e) {
-      failure.value = apiErrorMessage(e, 'Impossible de charger les commandes. Réessayez.')
+      failure.value = apiErrorMessage(e, 'Impossible de charger les commandes. Réessayez.', {
+        404: 'Ce réseau est masqué ou inactif : ses commandes ne sont pas accessibles.',
+      })
     }
   }
   onMounted(load)

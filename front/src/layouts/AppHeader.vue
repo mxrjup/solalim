@@ -29,7 +29,7 @@
 <template>
   <header class="header">
     <div class="logo">
-      <img src="/plante.webp" alt="Solalim Logo" height="40" />
+      <img src="/plante.webp" alt="" height="40" />
       <p><strong>Solalim</strong></p>
     </div>
 

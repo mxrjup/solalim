@@ -27,10 +27,12 @@
     const n = networks.value.total
     return n ? `${n} réseau${n > 1 ? 'x' : ''}` : 'Vous ne gérez aucun réseau.'
   })
+  const wantedPage = ref(1)
   let lastCall = 0
 
   async function load(wanted: number) {
     const call = ++lastCall
+    wantedPage.value = wanted
     failure.value = ''
     try {
       const found = await networkApi.getManaged(wanted)
@@ -70,7 +72,7 @@
     <p role="status">{{ status }}</p>
     <template v-if="failure">
       <p role="alert" class="error">{{ failure }}</p>
-      <CustomButton variant="white" @click="load(page)">Réessayer</CustomButton>
+      <CustomButton variant="white" @click="load(wantedPage)">Réessayer</CustomButton>
     </template>
 
     <template v-if="networks">

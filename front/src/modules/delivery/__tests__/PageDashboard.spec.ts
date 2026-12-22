@@ -123,6 +123,18 @@ describe('PageDashboard', () => {
 
     expect(networkApi.getManaged).toHaveBeenLastCalledWith(2)
     expect(wrapper.text()).toContain('Page 2')
+
+    // A failed page is the one asked again.
+    vi.mocked(networkApi.getManaged).mockRejectedValueOnce(axiosError(500))
+    await wrapper.find('nav[aria-label=Pagination] button').trigger('click')
+    await flushPromises()
+    await wrapper
+      .findAll('button')
+      .find((b) => b.text() === 'Réessayer')!
+      .trigger('click')
+    await flushPromises()
+    expect(networkApi.getManaged).toHaveBeenLastCalledWith(1)
+    expect(wrapper.text()).toContain('Page 1')
   })
 
   it('says when the networks could not be read', async () => {
