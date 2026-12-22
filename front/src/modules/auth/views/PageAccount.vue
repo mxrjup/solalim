@@ -11,6 +11,7 @@
   const auth = useAuthStore()
   // The API refuses the closing of an admin account (403 ADMIN_ACCOUNT).
   const isAdmin = auth.user?.globalRole !== 'NONE'
+  const isProducer = auth.user?.memberships.some((m) => m.roles.includes('PRODUCER'))
 
   const email = ref('')
   const form = reactive({ firstName: '', lastName: '', phone: '' })
@@ -127,6 +128,13 @@
             v-model="form.phone"
           />
         </BaseForm>
+      </template>
+
+      <template v-if="isProducer">
+        <h2>Fiche de producteur</h2>
+        <p>
+          <RouterLink :to="`/producteurs/${auth.user?.id}`">Voir ma fiche de producteur</RouterLink>
+        </p>
       </template>
 
       <h2>Mot de passe</h2>
