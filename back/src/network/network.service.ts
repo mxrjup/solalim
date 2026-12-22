@@ -4,10 +4,12 @@ import {
   Injectable,
   Logger,
   NotFoundException,
+  UnauthorizedException,
 } from '@nestjs/common';
 import { Network, Prisma } from '../../generated/prisma/client';
 import type { AuthUser } from '../auth/auth.types';
 import { PermissionService } from '../auth/permission.service';
+import { coded } from '../common/coded-error';
 import { MinioService } from '../minio/minio.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { NetworkRequestDto } from './dto/NetworkRequestDto';
@@ -63,10 +65,14 @@ export class NetworkService {
     user?: AuthUser,
     region?: string,
     q?: string,
+    scope?: 'manage',
   ): Promise<NetworkPageDto> {
+    if (scope && !user) throw new UnauthorizedException();
     const where: Prisma.NetworkWhereInput = {
       AND: [
-        this.permissions.networkScope(user),
+        scope && user
+          ? this.permissions.manageScope(user)
+          : this.permissions.networkScope(user),
         region ? { commune: { region: { code: region } } } : {},
       ],
     };
@@ -241,6 +247,17 @@ export class NetworkService {
     try {
       network = await this.prisma.network.delete({ where: { id } });
     } catch (error) {
+      // A delivery refers to it (ADR 0008, section 2): the network is deactivated, not deleted.
+      if (
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === 'P2003'
+      )
+        throw coded(
+          409,
+          'The network still has deliveries',
+          'Conflict',
+          'NETWORK_NOT_EMPTY',
+        );
       throw toHttpError(error);
     }
     await this.removeImage(network.imageKey);
