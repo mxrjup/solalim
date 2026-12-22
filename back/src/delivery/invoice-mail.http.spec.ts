@@ -74,10 +74,12 @@ describe('Invoice e-mail routes (G16, HTTP, real guards)', () => {
   const prisma = {
     user: { findMany: jest.fn() },
     journalEntry: { create: jest.fn(), count: jest.fn() },
+    $executeRaw: jest.fn(),
+    $transaction: jest.fn(),
   };
   const deliveries = { visible: jest.fn() };
   const purchases = { summaryExport: jest.fn() };
-  const mail = { send: jest.fn() };
+  const mail = { send: jest.fn(), enabled: true };
   const flush = () => new Promise((resolve) => setImmediate(resolve));
 
   beforeAll(async () => {
@@ -146,6 +148,11 @@ describe('Invoice e-mail routes (G16, HTTP, real guards)', () => {
         ),
     );
     mail.send.mockResolvedValue(true);
+    mail.enabled = true;
+    prisma.$executeRaw.mockResolvedValue(1);
+    prisma.$transaction.mockImplementation(
+      (fn: (tx: typeof prisma) => unknown) => fn(prisma),
+    );
   });
 
   const send = (body: object) =>
@@ -244,6 +251,27 @@ describe('Invoice e-mail routes (G16, HTTP, real guards)', () => {
       partial: false,
     });
     await send(ok).expect(400);
+  });
+
+  it('takes the lock before it counts, and refuses with no mail server (503) or a text too long for a buyer (400)', async () => {
+    await send(ok).expect(202);
+    await flush();
+    expect(prisma.$executeRaw.mock.invocationCallOrder[0]).toBeLessThan(
+      prisma.journalEntry.count.mock.invocationCallOrder[0],
+    );
+    prisma.journalEntry.create.mockClear();
+    mail.send.mockClear();
+    mail.enabled = false;
+    const off = await send(ok).expect(503);
+    expect(off.body).toMatchObject({ code: 'MAIL_DISABLED' });
+    mail.enabled = true;
+    const long = await send({
+      subject: 'a',
+      body: '{{achats}}'.repeat(500),
+    }).expect(400);
+    expect(long.body).toMatchObject({ code: 'TEXT_TOO_LONG' });
+    expect(prisma.journalEntry.create).not.toHaveBeenCalled();
+    expect(mail.send).not.toHaveBeenCalled();
   });
 
   it('counts a buyer once when the list repeats them, and refuses an empty list', async () => {

@@ -28,6 +28,9 @@ Merci !`;
 const MIN_GAP_MS = 60 * 60 * 1000;
 const MAX_RECIPIENTS = 1000;
 const MAX_TEXT = 20_000;
+const MAX_SUBJECT = 200;
+/** Advisory lock key of one delivery: the key plus its id, so two sends for the same delivery never run together. */
+const LOCK_BASE = 1_900_000_000;
 
 type Buyer = PurchaseSummaryDto['buyers'][number];
 
@@ -85,18 +88,14 @@ export class InvoiceMailService {
         'Conflict',
         'WRONG_STATE',
       );
-    const gap = new Date(Date.now() - MIN_GAP_MS);
-    if (
-      await this.prisma.journalEntry.count({
-        where: {
-          action: 'INVOICE_MAIL_QUEUED',
-          targetType: 'Delivery',
-          targetId: deliveryId,
-          createdAt: { gte: gap },
-        },
-      })
-    )
-      throw coded(429, 'Too Many Requests', 'Too Many Requests', 'TOO_SOON');
+    // Refused before anything is written: without a server, a "queued" line in the journal would be a lie.
+    if (!this.mail.enabled)
+      throw coded(
+        503,
+        'No mail server is set',
+        'Service Unavailable',
+        'MAIL_DISABLED',
+      );
     const { name, summary } = await this.purchases.summaryExport(
       user,
       deliveryId,
@@ -144,19 +143,41 @@ export class InvoiceMailService {
         );
       return {
         to: emails.get(b.userId)!,
-        subject: oneLine(fill(dto.subject)),
+        subject: oneLine(fill(dto.subject)).slice(0, MAX_SUBJECT),
         text: fill(dto.body) + signature,
       };
     };
+    // The manager sees a too long text now, not as a silent "not sent" later. Nothing is kept: one e-mail at a time.
+    if (reachable.some((b) => build(b).text.length > MAX_TEXT))
+      throw coded(
+        400,
+        'The text is too long for a buyer',
+        'Bad Request',
+        'TEXT_TOO_LONG',
+      );
+    // The lock makes "no send in the last hour" and "write the line" one step: two sends together cannot both pass.
     // Written before the sending: it says "queued", not "sent". The count only, never a name or an address.
-    await this.prisma.journalEntry.create({
-      data: {
-        action: 'INVOICE_MAIL_QUEUED',
-        authorId: user.id,
-        targetType: 'Delivery',
-        targetId: deliveryId,
-        details: { recipients: reachable.length },
-      },
+    await this.prisma.$transaction(async (tx) => {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(${LOCK_BASE + deliveryId})`;
+      const recent = await tx.journalEntry.count({
+        where: {
+          action: 'INVOICE_MAIL_QUEUED',
+          targetType: 'Delivery',
+          targetId: deliveryId,
+          createdAt: { gte: new Date(Date.now() - MIN_GAP_MS) },
+        },
+      });
+      if (recent)
+        throw coded(429, 'Too Many Requests', 'Too Many Requests', 'TOO_SOON');
+      await tx.journalEntry.create({
+        data: {
+          action: 'INVOICE_MAIL_QUEUED',
+          authorId: user.id,
+          targetType: 'Delivery',
+          targetId: deliveryId,
+          details: { recipients: reachable.length },
+        },
+      });
     });
     void this.sendAll(reachable, build).catch((error: unknown) =>
       this.logger.error(
@@ -173,8 +194,7 @@ export class InvoiceMailService {
     let failed = 0;
     for (const buyer of buyers) {
       const mail = build(buyer);
-      if (mail.text.length > MAX_TEXT || !(await this.mail.send(mail)))
-        failed++;
+      if (!(await this.mail.send(mail))) failed++;
     }
     this.logger.log(`G16: ${buyers.length - failed} sent, ${failed} not sent`);
   }
