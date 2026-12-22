@@ -138,8 +138,8 @@ describe('placeNetworks', () => {
 
     const sql = queries[0];
     expect(sql).toContain('UPDATE "Network"');
-    // A written position is never overwritten, a commune without centre gives nothing.
-    expect(sql).toContain('n."latitude" IS NULL OR n."longitude" IS NULL');
+    // A coordinate that is written is never overwritten, even half of a position, a commune without centre gives nothing.
+    expect(sql).toContain('n."latitude" IS NULL AND n."longitude" IS NULL');
     expect(sql).toContain('c."latitude" IS NOT NULL');
   });
 });

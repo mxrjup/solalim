@@ -210,7 +210,7 @@ interface NetworkResponseDto {            // T22 : remplace `location` par la co
 | `GET /network/options?q=&limit=20` (T20, T21) | | 200 `{ id, name, commune }[]` limités au périmètre de l'appelant, pour choisir les réseaux d'un référent | 401, 403 |
 | `GET /commune?q=&limit=20` (public, T22, `limit` de 1 à 50) | `q` : au moins 2 caractères | 200 `CommuneDto[]` | 400 |
 | `GET /region` (public) | | 200 `RegionDto[]` | |
-| `POST /network` | multipart : `name`, `description?`, `shortDescription?`, `communeId`, `latitude?`, `longitude?` (ou `plusCode?`), `visible`, `active` (texte `"true"` ou `"false"`), `file` (image) | 201 `NetworkResponseDto` | 400 par champ ; 401 ; 403 (commune hors des régions de l'appelant) ; 409 nom déjà pris |
+| `POST /network` | multipart : `name`, `description?`, `shortDescription?`, `communeId`, `latitude?`, `longitude?` (ou `plusCode?`, ou `resetPosition?` : centre de la commune ; un seul moyen, sinon 400), `visible`, `active` (texte `"true"` ou `"false"`), `file` (image) | 201 `NetworkResponseDto` | 400 par champ ; 401 ; 403 (commune hors des régions de l'appelant) ; 409 nom déjà pris |
 | `PUT /network/:id` | mêmes champs, tous facultatifs sauf `name`, plus `plusCode` (code Plus complet de 8 ou 10 chiffres) et `resetPosition` (`true` : centre de la commune). Un seul moyen à la fois pour la position (`plusCode`, `latitude` avec `longitude`, ou `resetPosition`), sinon 400 (#384) | 200 `NetworkResponseDto` | 400 ; 401 ; 403 `FORBIDDEN` (réseau visible et actif hors périmètre, ou référent qui change la commune) ou `FIELD_NOT_ALLOWED` (référent qui change `active`) ; 404 ; 409 |
 | `DELETE /network/:id` | | 204 | 401 ; 403 ; 404 |
 

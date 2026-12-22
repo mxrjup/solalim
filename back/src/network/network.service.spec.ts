@@ -754,6 +754,84 @@ describe('NetworkService', () => {
       });
     });
 
+    it('takes the centre of the new commune for resetPosition, without a second query, and the Plus Code wins over a commune', async () => {
+      const { service, network, commune } = setup();
+      network.findFirst.mockResolvedValue({ ...row, communeId: 5 });
+      network.update.mockResolvedValue(row);
+
+      await service.update(user, 1, {
+        name: row.name,
+        communeCode: '34172',
+        resetPosition: true,
+      });
+      expect(lastData(network)).toMatchObject({
+        communeId: 11,
+        latitude: montpellier.latitude,
+        longitude: montpellier.longitude,
+      });
+      expect(commune.findUnique).toHaveBeenCalledTimes(1); // the new commune only
+
+      await service.update(user, 1, {
+        name: row.name,
+        communeCode: '34172',
+        plusCode: '8FW4V75V+8Q',
+      });
+      expect(lastData(network)).toMatchObject({
+        communeId: 11,
+        latitude: expect.closeTo(48.858, 2) as number,
+      });
+    });
+
+    it('creates a network at a given position, or at the centre of its commune', async () => {
+      const { service, network } = setup();
+      network.create.mockResolvedValue(row);
+
+      await service.create(
+        user,
+        { name: 'Réseau', communeCode: '34172', plusCode: '8FW4V75V+8Q' },
+        imageFile(),
+      );
+      expect(createData(network)).toMatchObject({
+        latitude: expect.closeTo(48.858, 2) as number,
+      });
+
+      network.create.mockClear();
+      await service.create(
+        user,
+        { name: 'Réseau', communeCode: '34172', resetPosition: true },
+        imageFile(),
+      );
+      expect(createData(network)).toMatchObject({
+        latitude: montpellier.latitude,
+        longitude: montpellier.longitude,
+      });
+    });
+
+    it('names the position in the log only when it moves', async () => {
+      const { service, network, journalEntry } = setup();
+      const placed = { ...row, latitude: 43.61, longitude: 3.87 };
+      network.findFirst.mockResolvedValue(placed);
+      network.update.mockResolvedValue(placed);
+
+      await service.update(user, 1, {
+        name: row.name,
+        latitude: 43.61,
+        longitude: 3.87,
+      });
+      expect(journalEntry.create).not.toHaveBeenCalled();
+
+      await service.update(user, 1, {
+        name: row.name,
+        latitude: 44,
+        longitude: 3.87,
+      });
+      expect(journalEntry.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({
+          details: { changed: ['latitude'] },
+        }) as unknown,
+      });
+    });
+
     it('keeps the position when nothing is sent', async () => {
       const { service, network } = setup();
       network.findFirst.mockResolvedValue(row);

@@ -134,7 +134,7 @@ export async function placeNetworks(db: RawExecutor): Promise<number> {
     SET "latitude" = c."latitude", "longitude" = c."longitude"
     FROM "Commune" c
     WHERE n."communeId" = c."id"
-      AND (n."latitude" IS NULL OR n."longitude" IS NULL)
+      AND n."latitude" IS NULL AND n."longitude" IS NULL
       AND c."latitude" IS NOT NULL
       AND c."longitude" IS NOT NULL`;
 }
