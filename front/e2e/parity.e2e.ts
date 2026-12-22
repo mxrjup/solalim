@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { expectAccessible, login, NATIONAL_ADMIN, SEED_PASSWORD } from './helpers'
+import { expectAccessible, login, openAsNationalAdmin, SEED_PASSWORD } from './helpers'
 
 // Parity screens (P00 flag on: FEATURE_PARITE and VITE_FEATURE_PARITE are true in the e2e job).
 // Two referents of the seed used nowhere else, plus the national admin (also in login.e2e.ts):
@@ -66,7 +66,7 @@ test('a referent creates, renames and deletes a sub-group of its network', async
 })
 
 test('the national admin changes the roles of a member and reads the journal', async ({ page }) => {
-  await loginAs(page, NATIONAL_ADMIN)
+  await openAsNationalAdmin(page)
   const id = await networkId(page, 'Coteaux du Tarn')
   await page.goto(`/network/${id}/membres`)
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Membres du réseau')

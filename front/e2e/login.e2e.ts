@@ -1,5 +1,11 @@
 import { expect, test } from '@playwright/test'
-import { expectAccessible, login, NATIONAL_ADMIN, SEED_PASSWORD } from './helpers'
+import {
+  expectAccessible,
+  login,
+  NATIONAL_ADMIN,
+  openAsNationalAdmin,
+  SEED_PASSWORD,
+} from './helpers'
 
 // T33a on the whole stack (real API and database). Few logins: the API allows 5 tries
 // per IP and address in 15 minutes (ADR 0005, section 4).
@@ -26,8 +32,7 @@ test('a new account changes its temporary password at its first login', async ({
   baseURL,
 }) => {
   // The admin creates the account through the API, with its session cookie.
-  await login(page, NATIONAL_ADMIN, SEED_PASSWORD)
-  await expect(page).toHaveURL('/')
+  await openAsNationalAdmin(page)
   const email = `e2e-${Date.now()}@example.org`
   const created = await page.request.post('/api/user', {
     headers: { Origin: new URL(baseURL!).origin },
@@ -35,8 +40,8 @@ test('a new account changes its temporary password at its first login', async ({
   })
   expect(created.status()).toBe(201)
   const { temporaryPassword } = (await created.json()) as { temporaryPassword: string }
-  await page.getByRole('button', { name: 'Déconnexion' }).click()
-  await expect(page).toHaveURL('/connexion')
+  // Not « Déconnexion »: it would close the session the other tests share.
+  await page.context().clearCookies()
 
   await login(page, email, temporaryPassword)
   await expect(page).toHaveURL('/mot-de-passe')

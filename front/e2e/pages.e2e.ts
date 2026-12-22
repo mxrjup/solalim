@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { expectAccessible, login, NATIONAL_ADMIN, SEED_PASSWORD } from './helpers'
+import { expectAccessible, openAsNationalAdmin } from './helpers'
 
 // Content pages (P29: V1, V7, A9), parity flag on. The test deletes what it writes, also after a failure.
 test.slow()
@@ -15,8 +15,7 @@ test('a national admin writes a page and the home text, a visitor reads and find
   page,
   browser,
 }) => {
-  await login(page, NATIONAL_ADMIN, SEED_PASSWORD)
-  await expect(page).toHaveURL('/')
+  await openAsNationalAdmin(page)
   await clean(page)
   try {
     await page.getByRole('link', { name: "Pages d'information" }).click()

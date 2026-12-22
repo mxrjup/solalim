@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { expectAccessible, login, NATIONAL_ADMIN, SEED_PASSWORD } from './helpers'
+import { expectAccessible, login, openAsNationalAdmin, SEED_PASSWORD } from './helpers'
 
 // Messages (P22: G15, A5), parity flag on. This referent is used in no other test.
 const REFERENT = 'clara.dupuy@example.org'
@@ -44,8 +44,7 @@ test('a referent writes, corrects and deletes a message of their network', async
 })
 
 test('the national admin writes to everybody', async ({ page }) => {
-  await login(page, NATIONAL_ADMIN, SEED_PASSWORD)
-  await expect(page).toHaveURL('/')
+  await openAsNationalAdmin(page)
   const title = `Info e2e ${Date.now()}`
   await page.getByRole('link', { name: 'Messages', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'Écrire à tout le monde' })).toBeVisible()
