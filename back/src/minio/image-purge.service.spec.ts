@@ -17,6 +17,9 @@ describe('ImagePurgeService', () => {
 
   beforeEach(async () => {
     jest.resetAllMocks();
+    prisma.network.count.mockResolvedValue(0);
+    prisma.product.count.mockResolvedValue(0);
+    prisma.producerProfile.count.mockResolvedValue(0);
     prisma.network.findMany.mockResolvedValue([
       { imageKey: 'seed-placeholder.png' },
     ]);
@@ -71,6 +74,39 @@ describe('ImagePurgeService', () => {
     await expect(service.purge(NOW)).resolves.toBe(0);
     prisma.network.findMany.mockRejectedValue(new Error('db down'));
     await expect(service.purge(NOW)).resolves.toBe(0);
+    expect(minio.remove).not.toHaveBeenCalled();
+  });
+
+  it('refuses to purge when the database cites no image at all', async () => {
+    prisma.network.findMany.mockResolvedValue([]);
+    prisma.product.findMany.mockResolvedValue([]);
+    prisma.producerProfile.findMany.mockResolvedValue([]);
+    minio.list.mockResolvedValue([
+      { key: 'a.png', lastModified: ago(MIN_AGE_MS * 10) },
+    ]);
+    expect(await service.purge(NOW)).toBe(0);
+    expect(minio.remove).not.toHaveBeenCalled();
+  });
+
+  it('refuses a run that would remove most of a large bucket', async () => {
+    const old = ago(MIN_AGE_MS * 10);
+    minio.list.mockResolvedValue([
+      { key: 'product.png', lastModified: old },
+      ...Array.from({ length: 30 }, (_, i) => ({
+        key: `o${i}.png`,
+        lastModified: old,
+      })),
+    ]);
+    expect(await service.purge(NOW)).toBe(0);
+    expect(minio.remove).not.toHaveBeenCalled();
+  });
+
+  it('keeps an image that became cited after the first read (a copied product)', async () => {
+    minio.list.mockResolvedValue([
+      { key: 'copied.png', lastModified: ago(MIN_AGE_MS * 2) },
+    ]);
+    prisma.product.count.mockResolvedValue(1);
+    expect(await service.purge(NOW)).toBe(0);
     expect(minio.remove).not.toHaveBeenCalled();
   });
 

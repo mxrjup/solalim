@@ -12,6 +12,8 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 export const MIN_AGE_MS = DAY_MS;
 /** The first run waits, so that a restart loop does not list the bucket each time. */
 const FIRST_RUN_MS = 10 * 60 * 1000;
+/** Safety ceiling: a run that would remove more than half of the bucket (and more than this many objects) is refused. */
+const CEILING = 20;
 
 /**
  * Removes the images that no network, product or producer profile cites (ADR 0008, section 11).
@@ -61,6 +63,15 @@ export class ImagePurgeService implements OnModuleInit, OnModuleDestroy {
     );
   }
 
+  private async isCited(key: string): Promise<boolean> {
+    const [network, product, profile] = await Promise.all([
+      this.prisma.network.count({ where: { imageKey: key } }),
+      this.prisma.product.count({ where: { imageKey: key } }),
+      this.prisma.producerProfile.count({ where: { imageKey: key } }),
+    ]);
+    return network + product + profile > 0;
+  }
+
   /**
    * One run. Returns the number of objects removed. A storage or database failure is written in the
    * logs and never stops the back; a removal that fails is tried again the next day.
@@ -69,14 +80,28 @@ export class ImagePurgeService implements OnModuleInit, OnModuleDestroy {
     try {
       // The database is read first: an object uploaded after this read is younger than 24 h.
       const cited = await this.cited();
-      const old = (await this.minio.list()).filter(
+      const objects = await this.minio.list();
+      // An empty database (wrong DATABASE_URL, reset, old backup) must never empty the bucket.
+      if (objects.length && cited.size === 0) {
+        this.logger.error('No image is cited by the database: purge refused');
+        return 0;
+      }
+      const old = objects.filter(
         (object) =>
           !cited.has(object.key) &&
           now.getTime() - object.lastModified.getTime() >= MIN_AGE_MS,
       );
+      if (old.length > CEILING && old.length > objects.length / 2) {
+        this.logger.error(
+          `The purge would remove ${old.length} of ${objects.length} images: refused, check the database and the bucket`,
+        );
+        return 0;
+      }
       let removed = 0;
       for (const object of old) {
         try {
+          // Read again just before the removal: a product copied meanwhile can cite the key now.
+          if (await this.isCited(object.key)) continue;
           await this.minio.remove(object.key);
           removed += 1;
         } catch (error) {
@@ -98,12 +123,7 @@ export class ImagePurgeService implements OnModuleInit, OnModuleDestroy {
   async removeIfOrphan(key: string | null | undefined): Promise<void> {
     if (!key) return;
     try {
-      const [network, product, profile] = await Promise.all([
-        this.prisma.network.count({ where: { imageKey: key } }),
-        this.prisma.product.count({ where: { imageKey: key } }),
-        this.prisma.producerProfile.count({ where: { imageKey: key } }),
-      ]);
-      if (network + product + profile === 0) await this.minio.remove(key);
+      if (!(await this.isCited(key))) await this.minio.remove(key);
     } catch (error) {
       this.logger.error(`Cannot remove the image ${key}`, error);
     }
