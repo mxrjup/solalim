@@ -10,11 +10,16 @@ Source : ADR 0005 et `SECURITY.md`. Résumé de ce qui est en place.
 | Mots de passe | `scrypt` de Node. Mot de passe temporaire de 16 caractères, valable 7 jours, à changer à la première connexion. |
 | Connexion | Limite d'essais (`@nestjs/throttler`), en mémoire (une seule instance). Compter sur `trust proxy` à un seul saut : voir `docs/installation.md`, section « HTTPS ». |
 | Droits | `PermissionService` : une matrice rôle × action × région (ADR 0005, section 7). Hors périmètre, un compte ou un réseau caché répond 404. |
+| Inscription publique | `POST /auth/register` (V4) : route publique, mais de parité (404 drapeau éteint). Mêmes limites d'essais que la connexion. Un compte créé ainsi n'a aucun droit : il demande ensuite à entrer dans un réseau. |
+| Mot de passe oublié | `POST /auth/password/forgot` et `/reset` (V6, ADR 0009), de parité. `/forgot` répond toujours 204, adresse connue ou non. Le lien vit 1 heure, ne sert qu'une fois et est dans le fragment de l'adresse (jamais envoyé au serveur). Seule l'empreinte SHA-256 du jeton est en base. Choisir un nouveau mot de passe par le lien ferme toutes les sessions du compte. |
+| Session de support | `POST /auth/impersonate/:userId` (admin national, de parité) : session de 1 h en **lecture seule** « en tant que » un compte, pour l'aider. Toute écriture répond 403 `IMPERSONATION_READ_ONLY`. Chaque début et fin est écrit dans le journal. |
 | Comptes | Pas d'auto-action dangereuse (`SELF_ACTION`), jamais de dernier admin national perdu (`LAST_NATIONAL_ADMIN`), écritures gardées par l'état lu (`CONCURRENT_CHANGE`). |
 | Journal | `JournalEntry` : qui, quoi, sur quoi. Aucune donnée personnelle dans `details`. L'effacement d'un compte vide aussi les détails des lignes qui le concernent. |
 | Images | Type vérifié par signature (pas par l'extension), 5 Mo au plus, clé aléatoire. nginx les sert avec `sandbox` et sans exécution. |
 | En-têtes | nginx pose `Content-Security-Policy`, `X-Frame-Options`, `X-Content-Type-Options`, `Referrer-Policy`. |
 | Secrets | Aucun dans le dépôt. `.env` n'est jamais committé (`.env.example` sert de modèle). Le back refuse de démarrer si une variable manque. |
+
+Les routes de parité sont éteintes dans le MVP (`FEATURE_PARITE`, 404) : l'inscription publique, le mot de passe oublié et la session de support n'existent donc pas tant que le drapeau est éteint.
 
 Limites connues : compteur de connexion en mémoire ; `EMAIL_TAKEN` révèle qu'une adresse existe à un admin qui crée un compte (voulu, ADR 0005) ; le TLS est géré hors du dépôt.
 
