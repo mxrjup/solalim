@@ -42,10 +42,12 @@
   onMounted(load)
 
   // G5, P2: one click creates an empty delivery, in preparation, then opens it.
-  const isCreating = ref(false)
+  // Not `disabled` on the button: the keyboard focus would be lost after a failure (RGAA 12.8).
+  let isCreating = false
   const creationFailure = ref('')
   async function create() {
-    isCreating.value = true
+    if (isCreating) return
+    isCreating = true
     creationFailure.value = ''
     try {
       const { id } = await deliveryApi.create(props.network.id)
@@ -56,7 +58,7 @@
         NETWORK_INACTIVE: 'Ce réseau est inactif : il ne peut pas avoir de nouvelle commande.',
       })
     } finally {
-      isCreating.value = false
+      isCreating = false
     }
   }
 </script>
@@ -108,7 +110,7 @@
       </ul>
     </template>
     <p v-if="creationFailure" role="alert" class="error">{{ creationFailure }}</p>
-    <CustomButton variant="white" class="create" :disabled="isCreating" @click="create">
+    <CustomButton variant="white" class="create" @click="create">
       Créer une commande<span class="visually-hidden"> pour {{ network.name }}</span>
     </CustomButton>
 

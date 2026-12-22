@@ -39,11 +39,13 @@
     description: '',
   })
   const wantedState = ref<DeliveryState>('PREPARATION')
-  const isBusy = ref(false)
+  // Not `disabled` on the buttons: the keyboard focus would be lost (RGAA 12.8).
+  let isBusy = false
   const loadFailure = ref('')
   const failure = ref('')
   const done = ref('')
   const confirmDialog = ref<HTMLDialogElement>()
+  const stateTitle = ref<HTMLElement>()
   const deleteButton = ref<{ $el: HTMLElement }>()
 
   const manages = computed(
@@ -129,27 +131,31 @@
   }
 
   async function changeState(state: DeliveryState) {
+    if (isBusy) return
     done.value = ''
     failure.value = ''
-    isBusy.value = true
+    isBusy = true
     try {
       const changed = await deliveryApi.changeState(id, state)
       show(changed)
       // The form is closed in these states, and freezing may set the freeze date (G8).
       if (!isEditable(changed.state)) fill(changed)
       done.value = `État de la commande : ${STATE_LABELS[changed.state]}.`
+      // The button used may be gone: the focus goes to the new state.
+      stateTitle.value?.focus()
     } catch (e) {
       failure.value = apiErrorMessage(e, "L'état n'a pas pu être changé. Réessayez.", CHANGED)
     } finally {
-      isBusy.value = false
+      isBusy = false
     }
   }
 
   async function remove() {
     confirmDialog.value?.close()
+    if (isBusy) return
     done.value = ''
     failure.value = ''
-    isBusy.value = true
+    isBusy = true
     try {
       await deliveryApi.remove(id)
       await router.push('/administration')
@@ -160,7 +166,7 @@
         CHANGED,
       )
     } finally {
-      isBusy.value = false
+      isBusy = false
     }
   }
 </script>
@@ -188,7 +194,9 @@
       <p role="status" class="done">{{ done }}</p>
 
       <section aria-labelledby="etat-titre" class="card">
-        <h2 id="etat-titre">État : {{ STATE_LABELS[delivery.state] }}</h2>
+        <h2 id="etat-titre" ref="stateTitle" tabindex="-1">
+          État : {{ STATE_LABELS[delivery.state] }}
+        </h2>
         <p v-if="isEditable(delivery.state)">
           Enregistrez vos changements avant de geler ou de terminer la commande.
         </p>
@@ -199,13 +207,11 @@
               {{ label }}
             </option>
           </select>
-          <CustomButton type="submit" variant="green" :disabled="isBusy">
-            Changer l'état
-          </CustomButton>
+          <CustomButton type="submit" variant="green"> Changer l'état </CustomButton>
         </form>
         <template v-else-if="next">
           <p>Prochain état : {{ STATE_LABELS[next] }}. Vous ne pourrez pas revenir en arrière.</p>
-          <CustomButton variant="green" :disabled="isBusy" @click="changeState(next)">
+          <CustomButton variant="green" @click="changeState(next)">
             Passer à l'état « {{ STATE_LABELS[next] }} »
           </CustomButton>
         </template>
@@ -264,7 +270,6 @@
         ref="deleteButton"
         variant="red"
         class="delete"
-        :disabled="isBusy"
         @click="confirmDialog?.showModal()"
       >
         Supprimer la commande

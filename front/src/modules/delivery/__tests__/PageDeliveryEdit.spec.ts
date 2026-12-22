@@ -107,9 +107,11 @@ describe('PageDeliveryEdit', () => {
 
     expect(wrapper.findAll('#etat option')).toHaveLength(5)
     await wrapper.find('#etat').setValue('PREPARATION')
-    await wrapper.find('.state').trigger('submit')
+    // A double click sends one change only.
+    void wrapper.find('.state').trigger('submit')
+    void wrapper.find('.state').trigger('submit')
     await flushPromises()
-    expect(deliveryApi.changeState).toHaveBeenCalledWith(5, 'PREPARATION')
+    expect(deliveryApi.changeState).toHaveBeenCalledExactlyOnceWith(5, 'PREPARATION')
     expect(wrapper.find('#etat-titre').text()).toBe('État : En préparation')
   })
 
@@ -127,6 +129,7 @@ describe('PageDeliveryEdit', () => {
     await button(wrapper, "Passer à l'état").trigger('click')
     await flushPromises()
     expect(deliveryApi.changeState).toHaveBeenCalledWith(5, 'FROZEN')
+    expect(document.activeElement?.id).toBe('etat-titre')
     // Frozen: read only, with the date set by the freeze.
     expect(wrapper.find('.base-form').exists()).toBe(false)
     expect(wrapper.text()).toContain('Date de gel : 10/01/2027')
