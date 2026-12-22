@@ -1,3 +1,5 @@
+import api from '@/config/axios'
+
 /** Same shape as back/src/delivery/dto/summary.dto.ts. Quantities and weights are text with 3 digits. */
 export interface PurchaseSummaryDto {
   products: {
@@ -22,3 +24,21 @@ export interface PurchaseSummaryDto {
   }[]
   totals: { weightKg: string; amountCents: number }
 }
+
+export const EXPORTS = [
+  ['summary.xlsx', 'Récapitulatif (Excel)'],
+  ['summary.pdf', 'Récapitulatif (PDF)'],
+  ['cards.pdf', 'Cartes à imprimer, une par acheteur (PDF)'],
+] as const
+
+/** Address of a file of the summary, with the choices of the screen (ADR 0008, section 12). */
+export const exportUrl = (
+  deliveryId: number,
+  file: (typeof EXPORTS)[number][0],
+  subgroupId?: number,
+  empty = false,
+) =>
+  api.getUri({
+    url: `/delivery/${deliveryId}/purchase/${file}`,
+    params: { subgroupId, empty: empty || undefined },
+  })

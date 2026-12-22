@@ -46,7 +46,13 @@
       égalité ont le même rang.
     </p>
     <p role="status">
-      {{ ranking ? `${ranking.total} acheteur${ranking.total > 1 ? 's' : ''}` : '' }}
+      {{
+        !ranking
+          ? ''
+          : ranking.total
+            ? `${ranking.total} acheteur${ranking.total > 1 ? 's' : ''}`
+            : 'Aucun acheteur dans le classement'
+      }}
     </p>
     <template v-if="failure">
       <p role="alert" class="error">{{ failure }}</p>
@@ -54,7 +60,8 @@
     </template>
     <p v-else-if="!ranking">Chargement...</p>
     <template v-if="ranking">
-      <table v-if="ranking.items.length">
+      <!-- After a failure, the table of the page before would be under the number of another request. -->
+      <table v-if="!failure && ranking.items.length">
         <caption class="visually-hidden">
           Classement des acheteurs, page
           {{
@@ -80,6 +87,7 @@
           </tr>
         </tbody>
       </table>
+      <p v-else-if="!failure && ranking.total">Il n'y a plus d'acheteur sur cette page.</p>
       <!-- Also on an empty last page (an account deactivated meanwhile): the way back stays. -->
       <PageSelector
         v-if="page > 1 || ranking.total > ranking.pageSize"

@@ -30,12 +30,12 @@ async function open(component: object, role: GlobalRole = 'NONE') {
 describe('PageHistory (C9)', () => {
   it('groups my purchases by network then by delivery, with the three totals', async () => {
     vi.mocked(historyApi.mine).mockResolvedValue({
-      totalCents: 1300,
+      totalCents: 500,
       networks: [
         {
           id: 1,
           name: 'Paniers du Lez',
-          totalCents: 1300,
+          totalCents: 500,
           deliveries: [
             {
               id: 9,
@@ -59,7 +59,14 @@ describe('PageHistory (C9)', () => {
       ],
     })
     const { wrapper } = await open(PageHistory)
-    expect(wrapper.find('.total').text()).toContain('13,00 €')
+    expect(wrapper.find('.total').text()).toMatch(/commandes en cours comprises :\s+5,00 €/)
+    // Two deliveries can have the same name: the name of the region says the date and the network too.
+    const ids = wrapper.find('[role=region]').attributes('aria-labelledby')!.split(' ')
+    expect(ids.map((id) => wrapper.find(`#${id}`).text())).toEqual([
+      'Décembre',
+      'Terminée, distribution le 18/12/2026',
+      'Paniers du Lez',
+    ])
     expect(wrapper.find('h2').text()).toBe('Paniers du Lez')
     expect(wrapper.find('section').text()).toContain('Terminée, distribution le 18/12/2026')
     expect(wrapper.find('tbody tr').text()).toMatch(/Pommes\s*3,33 € \(kg\)\s*1,5\s*5,00 €/)
@@ -121,6 +128,7 @@ describe('PageRanking (A8)', () => {
     await button('Suivant').trigger('click')
     await flushPromises()
     expect(wrapper.find('[role=alert]').exists()).toBe(true)
+    expect(wrapper.find('table').exists()).toBe(false)
     await button('Réessayer').trigger('click')
     await flushPromises()
     expect(historyApi.ranking).toHaveBeenLastCalledWith(2)
@@ -130,9 +138,15 @@ describe('PageRanking (A8)', () => {
     vi.mocked(historyApi.ranking)
       .mockResolvedValueOnce({ items: [], total: 51, pageSize: 50 })
       .mockResolvedValueOnce({ items: [], total: 50, pageSize: 50 })
-    const { button } = await open(PageRanking, 'NATIONAL_ADMIN')
+    const { wrapper, button } = await open(PageRanking, 'NATIONAL_ADMIN')
     await button('Suivant').trigger('click')
     await flushPromises()
     expect(button('Précédent').attributes('disabled')).toBeUndefined()
+    expect(wrapper.text()).toContain("Il n'y a plus d'acheteur sur cette page.")
+  })
+  it('says when nobody is ranked yet', async () => {
+    vi.mocked(historyApi.ranking).mockResolvedValue({ items: [], total: 0, pageSize: 50 })
+    const { wrapper } = await open(PageRanking, 'NATIONAL_ADMIN')
+    expect(wrapper.find('[role=status]').text()).toBe('Aucun acheteur dans le classement')
   })
 })

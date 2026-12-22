@@ -6,6 +6,7 @@ import { InvoiceMailController } from './invoice-mail.controller';
 import { InvoiceMailService } from './invoice-mail.service';
 import { ProductController } from './product.controller';
 import { PurchaseController } from './purchase.controller';
+import { PurchaseCrosstabController } from './purchase-crosstab.controller';
 import { PurchaseHistoryController } from './purchase-history.controller';
 import { PurchaseHistoryService } from './purchase-history.service';
 import { PurchaseService } from './purchase.service';
@@ -20,6 +21,7 @@ import { ProductService } from './product.service';
     InvoiceMailController,
     ProductController,
     PurchaseController,
+    PurchaseCrosstabController,
     PurchaseHistoryController,
   ],
   providers: [

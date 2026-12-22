@@ -1,4 +1,5 @@
 import PDFDocument from 'pdfkit';
+import type { CrosstabDto } from './dto/crosstab.dto';
 import type { PurchaseSummaryDto } from './dto/summary.dto';
 import { decimal, money } from './money';
 
@@ -7,8 +8,11 @@ const LINE = 16;
 const CARD_LINES = 40;
 // pdfkit cuts the text with « … » only when it has a height: 14 pt is one line, never two.
 
-function render(draw: (doc: PDFKit.PDFDocument) => void): Promise<Buffer> {
-  const doc = new PDFDocument({ size: 'A4', margin: MARGIN });
+function render(
+  draw: (doc: PDFKit.PDFDocument) => void,
+  layout: 'portrait' | 'landscape' = 'portrait',
+): Promise<Buffer> {
+  const doc = new PDFDocument({ size: 'A4', margin: MARGIN, layout });
   const chunks: Buffer[] = [];
   return new Promise((resolve, reject) => {
     doc.on('data', (chunk: Buffer) => chunks.push(chunk));
@@ -27,7 +31,11 @@ function table(
   widths: number[],
 ): void {
   const row = (cells: string[], bold: boolean) => {
-    if (doc.y + LINE > doc.page.height - MARGIN) doc.addPage();
+    if (doc.y + LINE > doc.page.height - MARGIN) {
+      doc.addPage();
+      // The head again, so that every page can be read alone.
+      if (!bold) row(heads, true);
+    }
     const y = doc.y;
     let x = MARGIN;
     doc.font(bold ? 'Helvetica-Bold' : 'Helvetica').fontSize(10);
@@ -192,4 +200,49 @@ export function cardsPdf(
     });
     if (!buyers.length) doc.text('Aucun achat.', MARGIN, MARGIN);
   });
+}
+
+/** G12, PDF: the buyers in rows, the deliveries of the page in columns (named in a legend under the title). */
+export function crosstabPdf(name: string, data: CrosstabDto): Promise<Buffer> {
+  const amount = (cents: number | null) =>
+    cents === null ? '' : (cents / 100).toFixed(2).replace('.', ',');
+  // Landscape A4: 10 columns of 53 pt hold « 1000,00 ».
+  const wide = 841.89 - 2 * MARGIN;
+  const room = wide - 160 - 70;
+  const each = data.deliveries.length ? room / data.deliveries.length : room;
+  const widths = [160, ...data.deliveries.map(() => each), 70];
+  return render((doc) => {
+    doc.font('Helvetica-Bold').fontSize(16).text(name, MARGIN, MARGIN);
+    doc.moveDown(0.5).font('Helvetica').fontSize(9);
+    for (const d of data.deliveries)
+      doc.text(`n° ${d.id} : ${d.name}`, MARGIN, doc.y, {
+        width: wide,
+        height: 12,
+        ellipsis: true,
+      });
+    doc.text(
+      `Montants en euros. Commandes affichées : ${data.deliveries.length} sur ${data.total}.`,
+      MARGIN,
+      doc.y,
+      { width: wide },
+    );
+    doc.moveDown(0.5);
+    table(
+      doc,
+      ['Acheteur', ...data.deliveries.map((d) => `n° ${d.id}`), 'Total'],
+      [
+        ...data.buyers.map((b) => [
+          `${b.firstName} ${b.lastName}`,
+          ...b.amounts.map(amount),
+          amount(b.totalCents),
+        ]),
+        [
+          'Total',
+          ...data.totals.amounts.map(amount),
+          amount(data.totals.totalCents),
+        ],
+      ],
+      widths,
+    );
+  }, 'landscape');
 }

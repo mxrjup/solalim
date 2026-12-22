@@ -27,7 +27,8 @@
     <CustomButton variant="white" @click="$emit('prev')" :disabled="page <= 1">
       Précédent
     </CustomButton>
-    <span>Page {{ page }}</span>
+    <!-- Read out when it changes (RGAA 7.5). Not role="status": a page keeps one such element, its own. -->
+    <span aria-live="polite" aria-atomic="true">Page {{ page }}</span>
     <CustomButton variant="white" @click="$emit('next')" :disabled="!hasNext">
       Suivant
     </CustomButton>

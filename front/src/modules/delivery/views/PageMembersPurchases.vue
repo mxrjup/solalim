@@ -2,7 +2,7 @@
   import { computed, nextTick, onMounted, ref } from 'vue'
   import { useRoute } from 'vue-router'
   import CustomButton from '@/modules/basic/CustomButton.vue'
-  import { apiErrorMessage, isNotFound } from '@/config/axios'
+  import { apiErrorMessage, isForbidden, isNotFound } from '@/config/axios'
   import { useAuthStore } from '@/modules/auth/store'
   import { can } from '@/modules/auth/permissions'
   import PurchaseForm from '../components/PurchaseForm.vue'
@@ -80,7 +80,7 @@
         403: 'Cette page est réservée à ceux qui gèrent la commande et aux régulateurs.',
         404: "Cette commande n'existe pas, ou vous n'y avez pas accès.",
       })
-      refused.value = isNotFound(e) || loadFailure.value.startsWith('Cette page')
+      refused.value = isNotFound(e) || isForbidden(e)
     }
   }
   onMounted(load)
@@ -203,26 +203,27 @@
             </tfoot>
           </table>
         </div>
-        <p role="status" class="done">{{ status }}</p>
-
-        <section v-if="editable && edited" aria-labelledby="achats-titre">
-          <h2 id="achats-titre" ref="formTitle" tabindex="-1">Achats de {{ fullName(edited) }}</h2>
-          <p>Pour retirer un achat, effacez sa quantité.</p>
-          <PurchaseForm
-            :key="edited.id"
-            :products="grid.products"
-            :purchases="purchasesOf(edited.id)"
-            submit-label="Enregistrer ses achats"
-            :write="write"
-            :error-messages="{
-              403: 'Vous ne pouvez plus modifier les achats de cette commande.',
-              404: 'Cette personne n\'est plus acheteuse du réseau, ou vous n\'y avez plus accès. Vous pouvez seulement retirer ses achats.',
-            }"
-            @status="status = $event"
-          />
-          <CustomButton variant="white" class="close" @click="close">Fermer</CustomButton>
-        </section>
       </template>
+      <!-- Outside the branches above: it stays when the last buyer goes out of the table (RGAA 7.5). -->
+      <p role="status" class="done">{{ status }}</p>
+
+      <section v-if="editable && edited" aria-labelledby="achats-titre">
+        <h2 id="achats-titre" ref="formTitle" tabindex="-1">Achats de {{ fullName(edited) }}</h2>
+        <p>Pour retirer un achat, effacez sa quantité.</p>
+        <PurchaseForm
+          :key="edited.id"
+          :products="grid.products"
+          :purchases="purchasesOf(edited.id)"
+          submit-label="Enregistrer ses achats"
+          :write="write"
+          :error-messages="{
+            403: 'Vous ne pouvez plus modifier les achats de cette commande.',
+            404: 'Cette personne n\'est plus acheteuse du réseau, ou vous n\'y avez plus accès. Vous pouvez seulement retirer ses achats.',
+          }"
+          @status="status = $event"
+        />
+        <CustomButton variant="white" class="close" @click="close">Fermer</CustomButton>
+      </section>
     </template>
   </div>
 </template>

@@ -7,7 +7,7 @@
   import type { SubgroupDto } from '@/modules/network/types/SubgroupDto'
   import { deliveryApi } from '../services/delivery.api'
   import { purchaseApi } from '../services/purchase.api'
-  import type { PurchaseSummaryDto } from '../summary'
+  import { EXPORTS, exportUrl, type PurchaseSummaryDto } from '../summary'
   import { frenchDecimal, priceText, type DeliveryDetailDto } from '../types'
 
   // Inventory G11, P5: totals by product and by buyer. The back limits a regulator to their own subgroups.
@@ -119,6 +119,16 @@
       <p v-if="subgroupId">
         Les quantités et les cartons sont ceux de ce sous-groupe, pas de toute la commande.
       </p>
+      <h2 id="telecharger">Télécharger</h2>
+      <!-- `download`: the page stays open when the API refuses, instead of showing its raw answer. -->
+      <ul class="files" aria-labelledby="telecharger">
+        <li v-for="[file, label] in EXPORTS" :key="file">
+          <a :href="exportUrl(id, file, subgroupId || undefined, showEmpty)" download>{{
+            label
+          }}</a>
+        </li>
+      </ul>
+      <p>Si le téléchargement échoue, rechargez la page : elle dit pourquoi.</p>
       <h2 id="par-produit">Par produit</h2>
       <p v-if="!products.length">Aucun achat.</p>
       <!-- Focusable: a keyboard user can scroll the table. -->
@@ -260,6 +270,14 @@
     margin: 0;
     padding: 0;
     list-style: none;
+  }
+
+  .files li {
+    padding-block: var(--space-1);
+  }
+
+  a:not(.custom-button) {
+    color: var(--color-primary);
   }
 
   .error {

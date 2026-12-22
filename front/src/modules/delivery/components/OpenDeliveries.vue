@@ -22,7 +22,10 @@
   const buys = buysIn(useAuthStore().user, networkId)
 
   // G9. The producer of a delivery finds this link on the page of their delivery.
-  const managesPurchases = props.membership.roles.some((r) => r === 'REGULATOR' || r === 'REFERENT')
+  // The API answers 403 to a regulator without a subgroup.
+  const { roles, subgroupId } = props.membership
+  const managesPurchases =
+    roles.includes('REFERENT') || (roles.includes('REGULATOR') && subgroupId !== null)
 
   const deliveries = ref<DeliveryPageDto | null>(null)
   /** What the caller ordered, by delivery. Absent: not read yet. */
@@ -127,6 +130,7 @@
     </ul>
     <PageSelector
       v-if="deliveries && deliveries.total > deliveries.pageSize"
+      :aria-label="`Pagination des commandes de ${membership.networkName}`"
       :page="page"
       :has-next="page * deliveries.pageSize < deliveries.total"
       @prev="load(page - 1)"

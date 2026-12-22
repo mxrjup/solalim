@@ -146,16 +146,44 @@ describe('PageMembersPurchases', () => {
     expect(document.activeElement?.tagName).toBe('H1')
   })
 
-  it('is read only once the delivery is frozen', async () => {
-    const wrapper = await open('FROZEN')
+  it('keeps the result on screen when the last buyer goes out', async () => {
+    vi.mocked(purchaseApi.grid).mockResolvedValue({ ...grid(FIRST.slice(0, 1)), users: [ana] })
+    const wrapper = await open()
+    const status = wrapper.find('.done').element
+    await wrapper.find('#modifier-7').trigger('click')
+    vi.mocked(purchaseApi.saveFor).mockResolvedValue([])
+    vi.mocked(purchaseApi.grid).mockResolvedValue({ ...grid([]), users: [] })
+    await wrapper.find('#quantite-1').setValue('')
+    await wrapper.find('form').trigger('submit')
+    await flushPromises()
+    expect(wrapper.text()).toContain('Aucun acheteur.')
+    expect(wrapper.find('.done').text()).toBe('Ana Roy : Achats annulés.')
+    // The same element: a screen reader reads its new text.
+    expect(wrapper.find('.done').element).toBe(status)
+  })
+
+  it.each([
+    ['REFERENT', '/commandes/5'],
+    ['REGULATOR', '/mes-commandes'],
+  ] as const)('gives a %s a way back they may open', async (role, to) => {
+    useAuthStore().user = user('NONE', [{ networkId: 2, roles: [role] }])
+    const wrapper = await open()
+    expect(wrapper.findComponent(RouterLinkStub).props('to')).toBe(to)
+  })
+
+  it.each(['FROZEN', 'TERMINATED'] as const)('is read only once the delivery is %s', async (s) => {
+    const wrapper = await open(s)
     expect(wrapper.text()).toContain('ses achats ne changent plus')
     expect(wrapper.find('#modifier-7').exists()).toBe(false)
   })
 
-  it('says who may open the page, without a useless « Réessayer »', async () => {
-    vi.mocked(purchaseApi.grid).mockRejectedValue(axiosError(403))
+  it.each([
+    [403, 'réservée'],
+    [404, "n'existe pas"],
+  ])('explains a %i, without a useless « Réessayer »', async (code, text) => {
+    vi.mocked(purchaseApi.grid).mockRejectedValue(axiosError(code))
     const wrapper = await open()
-    expect(wrapper.find('[role=alert]').text()).toContain('réservée')
+    expect(wrapper.find('[role=alert]').text()).toContain(text)
     expect(wrapper.text()).not.toContain('Réessayer')
   })
 })

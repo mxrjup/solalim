@@ -5,7 +5,7 @@
   import { useAuthStore } from '@/modules/auth/store'
   import { deliveryApi } from '@/modules/delivery/services/delivery.api'
   import { networkApi } from '../services/network.api'
-  import type { NetworkPageDto } from '../types/NetworkResponseDto'
+  import type { NetworkPageDto, NetworkResponseDto } from '../types/NetworkResponseDto'
   import { placeOf } from '../place'
   import PageSelector from './PageSelector.vue'
 
@@ -48,6 +48,9 @@
       (n) => !memberships.value.some((m) => m.networkId === n.id),
     ),
   )
+
+  const hiddenText = (n: NetworkResponseDto) =>
+    [!n.visible && 'Réseau masqué', !n.active && 'Réseau inactif'].filter(Boolean).join(', ')
 
   async function load(wanted: number) {
     const call = ++lastCall
@@ -122,6 +125,8 @@
       <ul v-else>
         <li v-for="n in others" :key="n.id">
           <RouterLink :to="`/network/${n.id}`">{{ n.name }}</RouterLink>
+          <!-- Only an admin or a manager of the network receives it when it is hidden or inactive. -->
+          <strong v-if="!n.visible || !n.active">{{ hiddenText(n) }}</strong>
           <span v-if="placeOf(n)">{{ placeOf(n) }}</span>
         </li>
       </ul>

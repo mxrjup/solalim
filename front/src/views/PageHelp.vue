@@ -462,6 +462,10 @@
         </li>
         <li>Si le réseau a des sous-groupes, choisissez-en un pour voir ses totaux seulement.</li>
         <li>Cochez la case pour voir aussi les produits et les acheteurs sans achat.</li>
+        <li>
+          Sous « Télécharger », choisissez un fichier : Excel, PDF, ou des cartes à imprimer pour la
+          distribution. Le fichier suit vos choix : le sous-groupe et la case.
+        </li>
       </ol>
       <h3>Changer l'état d'une commande</h3>
       <ul>
@@ -484,6 +488,16 @@
           Un producteur avance d'un état à la fois : ouverte, gelée, terminée. Il ne peut pas
           revenir en arrière. En cas d'erreur, il demande au référent du réseau.
         </li>
+      </ol>
+      <h3>Comparer les achats de plusieurs commandes</h3>
+      <ol>
+        <li>Dans « Administration », sous « Actions », cliquez sur « Achats par commande ».</li>
+        <li>
+          Cochez les états des commandes à voir. Le tableau montre chaque acheteur, son montant dans
+          chaque commande et son total. Il y a 10 commandes au plus par page.
+        </li>
+        <li>Un producteur voit seulement ses propres commandes.</li>
+        <li>Pour garder le tableau, cliquez sur « Télécharger ce tableau (PDF) ».</li>
       </ol>
       <h3>Voir les archives</h3>
       <ol>
