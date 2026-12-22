@@ -59,7 +59,7 @@
   }
 
   async function send() {
-    if (!form.userIds.length) throw new Error('Cochez au moins un acheteur.')
+    if (!form.userIds.length) throw new Error('Acheteurs : cochez au moins une personne.')
     const { subject, body, userIds } = form
     try {
       const answer = await orderMailApi.send(id, { subject, body, userIds })

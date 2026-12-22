@@ -66,7 +66,7 @@ describe('PageOrderMail', () => {
     await wrapper.findAll('.actions button')[1]!.trigger('click')
     await wrapper.find('form').trigger('submit')
     await flushPromises()
-    expect(wrapper.find('[role=alert]').text()).toBe('Cochez au moins un acheteur.')
+    expect(wrapper.find('[role=alert]').text()).toBe('Acheteurs : cochez au moins une personne.')
     expect(orderMailApi.send).not.toHaveBeenCalled()
   })
 
