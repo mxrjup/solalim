@@ -116,6 +116,7 @@ export class DeliveryService {
         { networkId },
         visible,
         query.state ? { state: { in: query.state } } : {},
+        query.scope === 'mine' ? { producerId: user.id } : {},
       ],
     };
     const page = query.page ?? 1;
