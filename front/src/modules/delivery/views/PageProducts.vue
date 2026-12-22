@@ -368,7 +368,10 @@
             v-model="form.quantum"
             title="Fraction commandable (exemple : 0,5 pour une demi-unité)"
           />
-          <ElementForm v-model="form.unitWeight" title="Poids (facultatif, d'une unité en kg)" />
+          <ElementForm
+            v-model="form.unitWeight"
+            title="Poids d'une unité en kg (facultatif, recalculé si l'unité change)"
+          />
           <ElementForm
             title="Image (facultatif, JPEG, PNG ou WebP)"
             type="file"

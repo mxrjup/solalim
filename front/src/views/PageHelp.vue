@@ -330,7 +330,8 @@
         <li>
           Pour ajouter un produit, remplissez au moins le nom, le prix et l'unité, puis cliquez sur
           « Ajouter ». L'unité est simplifiée : « kilo » devient « kg », « 0,5 kg » devient « 500g »
-          et le poids est rempli.
+          et le poids est rempli. Si vous changez l'unité plus tard, le poids change aussi :
+          vérifiez-le.
         </li>
         <li>
           Le quota est la quantité maximale que tous les acheteurs peuvent commander ensemble. Sans
