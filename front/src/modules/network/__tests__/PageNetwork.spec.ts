@@ -61,6 +61,9 @@ describe('PageNetwork search (P30)', () => {
       pageSize: 10,
     })
     const wrapper = await mountPage()
+    // On the list page the names are h2 and « Description » is h3 (default level).
+    expect(wrapper.find('h2.name').exists()).toBe(true)
+    expect(wrapper.find('h3.sub').text()).toBe('Description')
     const card = wrapper.get('.description')
     expect(card.text()).toContain('Titre Paniers & bio Frais')
     expect(card.find('h2, b').exists()).toBe(false)

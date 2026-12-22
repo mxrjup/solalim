@@ -44,14 +44,19 @@
       <p v-else>{{ placeOf(network) }}</p>
     </div>
     <div class="description">
-      <h3>Description</h3>
+      <component :is="`h${level + 1}`" class="sub">Description</component>
       <p v-if="!summary" class="empty-information">
         Aucune description disponible
       </p>
       <p v-else>{{ summary }}</p>
     </div>
     <div class="button">
-      <CustomButton variant="green" :to="`/network/${network.id}`">Voir les détails</CustomButton>
+      <CustomButton
+        variant="green"
+        :to="`/network/${network.id}`"
+        :aria-label="`Voir les détails du réseau ${network.name}`"
+        >Voir les détails</CustomButton
+      >
       <slot />
     </div>
   </div>
@@ -63,7 +68,7 @@
     font-size: 1.17em;
   }
 
-  h3 {
+.sub {
     font-size: 1em;
   }
 

@@ -49,7 +49,7 @@
     <p v-else-if="!networks" role="status">Chargement...</p>
     <template v-else>
       <p role="status">{{ count }}</p>
-      <ul v-if="networks.items.length">
+      <ul v-if="networks.items.length" role="list">
         <li v-for="n in networks.items" :key="n.id">
           <NetworkElement :network="n" :level="3">
             <!-- The visible text « Rejoindre » stays at the start of the name (RGAA 6.1). -->

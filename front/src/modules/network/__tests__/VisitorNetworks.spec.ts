@@ -56,6 +56,11 @@ describe('Home page of a visitor: the networks to join (V1)', () => {
     const first = wrapper.findAll('li')[0]!
     // The names sit under the h2 of the section (RGAA 9.1).
     expect(first.find('h3.name').text()).toBe('Réseau 4')
+    expect(first.find('h4.sub').text()).toBe('Description')
+    expect(
+      first.findAllComponents(RouterLinkStub).find((l: VueWrapper) => l.text() === 'Voir les détails')!
+        .attributes('aria-label'),
+    ).toBe('Voir les détails du réseau Réseau 4')
     expect(first.text()).toContain('Montpellier, département 34, Occitanie')
     expect(first.text()).toContain('Paniers bio')
     const join = first.findAllComponents(RouterLinkStub).find((l: VueWrapper) => l.text() === 'Rejoindre')!
