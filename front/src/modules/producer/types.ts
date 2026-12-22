@@ -12,6 +12,12 @@ export interface ProducerDto {
   networks: { id: number; name: string }[]
 }
 
+/** A point of the public map: only the producers that have a position. */
+export type ProducerMapPointDto = Omit<ProducerDto, 'description' | 'latitude' | 'longitude'> & {
+  latitude: number
+  longitude: number
+}
+
 export type PositionDto =
   | { plusCode: string }
   | { latitude: number; longitude: number }

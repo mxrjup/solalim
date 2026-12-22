@@ -1,7 +1,12 @@
 import api from '@/config/axios'
-import type { ProducerDto, ProducerProfileRequestDto } from '../types'
+import type { ProducerDto, ProducerMapPointDto, ProducerProfileRequestDto } from '../types'
 
 export const producerApi = {
+  async map(): Promise<ProducerMapPointDto[]> {
+    const { data } = await api.get<ProducerMapPointDto[]>('/producer/map')
+    return data
+  },
+
   async get(id: number): Promise<ProducerDto> {
     const { data } = await api.get<ProducerDto>(`/producer/${id}`)
     return data

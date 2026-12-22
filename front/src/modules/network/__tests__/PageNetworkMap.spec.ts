@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import L from 'leaflet'
 import { enableAutoUnmount, flushPromises, mount, RouterLinkStub } from '@vue/test-utils'
 import PageNetworkMap from '../views/PageNetworkMap.vue'
+import { producerApi } from '@/modules/producer/services/producer.api'
 import { mapApi } from '../services/map.api'
 
 const popups: string[] = []
@@ -19,6 +20,9 @@ vi.mock('leaflet', () => {
   }
 })
 vi.mock('leaflet/dist/leaflet.css', () => ({}))
+const flags = vi.hoisted(() => ({ parityEnabled: false }))
+vi.mock('@/config/features', () => flags)
+vi.mock('@/modules/producer/services/producer.api', () => ({ producerApi: { map: vi.fn() } }))
 vi.mock('../services/map.api', () => ({ mapApi: { points: vi.fn() } }))
 
 enableAutoUnmount(afterEach)
@@ -38,6 +42,7 @@ describe('PageNetworkMap', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     popups.length = 0
+    flags.parityEnabled = false
   })
 
   it('loads no third-party tile before the user asks for the map', async () => {
@@ -72,6 +77,60 @@ describe('PageNetworkMap', () => {
     expect(items[0]!.text()).toBe('Réseau <b>A</b>, Montpellier, Occitanie')
     expect(wrapper.findComponent(RouterLinkStub).props('to')).toBe('/network/1')
     expect(popups[0]).toBe('<a href="/network/1">Réseau &lt;b&gt;A&lt;/b&gt;</a>')
+  })
+
+  it('adds the producers when the parity flag is on, in their own list (V2)', async () => {
+    flags.parityEnabled = true
+    vi.mocked(mapApi.points).mockResolvedValue([point(1, 'A')])
+    vi.mocked(producerApi.map).mockResolvedValue([
+      {
+        id: 9,
+        firstName: 'Zoé',
+        lastName: '<b>Roy</b>',
+        imageUrl: null,
+        latitude: 43.5,
+        longitude: 3.8,
+        networks: [{ id: 1, name: 'A' }],
+      },
+    ])
+    const wrapper = mountPage()
+    await flushPromises()
+    expect(wrapper.find('[role=status]').text()).toBe('1 réseau et 1 producteur sur la carte.')
+    expect(wrapper.find('[aria-labelledby=producers-title] li').text()).toBe('Zoé <b>Roy</b>, A')
+    await wrapper.find('button').trigger('click')
+    await flushPromises()
+    expect(popups[1]).toBe('<a href="/producteurs/9">Zoé &lt;b&gt;Roy&lt;/b&gt;</a>, producteur')
+    expect(wrapper.text()).toContain('Petits cercles bruns')
+  })
+
+  it('does not ask for the producers while the parity flag is off', async () => {
+    vi.mocked(mapApi.points).mockResolvedValue([point(1, 'A')])
+    mountPage()
+    await flushPromises()
+    expect(producerApi.map).not.toHaveBeenCalled()
+  })
+
+  it('keeps the networks when the producers do not load', async () => {
+    flags.parityEnabled = true
+    vi.mocked(mapApi.points).mockResolvedValue([point(1, 'A')])
+    vi.mocked(producerApi.map).mockRejectedValue(new Error('down'))
+    const wrapper = mountPage()
+    await flushPromises()
+    expect(wrapper.findAll('li')).toHaveLength(1)
+    expect(wrapper.find('[role=alert]').text()).toContain('Les producteurs ne se chargent pas')
+  })
+
+  it('offers the map only once the producers are there, so none is missing on it', async () => {
+    flags.parityEnabled = true
+    vi.mocked(mapApi.points).mockResolvedValue([point(1, 'A')])
+    let answer!: (list: []) => void
+    vi.mocked(producerApi.map).mockReturnValue(new Promise((resolve) => (answer = resolve)))
+    const wrapper = mountPage()
+    await flushPromises()
+    expect(wrapper.find('button').exists()).toBe(false)
+    answer([])
+    await flushPromises()
+    expect(wrapper.find('button').exists()).toBe(true)
   })
 
   it('says when the map does not load', async () => {
