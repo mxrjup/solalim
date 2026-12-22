@@ -1,0 +1,167 @@
+import PDFDocument from 'pdfkit';
+import type { PurchaseSummaryDto } from './dto/summary.dto';
+
+const MARGIN = 40;
+const LINE = 16;
+
+/** 1250 → « 12,50 € ». */
+export const money = (cents: number): string =>
+  `${(cents / 100).toFixed(2).replace('.', ',')} €`;
+
+/** « 1.500 » → « 1,5 » (3 digits, no useless zero). */
+const decimal = (text: string): string =>
+  String(Number(text)).replace('.', ',');
+
+function render(draw: (doc: PDFKit.PDFDocument) => void): Promise<Buffer> {
+  const doc = new PDFDocument({ size: 'A4', margin: MARGIN });
+  const chunks: Buffer[] = [];
+  return new Promise((resolve, reject) => {
+    doc.on('data', (chunk: Buffer) => chunks.push(chunk));
+    doc.on('end', () => resolve(Buffer.concat(chunks)));
+    doc.on('error', reject);
+    draw(doc);
+    doc.end();
+  });
+}
+
+/** A table: the first column is left, the others right. Starts a page when the row does not fit. */
+function table(
+  doc: PDFKit.PDFDocument,
+  heads: string[],
+  rows: string[][],
+  widths: number[],
+): void {
+  const row = (cells: string[], bold: boolean) => {
+    if (doc.y + LINE > doc.page.height - MARGIN) doc.addPage();
+    const y = doc.y;
+    let x = MARGIN;
+    doc.font(bold ? 'Helvetica-Bold' : 'Helvetica').fontSize(10);
+    cells.forEach((cell, i) => {
+      doc.text(cell, x, y, {
+        width: widths[i],
+        align: i === 0 ? 'left' : 'right',
+        lineBreak: false,
+        ellipsis: true,
+      });
+      x += widths[i];
+    });
+    doc.y = y + LINE;
+  };
+  row(heads, true);
+  rows.forEach((cells) => row(cells, false));
+}
+
+/** G11, PDF table: totals by product, then by buyer. Products and buyers with no purchase are left out. */
+export function summaryPdf(
+  name: string,
+  summary: PurchaseSummaryDto,
+): Promise<Buffer> {
+  return render((doc) => {
+    doc.font('Helvetica-Bold').fontSize(16).text(name, MARGIN, MARGIN);
+    doc.moveDown(0.5);
+    doc.font('Helvetica').fontSize(11).text('Récapitulatif par produit');
+    doc.moveDown(0.5);
+    table(
+      doc,
+      ['Produit', 'Prix', 'Quantité', 'Cartons', 'Poids (kg)', 'Montant'],
+      [
+        ...summary.products
+          .filter((p) => Number(p.quantity) > 0)
+          .map((p) => [
+            p.name,
+            money(p.priceCents),
+            `${decimal(p.quantity)} ${p.unit}`,
+            p.packages === null ? '' : String(p.packages),
+            p.weightKg === null ? '' : decimal(p.weightKg),
+            money(p.amountCents),
+          ]),
+        [
+          'Total',
+          '',
+          '',
+          '',
+          decimal(summary.totals.weightKg),
+          money(summary.totals.amountCents),
+        ],
+      ],
+      [175, 65, 100, 55, 65, 55],
+    );
+    doc.moveDown(1);
+    doc
+      .font('Helvetica')
+      .fontSize(11)
+      .text('Récapitulatif par acheteur', MARGIN);
+    doc.moveDown(0.5);
+    table(
+      doc,
+      ['Acheteur', 'Poids (kg)', 'Montant'],
+      summary.buyers
+        .filter((b) => b.lines.length > 0)
+        .map((b) => [
+          `${b.firstName} ${b.lastName}`,
+          decimal(b.weightKg),
+          money(b.amountCents),
+        ]),
+      [315, 100, 100],
+    );
+  });
+}
+
+/** G11, PDF cards to print: one card per buyer, with the lines of their purchase and the total. */
+export function cardsPdf(
+  name: string,
+  summary: PurchaseSummaryDto,
+): Promise<Buffer> {
+  const products = new Map(summary.products.map((p) => [p.productId, p]));
+  const width = 595.28 - 2 * MARGIN;
+  return render((doc) => {
+    const buyers = summary.buyers.filter((b) => b.lines.length > 0);
+    buyers.forEach((b) => {
+      const height = (b.lines.length + 3) * LINE + 12;
+      if (doc.y + height > doc.page.height - MARGIN) doc.addPage();
+      const top = doc.y;
+      doc.rect(MARGIN, top, width, height).stroke();
+      doc.font('Helvetica-Bold').fontSize(12);
+      doc.text(`${b.firstName} ${b.lastName}`, MARGIN + 8, top + 6, {
+        width: width - 16,
+        lineBreak: false,
+        ellipsis: true,
+      });
+      doc.font('Helvetica').fontSize(9).fillColor('#444444');
+      doc.text(name, MARGIN + 8, top + 6 + LINE, {
+        width: width - 16,
+        lineBreak: false,
+        ellipsis: true,
+      });
+      doc.fillColor('black').fontSize(10);
+      b.lines.forEach((l, i) => {
+        const p = products.get(l.productId);
+        const y = top + 6 + (i + 2) * LINE;
+        doc.text(
+          `${p?.name ?? ''} — ${decimal(l.quantity)} ${p?.unit ?? ''}`,
+          MARGIN + 8,
+          y,
+          { width: width - 100, lineBreak: false, ellipsis: true },
+        );
+        doc.text(money(l.amountCents), MARGIN + width - 90, y, {
+          width: 82,
+          align: 'right',
+          lineBreak: false,
+        });
+      });
+      doc.font('Helvetica-Bold');
+      const y = top + 6 + (b.lines.length + 2) * LINE;
+      doc.text(`Total (${decimal(b.weightKg)} kg)`, MARGIN + 8, y, {
+        width: width - 100,
+        lineBreak: false,
+      });
+      doc.text(money(b.amountCents), MARGIN + width - 90, y, {
+        width: 82,
+        align: 'right',
+        lineBreak: false,
+      });
+      doc.y = top + height + 10;
+    });
+    if (!buyers.length) doc.text('Aucun achat.', MARGIN, MARGIN);
+  });
+}

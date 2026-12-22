@@ -732,6 +732,44 @@ describe('Purchase routes (HTTP, real guards)', () => {
       });
     });
 
+    it('gives the Excel and PDF files of the summary, with the same rights (G11)', async () => {
+      is.referent = true;
+      prisma.networkMembership.findMany.mockResolvedValue([
+        { subgroupId: null, user: bea },
+      ]);
+      prisma.purchase.findMany.mockResolvedValue([]);
+      prisma.product.findMany.mockResolvedValue([]);
+      for (const [file, type, head] of [
+        ['summary.xlsx', 'spreadsheetml.sheet', 'PK'],
+        ['summary.pdf', 'application/pdf', '%PDF'],
+        ['cards.pdf', 'application/pdf', '%PDF'],
+      ]) {
+        const res = await call('get', `/delivery/5/purchase/${file}`)
+          .buffer(true)
+          .parse((r, done) => {
+            const chunks: Buffer[] = [];
+            r.on('data', (c: Buffer) => chunks.push(c));
+            r.on('end', () => done(null, Buffer.concat(chunks)));
+          })
+          .expect(200);
+        expect(res.headers['content-type']).toContain(type);
+        expect(res.headers['content-disposition']).toContain(
+          `attachment; filename="commande-5-`,
+        );
+        expect(res.headers['cache-control']).toBe('no-store');
+        expect((res.body as Buffer).subarray(0, head.length).toString()).toBe(
+          head,
+        );
+      }
+    });
+
+    it('answers 403 on the Excel and PDF files to a plain buyer (G11)', async () => {
+      is.memberships = [buyer];
+      await call('get', '/delivery/5/purchase/summary.xlsx').expect(403);
+      await call('get', '/delivery/5/purchase/summary.pdf').expect(403);
+      await call('get', '/delivery/5/purchase/cards.pdf').expect(403);
+    });
+
     it('answers 403 on /summary to a plain buyer (G11)', async () => {
       is.memberships = [buyer];
       await call('get', '/delivery/5/purchase/summary').expect(403);

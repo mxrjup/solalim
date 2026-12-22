@@ -99,6 +99,16 @@ export class PurchaseService {
     query: PurchaseGridQueryDto,
   ): Promise<PurchaseGridDto> {
     const { row, ctx } = await this.deliveries.visible(user, deliveryId);
+    return this.readGrid(user, row, ctx, query);
+  }
+
+  private async readGrid(
+    user: AuthUser,
+    row: { id: number; networkId: number; producerId: number | null },
+    ctx: Context,
+    query: PurchaseGridQueryDto,
+  ): Promise<PurchaseGridDto> {
+    const deliveryId = row.id;
     const scope = this.scope(user, row, ctx);
     const wanted = query.subgroupId;
     if (scope !== 'all' && wanted !== undefined && !scope.includes(wanted))
@@ -166,6 +176,17 @@ export class PurchaseService {
     query: PurchaseGridQueryDto,
   ): Promise<PurchaseSummaryDto> {
     return summarize(await this.grid(user, deliveryId, query));
+  }
+
+  /** G11 exports: the delivery name and the totals, from one read of the delivery. */
+  async summaryExport(
+    user: AuthUser,
+    deliveryId: number,
+    query: PurchaseGridQueryDto,
+  ): Promise<{ name: string; summary: PurchaseSummaryDto }> {
+    const { row, ctx } = await this.deliveries.visible(user, deliveryId);
+    const grid = await this.readGrid(user, row, ctx, query);
+    return { name: row.name, summary: summarize(grid) };
   }
 
   /** `'all'` for a manager and the linked producer, else the subgroups the caller regulates; 403 for anyone else. */

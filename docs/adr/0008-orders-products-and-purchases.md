@@ -136,7 +136,7 @@ On garde `JournalEntry` de l'ADR 0005 §8 (aucune donnée personnelle dans `deta
 
 ### 10. Ce qui reste aux tâches suivantes
 
-- Format exact des exports Excel et PDF (G11, G12) et choix de leurs bibliothèques : tâche P18 (#170), avec la même règle (pur JavaScript, peu de dépendances).
+- Exports du récapitulatif (G11) : fait en P18, voir §12. Reste : tableau croisé de plusieurs commandes (G12), suite de P18 (#170).
 - E-mails (C15, G16) : P26 (#183), après le choix du SMTP.
 - Recherche de réseau (T5) : P30 (#190).
 - Liste des réseaux où l'on est producteur (P1) : `GET /network/page/:page?scope=manage` de l'ADR 0005 inclut (fait en P10, `PermissionService.manageScope`), les réseaux où l'appelant a `isProducer` (changement de contrat noté dans P10).
@@ -152,6 +152,15 @@ On garde `JournalEntry` de l'ADR 0005 §8 (aucune donnée personnelle dans `deta
 - Effacement RGPD d'un compte : la fiche part en cascade, mais l'objet MinIO de l'image reste (shortcut : à supprimer avec la purge des images orphelines, avant l'allumage de la parité).
 - Description par défaut des commandes (P6) : le front lit la fiche et la propose ; l'API des commandes ne change pas.
 - Image : `POST /producer/:id/image`, mêmes règles que celle d'un produit (signature, 5 Mo, déjà réduite par le front). L'ancien objet est supprimé s'il n'est plus cité par un réseau ni par une fiche. Les `removeImage` du producteur et du produit comptent aussi les produits ; celui du réseau ne compte rien (aucune clé n'est partagée avec un réseau aujourd'hui).
+
+### 12. Exports du récapitulatif (G11, P18)
+
+- Trois fichiers, mêmes droits et même filtre `subgroupId` que `/summary` : `summary.xlsx` (Excel), `summary.pdf` (tableau par produit puis par acheteur), `cards.pdf` (une carte par acheteur, à imprimer). Nom : `commande-<id>-recapitulatif.xlsx`, `…pdf`, `commande-<id>-cartes.pdf`.
+- Bibliothèques (pur JavaScript, peu de dépendances) : `pdfkit` pour les PDF (polices Helvetica intégrées, accents et € corrects) et `fflate` (déjà tirée par `pdfkit`) pour le zip d'un `.xlsx` écrit à la main (une feuille, `src/delivery/summary-xlsx.ts`). Choix écarté : `exceljs` (21 Mo, dépendances anciennes) et `pdfmake` (12 Mo, pose `pdfkit` de toute façon).
+- Excel : produits en lignes, acheteurs en colonnes. Les quantités et les montants sont des formules (`SUM`, `SUMPRODUCT(ROUND(prix × quantités, 2))` : une ligne est arrondie au centime avant la somme, comme dans l'app) ; le résultat est aussi écrit dans la cellule, et `fullCalcOnLoad` force le calcul à l'ouverture. Cartons et poids sont des valeurs. Contrôlé avec LibreOffice : le total recalculé est celui de l'API.
+- shortcut : les fichiers laissent de côté les produits et les acheteurs sans achat (pas d'option « afficher les vides » comme à l'écran) ; à ajouter si un utilisateur le demande. Une carte est une ligne par produit sur toute la largeur de la page (pas de grille de cartes) : une carte ne déborde jamais.
+- Les fichiers contiennent des noms de personnes : `Cache-Control: no-store`.
+
 
 ## Contrat d'API
 
@@ -235,7 +244,8 @@ interface MessageDto { id: number; networkId: number | null; title: string; text
 | `PUT /producer/:id/profile` `{ description?, plusCode?, latitude?, longitude? }` | P28 (P6, G17, T6) | selon §11 | `ProducerDto` ; 400 position ; 404 (aussi sans droit) |
 | `POST /producer/:id/image` (multipart, champ `image`) | P28 | selon §11 | `ProducerDto` |
 | `GET /message`, `POST /message`, `PUT /message/:id`, `DELETE /message/:id` | P22 | selon §5 | `MessageDto` |
-| Récapitulatifs et exports (`/delivery/:id/summary`…) | P18 | selon §8 | fixés par P18 |
+| `GET /delivery/:id/purchase/summary.xlsx`, `summary.pdf`, `cards.pdf` (même `subgroupId`) | P18 | selon §8 (comme la grille) | fichier à télécharger (`Content-Disposition: attachment`, `Cache-Control: no-store`) |
+| Tableau croisé de plusieurs commandes (G12) | P18 | selon §8 | fixé par la suite de P18 |
 
 Nouveaux `code` d'erreur : `DELIVERY_STATE`, `DELIVERY_NOT_EMPTY`, `PRODUCT_HAS_PURCHASES`, `SUBGROUP_NOT_EMPTY`, `SUBGROUP_NAME_TAKEN` (409, nom déjà pris dans le réseau), `NETWORK_INACTIVE`, `NETWORK_NOT_EMPTY`. Nouveaux textes 400 (à ajouter aux `RULES` du front) : `quantity must be a multiple of the quantum`, `productId must be a product of this delivery`, `items must name each product once`, `producerId must be a producer of this network`, `subgroupId is required for a regulator`, `subgroupId must be a subgroup of this network` ; pour la longueur d'un texte riche, le texte par défaut de `@MaxLength`, avec le nom du champ (`description must be shorter than or equal to 20000 characters`), contrôlé après nettoyage.
 
