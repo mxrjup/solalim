@@ -4,6 +4,7 @@ import { MinioModule } from '../minio/minio.module';
 import { DeliveryController } from './delivery.controller';
 import { ProductController } from './product.controller';
 import { PurchaseController } from './purchase.controller';
+import { PurchaseCrosstabController } from './purchase-crosstab.controller';
 import { PurchaseHistoryController } from './purchase-history.controller';
 import { PurchaseHistoryService } from './purchase-history.service';
 import { PurchaseService } from './purchase.service';
@@ -17,6 +18,7 @@ import { ProductService } from './product.service';
     DeliveryController,
     ProductController,
     PurchaseController,
+    PurchaseCrosstabController,
     PurchaseHistoryController,
   ],
   providers: [
