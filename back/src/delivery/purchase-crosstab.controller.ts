@@ -39,12 +39,14 @@ export class PurchaseCrosstabController {
     @Query() query: DeliveryListQueryDto,
   ): Promise<StreamableFile> {
     const data = await this.purchases.crosstab(user, id, query);
+    const pdf = await crosstabPdf(`Réseau ${id}`, data);
+    // After the file is built: a failure leaves no « downloaded » line.
     await this.purchases.logExport(
       user,
       { type: 'Network', id },
       'crosstab.pdf',
     );
-    return new StreamableFile(await crosstabPdf(`Réseau ${id}`, data), {
+    return new StreamableFile(pdf, {
       type: 'application/pdf',
       disposition: `attachment; filename="reseau-${id}-tableau-croise.pdf"`,
     });

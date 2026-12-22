@@ -78,13 +78,15 @@ export class PurchaseController {
       id,
       query,
     );
+    const data = summaryXlsx(name, summary, query.empty);
+    // After the file is built: a failure leaves no « downloaded » line.
     await this.purchases.logExport(
       user,
       { type: 'Delivery', id },
       'summary.xlsx',
     );
     return file(
-      summaryXlsx(name, summary, query.empty),
+      data,
       'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
       id,
       `recapitulatif${partial ? '-extrait' : ''}.xlsx`,
@@ -104,13 +106,14 @@ export class PurchaseController {
       id,
       query,
     );
+    const data = await summaryPdf(name, summary, query.empty);
     await this.purchases.logExport(
       user,
       { type: 'Delivery', id },
       'summary.pdf',
     );
     return file(
-      await summaryPdf(name, summary, query.empty),
+      data,
       'application/pdf',
       id,
       `recapitulatif${partial ? '-extrait' : ''}.pdf`,
@@ -130,9 +133,10 @@ export class PurchaseController {
       id,
       query,
     );
+    const data = await cardsPdf(name, summary, query.empty);
     await this.purchases.logExport(user, { type: 'Delivery', id }, 'cards.pdf');
     return file(
-      await cardsPdf(name, summary, query.empty),
+      data,
       'application/pdf',
       id,
       `cartes${partial ? '-extrait' : ''}.pdf`,
