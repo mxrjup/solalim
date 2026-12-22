@@ -64,7 +64,8 @@
     box-shadow: 0 4px 10px rgba(2, 6, 23, 0.04);
   }
 
-  .custom-button[disabled] {
+  .custom-button[disabled],
+  .custom-button[aria-disabled='true'] {
     opacity: 0.55;
     cursor: not-allowed;
     transform: none;
