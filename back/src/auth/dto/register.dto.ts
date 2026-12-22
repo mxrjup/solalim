@@ -8,6 +8,7 @@ import {
   MaxLength,
   MinLength,
 } from 'class-validator';
+import { PHONE } from '../../user/dto/account.dto';
 import { normalizeEmail } from '../password';
 import { formatName } from '../names';
 
@@ -22,6 +23,7 @@ export class RegisterDto {
     typeof value === 'string' ? normalizeEmail(value) : value,
   )
   @IsEmail()
+  @Matches(/^\S+$/, { message: 'email must not contain spaces' }) // the database refuses them too
   @MaxLength(254)
   email: string;
 
@@ -45,7 +47,7 @@ export class RegisterDto {
   @IsOptional()
   @IsString()
   @MaxLength(20)
-  @Matches(/^\+?(?:[ .()-]*\d){6,}[ .()-]*$/, {
+  @Matches(PHONE, {
     message: 'phone must be a phone number',
   })
   phone?: string;

@@ -60,10 +60,11 @@ export class AuthController {
 
   /** V4: parity route (P00), 5 tries per IP + address and 30 per IP in 15 minutes, like the login. */
   @Public()
-  @Parity()
   @Post('register')
   @HttpCode(201)
   @UseGuards(LoginThrottlerGuard)
+  // Last decorator = first guard: with the flag off, the answer is 404 and no try is counted.
+  @Parity()
   @SkipThrottle({ account: true })
   async register(
     @Body() dto: RegisterDto,

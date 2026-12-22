@@ -235,7 +235,8 @@ describe('Authentication (HTTP)', () => {
     hash = await hashPassword(PASSWORD);
   });
 
-  beforeEach(async () => {
+  /** Starts the app with a fresh fake database; the parity flag (P00) is on unless said otherwise. */
+  async function start(parity = true) {
     prisma = fakePrisma();
     @Global()
     @Module({
@@ -252,7 +253,7 @@ describe('Authentication (HTTP)', () => {
             () => ({
               APP_ORIGIN: ORIGIN,
               COOKIE_SECURE: false,
-              FEATURE_PARITE: true,
+              FEATURE_PARITE: parity,
             }),
           ],
         }),
@@ -264,7 +265,9 @@ describe('Authentication (HTTP)', () => {
     app = module.createNestApplication();
     setupApp(app);
     await app.init();
-  });
+  }
+
+  beforeEach(() => start());
 
   afterEach(() => app.close());
 
@@ -801,6 +804,32 @@ describe('Authentication (HTTP)', () => {
         })
         .expect(400);
       expect(prisma.db.users).toEqual([]);
+    });
+
+    it('answers 404 for every try while the parity flag is off, and counts none', async () => {
+      await app.close();
+      await start(false);
+      for (let i = 0; i < 6; i++)
+        await post('/auth/register')
+          .set('X-Forwarded-For', '203.0.113.50')
+          .send(body)
+          .expect(404);
+      expect(prisma.db.users).toEqual([]);
+    });
+
+    it('refuses an address with spaces: the database would, with a 500', async () => {
+      await post('/auth/register')
+        .send({ ...body, email: '"a b"@example.fr' })
+        .expect(400);
+      expect(prisma.db.users).toEqual([]);
+    });
+
+    it('ends the session of the cookie sent with it', async () => {
+      prisma.db.users.push(user({ email: 'ada@example.fr' }));
+      const old = session();
+      await post('/auth/register', old).send(body).expect(201);
+      expect(prisma.db.sessions).toHaveLength(1);
+      expect(prisma.db.sessions[0].userId).toBe(2);
     });
 
     it('needs the right origin and limits tries like the login', async () => {

@@ -14,5 +14,7 @@ describe('UpdateUserDto', () => {
       validate(plainToInstance(UpdateUserDto, body));
     expect(await check({ firstName: 'Ana' })).toEqual([]);
     expect(await check({ email: 'pas-un-email' })).not.toEqual([]);
+    // Valid for @IsEmail, refused by the database (no spaces): 400, not 500.
+    expect(await check({ email: '"a b"@example.fr' })).not.toEqual([]);
   });
 });
