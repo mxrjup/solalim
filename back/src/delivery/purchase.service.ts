@@ -14,6 +14,8 @@ import type {
   PurchaseGridQueryDto,
   PurchaseRequestDto,
 } from './dto/purchase.dto';
+import type { PurchaseSummaryDto } from './dto/summary.dto';
+import { summarize } from './purchase-summary';
 import { fitQuantity } from './purchase-quota';
 import { ProductService } from './product.service';
 
@@ -72,11 +74,19 @@ export class PurchaseService {
       },
       select: { subgroupId: true },
     });
+    // Someone who left the network or was deactivated: a manager may still remove their purchases (all quantities 0),
+    // which frees the quota, the product and the delivery.
+    const removal =
+      !member &&
+      scope === 'all' &&
+      dto.items.length > 0 &&
+      dto.items.every((item) => new Prisma.Decimal(item.quantity).isZero());
     // 404 also for a member of another subgroup: a regulator does not learn who is there.
     if (
-      !member ||
-      (scope !== 'all' &&
-        (member.subgroupId === null || !scope.includes(member.subgroupId)))
+      !removal &&
+      (!member ||
+        (scope !== 'all' &&
+          (member.subgroupId === null || !scope.includes(member.subgroupId))))
     )
       throw new NotFoundException('Buyer not found');
     return this.save(user, row.id, userId, dto, MANAGED, true);
@@ -149,6 +159,15 @@ export class PurchaseService {
     };
   }
 
+  /** G11: the totals of the grid the caller may read (same rights, same `subgroupId` filter). */
+  async summary(
+    user: AuthUser,
+    deliveryId: number,
+    query: PurchaseGridQueryDto,
+  ): Promise<PurchaseSummaryDto> {
+    return summarize(await this.grid(user, deliveryId, query));
+  }
+
   /** `'all'` for a manager and the linked producer, else the subgroups the caller regulates; 403 for anyone else. */
   private scope(
     user: AuthUser,
@@ -188,7 +207,8 @@ export class PurchaseService {
           'DELIVERY_STATE',
         );
       const adjusted = new Set<number>();
-      let changed = 0;
+      // What changed, product by product (no person: ADR 0005, section 8).
+      const changes: { productId: number; from: string; to: string }[] = [];
       if (ids.length) {
         const products = await tx.$queryRaw<
           {
@@ -245,7 +265,11 @@ export class PurchaseService {
                   },
                 },
               });
-              changed++;
+              changes.push({
+                productId: item.productId,
+                from: before.toFixed(3),
+                to: '0.000',
+              });
             }
           } else if (!before?.eq(kept)) {
             await tx.purchase.upsert({
@@ -262,19 +286,23 @@ export class PurchaseService {
               },
               update: { quantity: kept },
             });
-            changed++;
+            changes.push({
+              productId: item.productId,
+              from: (before ?? NOTHING).toFixed(3),
+              to: kept.toFixed(3),
+            });
           }
         }
       }
       // Nothing is written to the journal when nothing changed.
-      if (changed)
+      if (changes.length)
         await tx.journalEntry.create({
           data: {
             action: 'PURCHASES_UPDATED',
             authorId: user.id,
             targetType: 'User',
             targetId: buyerId,
-            details: { deliveryId, onBehalf },
+            details: { deliveryId, onBehalf, changes },
           },
         });
       const now = await this.listOf(tx, deliveryId, buyerId, adjusted);

@@ -4,10 +4,11 @@
   import BaseForm from '@/modules/form/BaseForm.vue'
   import ElementForm from '@/modules/form/ElementForm.vue'
   import { apiErrorMessage } from '@/config/axios'
+  import MyRank from '@/modules/delivery/components/MyRank.vue'
   import { accountApi, type AccountDto } from '../services/account.api'
   import { useAuthStore } from '../store'
 
-  // Inventory C11 (my details), C12 (link to the password page), C13 (close my account).
+  // Inventory C10 (my rank), C11 (my details), C12 (link to the password page), C13 (close my account).
   const auth = useAuthStore()
   // The API refuses the closing of an admin account (403 ADMIN_ACCOUNT).
   const isAdmin = auth.user?.globalRole !== 'NONE'
@@ -136,6 +137,8 @@
           <RouterLink :to="`/producteurs/${auth.user?.id}`">Voir ma fiche de producteur</RouterLink>
         </p>
       </template>
+
+      <MyRank />
 
       <h2>Mot de passe</h2>
       <p><RouterLink to="/mot-de-passe">Changer mon mot de passe</RouterLink></p>
