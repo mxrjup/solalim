@@ -131,7 +131,7 @@ export class ProductService {
     return this.write(deliveryId, user, async (tx) =>
       this.toDto(
         await tx.product.update({
-          // The state is in the filter: a freeze meanwhile makes this a 409.
+          // `write` locks the delivery and checks its state: a freeze meanwhile makes this a 409.
           where: { id },
           data,
           select,
@@ -234,7 +234,7 @@ export class ProductService {
       );
   }
 
-  /** The columns a request sets; the unit is normalised, and its weight fills an empty `unitWeight`. */
+  /** The columns a request sets; the unit is normalised, and its weight fills `unitWeight` unless the request sends one (on update too: a new unit replaces the old weight). */
   private fields(dto: ProductRequestDto) {
     const normalized =
       dto.unit === undefined ? undefined : normalizeUnit(dto.unit);

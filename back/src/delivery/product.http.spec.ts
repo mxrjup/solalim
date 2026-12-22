@@ -305,7 +305,7 @@ describe('Product routes (HTTP, real guards)', () => {
   });
 
   describe('update', () => {
-    it('changes the fields sent, clears a facultative one with null, and keeps the state in the filter', async () => {
+    it('changes the fields sent, clears a facultative one with null, and leaves the state check to the lock', async () => {
       is.referent = true;
       await call('put', '/product/11', 'NONE', {
         name: 'Poires',
@@ -392,9 +392,12 @@ describe('Product routes (HTTP, real guards)', () => {
   describe('delete', () => {
     it('deletes, journals, and removes the image when nothing else uses it', async () => {
       is.referent = true;
-      await call('delete', '/product/11')
-        .expect(401)
-        .catch(() => undefined);
+      // No session: the global guard refuses before the service.
+      await request(app.getHttpServer())
+        .delete('/product/11')
+        .set('Origin', 'http://localhost')
+        .expect(403);
+      expect(prisma.product.delete).not.toHaveBeenCalled();
       await call('delete', '/product/11', 'NONE').expect(204);
       expect(prisma.product.delete).toHaveBeenCalledWith({
         where: { id: 11 },
