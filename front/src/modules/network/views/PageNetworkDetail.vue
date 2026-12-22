@@ -3,6 +3,7 @@
   import { useRoute, useRouter } from 'vue-router'
   import { storeToRefs } from 'pinia'
   import CustomButton from '@/modules/basic/CustomButton.vue'
+  import RichText from '@/modules/basic/RichText.vue'
   import NetworkMembership from '../components/NetworkMembership.vue'
   import { useNetworkStore } from '../store'
   import { useAuthStore } from '@/modules/auth/store'
@@ -79,7 +80,7 @@
 
       <section class="section">
         <h2>Description</h2>
-        <p class="description">{{ currentNetwork.description }}</p>
+        <RichText v-if="currentNetwork.description" class="description" :html="currentNetwork.description" />
       </section>
 
       <section class="date">
@@ -216,7 +217,6 @@
   }
 
   .description {
-    white-space: pre-wrap;
     margin-top: 0.5rem;
     color: #222;
   }

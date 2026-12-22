@@ -1,11 +1,22 @@
 <script setup lang="ts">
+  import { computed } from 'vue'
   import CustomButton from '@/modules/basic/CustomButton.vue'
   import type { NetworkResponseDto } from '../types/NetworkResponseDto'
   import { placeOf, statesOf } from '../place'
 
-  defineProps<{
+  const props = defineProps<{
     network: NetworkResponseDto
   }>()
+
+  // The long description is HTML (ADR 0008): the card shows its text only, never the tags.
+  const summary = computed(
+    () =>
+      props.network.shortDescription ||
+      (props.network.description
+        ? new DOMParser().parseFromString(props.network.description, 'text/html').body
+            .textContent
+        : ''),
+  )
 </script>
 
 <template>
@@ -24,10 +35,10 @@
     </div>
     <div class="description">
       <h3>Description</h3>
-      <p v-if="!(network.shortDescription || network.description)" class="empty-information">
+      <p v-if="!summary" class="empty-information">
         Aucune description disponible
       </p>
-      <p v-else>{{ network.shortDescription || network.description }}</p>
+      <p v-else>{{ summary }}</p>
     </div>
     <div class="button">
       <CustomButton variant="green" :to="`/network/${network.id}`">Voir les détails</CustomButton>

@@ -113,6 +113,15 @@ describe('PageNetworkDetail', () => {
     expect(wrapper.text()).not.toContain('Votre adhésion')
   })
 
+  it('shows the long description with its formatting, as the back cleaned it', async () => {
+    const { wrapper } = await mountPage(null, {
+      ...network(3),
+      description: '<h2>Notre réseau</h2><p>Des <strong>paniers</strong> bio</p>',
+    })
+    expect(wrapper.find('.description h2').text()).toBe('Notre réseau')
+    expect(wrapper.find('.description strong').text()).toBe('paniers')
+  })
+
   it('never renames the next page with a late answer', async () => {
     const { wrapper } = await mountPage()
     let answer!: (network: NetworkResponseDto) => void

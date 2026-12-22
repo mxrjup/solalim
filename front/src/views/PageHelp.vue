@@ -271,7 +271,10 @@
           la liste. La commune est obligatoire. Un admin régional voit seulement les communes de ses
           régions.
         </li>
-        <li>La description courte (300 caractères au plus) et la description sont facultatives.</li>
+        <li>
+          La description courte (300 caractères au plus) et la description sont facultatives. La
+          description a une barre d'outils : gras, italique, titres, listes et liens.
+        </li>
         <li>
           Cochez ou décochez « Visible » et « Actif ». Un réseau non visible n'est pas dans la liste
           publique ni sur la carte. Seuls les admins et ses référents le voient, avec la mention «

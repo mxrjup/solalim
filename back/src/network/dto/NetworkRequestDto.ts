@@ -14,6 +14,7 @@ import {
   MaxLength,
   ValidateIf,
 } from 'class-validator';
+import { RICH_TEXT_MAX, richText } from '../../common/rich-text';
 
 const trim = ({ value }: { value: unknown }) =>
   typeof value === 'string' ? value.trim() : value;
@@ -33,10 +34,11 @@ export class NetworkRequestDto {
   @MaxLength(100)
   name: string;
 
-  @Transform(trim)
+  /** Rich text (ADR 0008, section 9): cleaned here, then the length is checked on the cleaned text. */
+  @Transform(richText)
   @IsOptional()
   @IsString()
-  @MaxLength(2000)
+  @MaxLength(RICH_TEXT_MAX)
   description?: string;
 
   @Transform(trim)
