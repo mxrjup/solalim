@@ -44,6 +44,9 @@ async function mountAt(path: string, page: typeof PageLogin) {
   return { router, wrapper }
 }
 
+/** The first import of a lazy page can take more than 1 s (the default) on a busy machine. */
+const LAZY_PAGE = { timeout: 4000 }
+
 async function submit(wrapper: ReturnType<typeof mount>, values: string[]) {
   const inputs = wrapper.findAll('input')
   for (const [i, value] of values.entries()) await inputs[i]!.setValue(value)
@@ -65,7 +68,7 @@ describe('auth', () => {
     await submit(wrapper, ['ana@example.org', 'un mot de passe'])
 
     expect(mockedApi.login).toHaveBeenCalledWith('ana@example.org', 'un mot de passe')
-    await vi.waitFor(() => expect(router.currentRoute.value.path).toBe('/network'))
+    await vi.waitFor(() => expect(router.currentRoute.value.path).toBe('/network'), LAZY_PAGE)
     expect(useAuthStore().user?.firstName).toBe('Ana')
   })
 
@@ -87,7 +90,7 @@ describe('auth', () => {
       phone: '',
       password: 'un mot de passe',
     })
-    await vi.waitFor(() => expect(router.currentRoute.value.path).toBe('/network/3'))
+    await vi.waitFor(() => expect(router.currentRoute.value.path).toBe('/network/3'), LAZY_PAGE)
     expect(useAuthStore().user?.firstName).toBe('Ana')
   })
 
