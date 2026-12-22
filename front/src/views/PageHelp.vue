@@ -335,28 +335,6 @@
           du producteur ». Le texte s'ajoute à la fin de la description. Enregistrez ensuite.
         </li>
       </ol>
-      <h3>Gérer les produits d'une commande</h3>
-      <ol>
-        <li>Sur la page de la commande, cliquez sur « Gérer les produits ».</li>
-        <li>
-          Pour ajouter un produit, remplissez au moins le nom, le prix et l'unité, puis cliquez sur
-          « Ajouter ». L'unité est simplifiée : « kilo » devient « kg », « 0,5 kg » devient « 500g »
-          et le poids est rempli. Si vous changez l'unité plus tard, le poids change aussi :
-          vérifiez-le.
-        </li>
-        <li>
-          Le quota est la quantité maximale que tous les acheteurs peuvent commander ensemble. Sans
-          quota, il n'y a pas de limite. La fraction commandable permet de commander une partie
-          d'une unité : 0,5 pour une demi-unité.
-        </li>
-        <li>L'image est coupée en carré et réduite avant l'envoi.</li>
-        <li>« Monter » et « Descendre » changent l'ordre des produits.</li>
-        <li>
-          « Modifier » ouvre le produit dans le formulaire, sous la liste. « Supprimer » demande de
-          confirmer.
-        </li>
-        <li>Une commande gelée ou terminée ne se modifie plus.</li>
-      </ol>
       <h3>Copier une ancienne commande</h3>
       <ol>
         <li>Ouvrez l'ancienne commande : elle est sous le réseau, ou dans « Archives ».</li>
