@@ -48,7 +48,7 @@ Ces routes portent `@Parity()` (`back/src/config/parity.guard.ts`). Drapeau éte
 | `GET /candidacy` | session | Candidatures en attente des réseaux que je gère |
 | `PUT /network/:id/candidacy/:userId`, `PUT /network/:id/validation` | gestionnaire | Accepter ou refuser une candidature ; validation automatique |
 | `GET /network/:id/member`, `PUT /network/:id/member/:userId` | gestionnaire | Lister les membres, changer leurs rôles et leur sous-groupe |
-| `GET /network/:id/directory` | membre, gestionnaire | Annuaire du réseau (les membres voient seulement les responsables) |
+| `GET /network/:id/directory` | membre, gestionnaire | Annuaire du réseau (un membre voit les référents, les producteurs et les admins de son sous-groupe ; un simple candidat : 403) |
 | `GET /network/:id/delivery`, `GET /delivery/:id` | selon §8 | Commandes d'un réseau, détail d'une commande |
 | `POST /network/:id/delivery`, `PUT /delivery/:id`, `DELETE /delivery/:id` | selon §8 | Créer (ou copier), modifier, supprimer une commande |
 | `POST /delivery/:id/state` | selon §8 | Changer l'état (A à E) |
@@ -59,7 +59,7 @@ Ces routes portent `@Parity()` (`back/src/config/parity.guard.ts`). Drapeau éte
 | `GET /delivery/:id/purchase`, `PUT /delivery/:id/purchase/:userId` | selon §8 | Grille des achats, saisie pour un membre |
 | `GET /delivery/:id/purchase/summary`, `…/summary.xlsx`, `…/summary.pdf`, `…/cards.pdf` | selon §8 | Récapitulatif et exports (`Cache-Control: no-store`) |
 | `GET /network/:id/crosstab`, `GET /network/:id/crosstab/pdf` | selon §8 | Tableau croisé acheteurs et commandes |
-| `GET /delivery/:id/invoice-mail`, `POST /delivery/:id/invoice-mail` | gestionnaire | Aperçu et envoi du récapitulatif aux acheteurs d'une commande gelée (G16, ADR 0009) |
+| `GET /delivery/:id/invoice-mail`, `POST /delivery/:id/invoice-mail` | gestionnaire | Aperçu (tout état) et envoi (commande gelée seulement, 409 `WRONG_STATE` sinon) du récapitulatif aux acheteurs (G16, ADR 0009) |
 | `GET /purchase/history`, `GET /ranking/me` | session | Mon historique d'achats, mon rang |
 | `GET /ranking` | admin national | Classement des acheteurs (50 par page) |
 | `GET /message`, `POST /message`, `PUT /message/:id`, `DELETE /message/:id` | selon ADR 0008, section 5 | Messages affichés avec les commandes ouvertes |
@@ -79,5 +79,16 @@ Pour vérifier cette liste : `grep -rn "@Get\|@Post\|@Put\|@Patch\|@Delete\|@Par
 | 401 | Pas de session, session expirée, compte arrêté, mot de passe temporaire expiré |
 | 403 | Origine refusée, droit absent, changement de mot de passe obligatoire, désinscription d'un admin (`ADMIN_ACCOUNT`), écriture pendant une session de support (`IMPERSONATION_READ_ONLY`) |
 | 404 | Ressource inconnue, **ou hors périmètre** (on ne révèle pas ce qui existe), **ou route de parité avec `FEATURE_PARITE` éteint** |
-| 409 | Conflit, avec un champ `code` : `EMAIL_TAKEN`, `SELF_ACTION`, `LAST_NATIONAL_ADMIN`, `CONCURRENT_CHANGE`, `ACCOUNT_DISABLED`, `PASSWORD_CHANGE_PENDING`, `NOT_IMPERSONATING` |
+| 409 | Conflit, avec un champ `code` (voir aussi la liste de parité plus bas) : `EMAIL_TAKEN`, `SELF_ACTION`, `LAST_NATIONAL_ADMIN`, `CONCURRENT_CHANGE`, `ACCOUNT_DISABLED`, `PASSWORD_CHANGE_PENDING`, `NOT_IMPERSONATING` |
 | 429 | Trop d'essais de connexion, d'inscription ou de mot de passe oublié |
+
+### Codes ajoutés par les routes de parité
+
+| Code | Statut | Sens |
+| --- | --- | --- |
+| `SELF_ACTION`, `FIELD_NOT_ALLOWED`, `FORBIDDEN` | 403 | Agir sur soi-même (candidature, membre) ; champ de commande interdit à cet appelant ; droit absent |
+| `RESET_LINK_INVALID`, `TEXT_TOO_LONG` | 400 | Lien de mot de passe oublié invalide ou expiré ; texte riche trop long |
+| `DELIVERY_STATE`, `DELIVERY_NOT_EMPTY`, `PRODUCT_HAS_PURCHASES`, `WRONG_STATE` | 409 | Action refusée dans l'état de la commande ; commande avec des achats ; produit déjà acheté ; envoi du récapitulatif hors état gelé |
+| `SUBGROUP_NOT_EMPTY`, `SUBGROUP_NAME_TAKEN`, `ALREADY_MEMBER`, `NETWORK_INACTIVE`, `NETWORK_NOT_EMPTY`, `PAGE_CONFLICT` | 409 | Sous-groupe avec des membres ; nom déjà pris ; déjà membre ; réseau arrêté ; réseau avec des commandes ; page déjà écrite ailleurs |
+| `TOO_SOON` | 429 | Un seul envoi du récapitulatif par heure et par commande |
+| `MAIL_DISABLED` | 503 | Envoi demandé alors que `SMTP_HOST` est vide |

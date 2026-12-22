@@ -53,10 +53,10 @@ Le back envoie des e-mails seulement si `SMTP_HOST` est rempli (mot de passe oub
 | --- | --- |
 | `SMTP_HOST` | Serveur d'envoi (par exemple `smtp.exemple.fr`). Vide : aucun e-mail. |
 | `SMTP_PORT` | `587` par défaut. |
-| `SMTP_SECURE` | `false` par défaut (STARTTLS sur le port 587). `true` pour TLS direct (port 465). |
+| `SMTP_SECURE` | `false` par défaut (STARTTLS sur le port 587). `true` pour TLS direct (port 465). En production avec `false`, le back exige STARTTLS : un serveur sans TLS est refusé. |
 | `SMTP_USER`, `SMTP_PASSWORD` | Compte d'envoi, si le serveur en demande un. Les deux vont ensemble : l'un sans l'autre, le back refuse de démarrer. |
-| `SMTP_FROM` | Adresse d'envoi, par exemple `"Solalim <noreply@solalim.exemple.fr>"`. **Obligatoire** si `SMTP_HOST` est rempli : le back refuse de démarrer sans elle. |
-| `MAIL_SUBJECT_PREFIX` | Début du sujet de chaque e-mail. Par défaut : `[Circuits Courts Civam]`. |
+| `SMTP_FROM` | Adresse d'envoi sur une seule ligne, par exemple `"Solalim <noreply@solalim.exemple.fr>"`. **Obligatoire** si `SMTP_HOST` est rempli : le back refuse de démarrer sans elle. |
+| `MAIL_SUBJECT_PREFIX` | Début du sujet de chaque e-mail (60 caractères au plus). Par défaut : `[Circuits Courts Civam]`. |
 
 Ne pas définir `SEED_PASSWORD` dans `.env` (voir le seed, section 5). Ne jamais committer `.env`. Le back vérifie chaque variable au démarrage et refuse de démarrer si l'une manque.
 
