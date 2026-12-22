@@ -732,6 +732,32 @@ describe('Purchase routes (HTTP, real guards)', () => {
       });
     });
 
+    it('limits /summary of a regulator to their subgroups, and answers 403 for another one (G11)', async () => {
+      is.memberships = [
+        { isBuyer: true, isProducer: false, isRegulator: true, subgroupId: 4 },
+      ];
+      prisma.networkMembership.findMany
+        .mockResolvedValueOnce(is.memberships)
+        .mockResolvedValueOnce([{ subgroupId: 4, user: bea }]);
+      prisma.purchase.findMany.mockResolvedValue([]);
+      prisma.product.findMany.mockResolvedValue([]);
+      const res = await call('get', '/delivery/5/purchase/summary').expect(200);
+      expect(body(res).buyers).toHaveLength(1);
+      const [members] = prisma.networkMembership.findMany.mock.calls[1] as [
+        { where: object },
+      ];
+      expect(members.where).toMatchObject({ subgroupId: { in: [4] } });
+      expect(prisma.purchase.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { product: { deliveryId: 5 }, userId: { in: [20] } },
+        }),
+      );
+      await call('get', '/delivery/5/purchase/summary?subgroupId=5').expect(
+        403,
+      );
+      expect(prisma.purchase.findMany).toHaveBeenCalledTimes(1);
+    });
+
     it('answers 403 on /summary to a plain buyer (G11)', async () => {
       is.memberships = [buyer];
       await call('get', '/delivery/5/purchase/summary').expect(403);
