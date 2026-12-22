@@ -90,6 +90,11 @@ export const routes: RouteRecordRaw[] = [
     meta: { title: 'Annuaire du réseau', parity: true, permission: 'session' },
   },
   {
+    path: '/network/:id(\\d+)/archives',
+    component: () => import('../modules/delivery/views/PageArchives.vue'),
+    meta: { title: 'Archives des commandes', parity: true, permission: 'dashboard' },
+  },
+  {
     path: '/network/create',
     component: () => import('../modules/network/views/PageNetworkCreate.vue'),
     meta: { title: 'Ajouter un réseau', permission: 'createNetwork' },
