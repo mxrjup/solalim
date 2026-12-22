@@ -100,6 +100,11 @@ export const routes: RouteRecordRaw[] = [
     meta: { title: 'Candidatures en attente', parity: true, permission: 'answerCandidacies' },
   },
   {
+    path: '/administration',
+    component: () => import('../modules/delivery/views/PageDashboard.vue'),
+    meta: { title: 'Administration', parity: true, permission: 'dashboard' },
+  },
+  {
     path: '/comptes',
     component: () => import('../modules/user/views/PageUsers.vue'),
     meta: { title: 'Comptes', permission: 'manageUsers' },
