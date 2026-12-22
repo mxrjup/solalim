@@ -120,6 +120,19 @@ describe('PageNetworkMap', () => {
     expect(wrapper.find('[role=alert]').text()).toContain('Les producteurs ne se chargent pas')
   })
 
+  it('offers the map only once the producers are there, so none is missing on it', async () => {
+    flags.parityEnabled = true
+    vi.mocked(mapApi.points).mockResolvedValue([point(1, 'A')])
+    let answer!: (list: []) => void
+    vi.mocked(producerApi.map).mockReturnValue(new Promise((resolve) => (answer = resolve)))
+    const wrapper = mountPage()
+    await flushPromises()
+    expect(wrapper.find('button').exists()).toBe(false)
+    answer([])
+    await flushPromises()
+    expect(wrapper.find('button').exists()).toBe(true)
+  })
+
   it('says when the map does not load', async () => {
     vi.mocked(mapApi.points).mockRejectedValue(new Error('down'))
     const wrapper = mountPage()

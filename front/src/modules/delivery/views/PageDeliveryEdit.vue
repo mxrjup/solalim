@@ -157,7 +157,10 @@
     failure.value = ''
     isBusy = true
     try {
-      const { description } = await producerApi.get(form.producerId!)
+      const producerId = form.producerId!
+      const { description } = await producerApi.get(producerId)
+      // Another producer was chosen meanwhile: this text is not theirs.
+      if (form.producerId !== producerId) return
       if (description) {
         form.description += description
         editorKey.value++

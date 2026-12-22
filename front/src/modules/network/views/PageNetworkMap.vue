@@ -28,10 +28,12 @@
     try {
       // Producers (V2) are an addition: without them the map of networks still works.
       const located = parityEnabled ? producerApi.map().catch(() => null) : Promise.resolve([])
-      points.value = await mapApi.points()
-      producers.value = (await located) ?? []
-      if ((await located) === null)
-        error.value = 'Les producteurs ne se chargent pas. Rechargez la page.'
+      const networks = await mapApi.points()
+      const found = await located
+      // Both at once: « Afficher la carte » draws only what is there when it is clicked.
+      points.value = networks
+      producers.value = found ?? []
+      if (found === null) error.value = 'Les producteurs ne se chargent pas. Rechargez la page.'
     } catch {
       status.value = ''
       error.value = 'La carte ne se charge pas. Rechargez la page.'

@@ -131,6 +131,17 @@ describe('PageDeliveryEdit', () => {
     expect(button(wrapper, 'Ajouter le texte de la fiche')).toBeUndefined()
   })
 
+  it('drops the text of a producer who is no longer the one chosen', async () => {
+    let answer!: (producer: ProducerDto) => void
+    vi.mocked(producerApi.get).mockReturnValue(new Promise((resolve) => (answer = resolve)))
+    const { wrapper } = await open()
+    await button(wrapper, 'Ajouter le texte de la fiche').trigger('click')
+    await wrapper.find('#producteur').setValue(null)
+    answer({ description: '<p>Verger</p>' } as ProducerDto)
+    await flushPromises()
+    expect(wrapper.find('.rich-text-input').text()).toBe('Bio')
+  })
+
   it('lets a manager go to any state', async () => {
     vi.mocked(deliveryApi.changeState).mockResolvedValue(delivery({ state: 'PREPARATION' }))
     const { wrapper } = await open()

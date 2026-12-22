@@ -80,8 +80,8 @@
           externe : ils ne se chargent qu'après ce clic.
         </li>
         <li>
-          Chaque point est un réseau. Cliquez sur un point avec la souris pour voir son nom et
-          ouvrir sa fiche. Au clavier, utilisez la liste sous la carte.
+          Chaque grand cercle vert est un réseau. Cliquez sur un point avec la souris pour voir son
+          nom et ouvrir sa fiche. Au clavier, utilisez la liste sous la carte.
         </li>
         <li>
           Sous la carte, la liste donne les mêmes réseaux, avec leur commune. Elle marche au
