@@ -82,6 +82,7 @@
         User: 'compte',
         NetworkSubgroup: 'sous-groupe',
         ContentPage: 'page',
+        Delivery: 'commande',
       }[entry.targetType ?? ''] ?? entry.targetType
     return `${kind} n° ${entry.targetId}`
   }

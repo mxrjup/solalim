@@ -12,3 +12,6 @@ export interface PageDto extends PageSummaryDto {
 /** Pages the site itself shows: the home text (V1) and the legal notice of the footer (V7). */
 export const HOME_SLUG = 'accueil'
 export const LEGAL_SLUG = 'mentions-legales'
+
+/** Where a page is read: the home text is on the home page. */
+export const linkOf = (slug: string) => (slug === HOME_SLUG ? '/' : `/pages/${slug}`)

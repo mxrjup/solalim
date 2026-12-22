@@ -4,10 +4,14 @@
   import RichText from '@/modules/basic/RichText.vue'
   import { apiErrorMessage, isNotFound } from '@/config/axios'
   import { setPageTitle } from '@/router/pageTitle'
+  import CustomButton from '@/modules/basic/CustomButton.vue'
+  import { useAuthStore } from '@/modules/auth/store'
+  import { can } from '@/modules/auth/permissions'
   import { pageApi } from '../services/page.api'
   import type { PageDto } from '../types'
 
   const slug = String(useRoute().params.slug)
+  const auth = useAuthStore()
   const page = ref<PageDto | null>(null)
   const missing = ref(false)
   const failure = ref('')
@@ -41,6 +45,13 @@
       <p v-else-if="failure" role="alert" class="error">{{ failure }}</p>
       <p v-else role="status">Chargement...</p>
     </template>
+    <CustomButton
+      v-if="(page || missing) && can(auth.user, 'editPages')"
+      variant="white"
+      :to="`/pages/${slug}/modifier`"
+    >
+      {{ page ? 'Modifier cette page' : 'Écrire cette page' }}
+    </CustomButton>
     <p><RouterLink to="/pages">Voir toutes les pages d'information</RouterLink></p>
   </div>
 </template>
