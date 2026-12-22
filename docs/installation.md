@@ -128,7 +128,7 @@ Le détail des cas d'échec est dans `README.md`, section « Sauvegarde et resta
 | Les images ne s'affichent pas | MinIO arrêté, ou volume d'une ancienne image MinIO | `docker compose logs minIO`. Pour un ancien volume, voir l'ADR 0004. |
 | Les communes n'ont pas de position | `geo.api.gouv.fr` n'était pas joignable pendant l'import | Relancer `npm run import-communes` quand le serveur a Internet. |
 | Une page blanche après une mise à jour | Le navigateur garde l'ancienne version | Recharger sans cache. nginx marque `index.html` en `no-cache`. |
-| 429 à la connexion | Trop d'essais depuis la même adresse | Attendre. Si cela touche tout le monde, voir « Point ouvert » (section 2). |
+| 429 à la connexion | Trop d'essais depuis la même adresse | Attendre. Si cela touche tout le monde, vérifier `TRUSTED_PROXY` (section 2). |
 | `docker compose ps` montre un service « unhealthy » | Base ou MinIO ne répond pas | `docker compose logs <service>`, puis `make start-prod`. |
 
 Pour voir les journaux en continu : `make logs`. Pour tout arrêter sans perdre les données : `make stop-prod` (ne jamais ajouter `-v` : il efface les volumes).
