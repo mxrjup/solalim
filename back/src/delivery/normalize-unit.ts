@@ -1,56 +1,63 @@
-/** Spellings of a unit, by the unit they give. Add a line here to teach a new spelling. */
-const ALIASES: Record<string, string[]> = {
-  kg: ['kg', 'kgs', 'kilo', 'kilos', 'kilogramme', 'kilogrammes'],
-  g: ['g', 'gr', 'gramme', 'grammes'],
-  l: ['l', 'litre', 'litres'],
-  cl: ['cl', 'centilitre', 'centilitres'],
-  ml: ['ml', 'millilitre', 'millilitres'],
+/**
+ * Spellings of a unit, by the unit they give (lower case). The first six lines are
+ * `UNIT_AUTO_TRANSLATE` of the current app; the others are more spellings of ours, which it keeps as typed.
+ */
+const TRANSLATE: Record<string, string> = {
+  '1': 'pièce',
+  piece: 'pièce',
+  unité: 'pièce',
+  unite: 'pièce',
+  kilo: 'kg',
+  gr: 'g',
+  kg: 'kg',
+  kgs: 'kg',
+  kilos: 'kg',
+  kilogramme: 'kg',
+  kilogrammes: 'kg',
+  g: 'g',
+  gramme: 'g',
+  grammes: 'g',
+  l: 'l',
+  litre: 'l',
+  litres: 'l',
+  cl: 'cl',
+  centilitre: 'cl',
+  centilitres: 'cl',
+  ml: 'ml',
+  millilitre: 'ml',
+  millilitres: 'ml',
 };
-const UNIT_OF = new Map(
-  Object.entries(ALIASES).flatMap(([unit, names]) =>
-    names.map((name) => [name, unit] as const),
-  ),
-);
-
-/** How many grams, or centilitres, one of a unit is. */
-const GRAMS = { kg: 1000, g: 1 } as const;
-const CENTILITRES = { l: 100, cl: 1, ml: 0.1 } as const;
-
-/** Three digits at most after the point: `0.07 * 1000` is 70.00000000000001 in JavaScript. */
-const french = (n: number) =>
-  String(Math.round(n * 1000) / 1000).replace('.', ',');
 
 /**
- * Cleans the unit typed for a product (T4). « kilo » gives « kg »; « 0,5 kg » gives « 500g » and a
- * weight of 0.5 kg; « 0,75 l » gives « 75cl ». Any other text (« pièce », « botte ») stays, trimmed.
- * shortcut: the spellings come from the inventory examples, not from models.py:_normalize_unit
- * (not readable from here); complete ALIASES when that function is known.
+ * Cleans the unit typed for a product (T4), like `models.py:Product._normalize_unit` of the current
+ * app (same `UNIT_TRANSLATE_REGEXP`, same arithmetic):
+ * - « kilo » gives « kg », « unité » gives « pièce »; « 1 kg » gives « kg » (a single one);
+ * - « 0,5 kg » gives « 500g » and a weight of 0.5 kg: only a fraction of a kilo has a weight;
+ * - « 0,75 l » gives « 75cl », « 0,125 l » gives « 125ml » (centilitres when the millilitres are a multiple of 10);
+ * - any other amount keeps its unit, with a point as decimal mark: « 1500 g » gives « 1500g », « 1,5 l » gives « 1.5l », « 250 ml » gives « 250ml », « 3 bottes » gives « 3bottes »;
+ * - any other text (« botte ») stays, trimmed.
+ * Not taken from the Django code: « 0 kg » stays as typed (it writes « 0g »), a number over 7 digits or with
+ * more than 3 decimals stays as typed, and a missing unit gives « pièce » there where the field is required here.
  */
 export function normalizeUnit(raw: string): {
   unit: string;
   weightKg?: number;
 } {
-  const text = raw.trim().toLowerCase().replace(/\s+/g, ' ');
-  const match = /^(\d{1,7}(?:[.,]\d{1,3})?)? ?([a-zé]+)$/.exec(text);
-  const unit = match && UNIT_OF.get(match[2]);
-  if (!match || !unit) return { unit: raw.trim().replace(/\s+/g, ' ') };
-  const count =
-    match[1] === undefined ? undefined : Number(match[1].replace(',', '.'));
-  if (count === undefined) return { unit };
-  if (!(count > 0)) return { unit: raw.trim().replace(/\s+/g, ' ') };
-  if (unit in GRAMS) {
-    const grams =
-      Math.round(count * GRAMS[unit as keyof typeof GRAMS] * 1000) / 1000;
-    // Too small to keep (« 0,0001 g »): the text stays as typed.
-    if (grams === 0) return { unit: raw.trim().replace(/\s+/g, ' ') };
-    return {
-      unit: grams < 1000 ? `${french(grams)}g` : `${french(grams / 1000)}kg`,
-      weightKg: grams / 1000,
-    };
+  const typed = raw.trim().replace(/\s+/g, ' ');
+  const match = /^(\d{1,7})(?:[,.](\d{1,3}))?\s*([A-Za-z]+)$/.exec(typed);
+  if (!match) return { unit: TRANSLATE[typed.toLowerCase()] ?? typed };
+  const [, integral, fraction, name] = match;
+  const unit = TRANSLATE[name.toLowerCase()] ?? name;
+  const count = Number(fraction ? `${integral}.${fraction}` : integral);
+  if (!(count > 0)) return { unit: typed };
+  if (count === 1) return { unit };
+  if (integral === '0' && unit === 'kg') {
+    // Rounded, not cut: `0.57 * 1000` is 569.9999999999999 in JavaScript.
+    return { unit: `${Math.round(count * 1000)}g`, weightKg: count };
   }
-  const cl =
-    Math.round(count * CENTILITRES[unit as keyof typeof CENTILITRES] * 100) /
-    100;
-  if (cl === 0) return { unit: raw.trim().replace(/\s+/g, ' ') };
-  return { unit: cl < 100 ? `${french(cl)}cl` : `${french(cl / 100)}l` };
+  if (integral === '0' && unit === 'l') {
+    const ml = Math.round(count * 1000);
+    return { unit: ml % 10 === 0 ? `${ml / 10}cl` : `${ml}ml` };
+  }
+  return { unit: `${count}${unit}` };
 }
