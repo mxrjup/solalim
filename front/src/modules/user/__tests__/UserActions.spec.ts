@@ -10,7 +10,8 @@ import { useAuthStore } from '@/modules/auth/store'
 import type { AuthMeDto } from '@/modules/auth/types/AuthMeDto'
 import type { UserDto } from '../types'
 
-vi.mock('@/config/features', () => ({ parityEnabled: true }))
+const flags = vi.hoisted(() => ({ parityEnabled: true }))
+vi.mock('@/config/features', () => flags)
 vi.mock('../services/user.api', () => ({
   userApi: { setActive: vi.fn(), resetPassword: vi.fn(), remove: vi.fn() },
 }))
@@ -42,7 +43,6 @@ async function mountActions(me: AuthMeDto, account = target()) {
     routes: [
       { path: '/comptes/:id', component: { template: '<p>compte</p>' } },
       { path: '/comptes', component: { template: '<p>liste</p>' } },
-      { path: '/', component: { template: '<p>accueil</p>' } },
     ],
   })
   await router.push('/comptes/7')
@@ -146,20 +146,30 @@ describe('UserActions', () => {
   })
 
   it('lets a national admin see the site as the person (A6)', async () => {
-    const { wrapper, router } = await mountActions(user('NATIONAL_ADMIN'))
+    const assign = vi.fn()
+    vi.stubGlobal('location', { ...window.location, assign })
+    const { wrapper } = await mountActions(user('NATIONAL_ADMIN'))
     const impersonate = vi.spyOn(useAuthStore(), 'impersonate')
     impersonate.mockRejectedValueOnce(new Error('Ce compte est désactivé.'))
     const see = button(wrapper, 'Voir Solalim comme cette personne')
     await see.trigger('click')
     await flushPromises()
     expect(wrapper.find('[role=alert]').text()).toBe('Ce compte est désactivé.')
-    expect(router.currentRoute.value.path).toBe('/comptes/7')
+    expect(assign).not.toHaveBeenCalled()
 
     impersonate.mockResolvedValueOnce()
     await see.trigger('click')
     await flushPromises()
     expect(impersonate).toHaveBeenLastCalledWith(7)
-    expect(router.currentRoute.value.path).toBe('/')
+    expect(assign).toHaveBeenCalledWith('/')
+    vi.unstubAllGlobals()
+  })
+
+  it('hides the support session until the parity release', async () => {
+    flags.parityEnabled = false
+    const { wrapper } = await mountActions(user('NATIONAL_ADMIN'))
+    flags.parityEnabled = true
+    expect(button(wrapper, 'Voir Solalim comme cette personne')).toBeUndefined()
   })
 
   it.each([

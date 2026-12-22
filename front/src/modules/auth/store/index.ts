@@ -70,9 +70,10 @@ export const useAuthStore = defineStore('auth', () => {
     user.value = null
   }
 
+  // The account changes here: the caller loads the whole site again, so no data of the other account stays.
   async function impersonate(userId: number) {
     try {
-      user.value = await authApi.impersonate(userId)
+      await authApi.impersonate(userId)
     } catch (e) {
       throw new Error(
         apiErrorMessage(e, "Impossible d'ouvrir la session de support. Réessayez.", {
@@ -86,7 +87,7 @@ export const useAuthStore = defineStore('auth', () => {
 
   async function stopImpersonation() {
     try {
-      user.value = await authApi.stopImpersonation()
+      await authApi.stopImpersonation()
     } catch (e) {
       throw new Error(
         apiErrorMessage(e, 'Impossible de revenir à votre compte. Réessayez.', {

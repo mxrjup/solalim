@@ -14,9 +14,11 @@
     error.value = ''
     try {
       await auth.stopImpersonation()
-      await router.push(`/comptes/${seen}`)
+      window.location.assign(`/comptes/${seen}`)
     } catch (e) {
       error.value = (e as Error).message
+      // The hour is over: the 401 closed the session (session.ts), and this banner with its message.
+      if (!auth.user) await router.push('/connexion')
     }
   }
 </script>
@@ -26,7 +28,7 @@
     <p>
       Session de support : vous voyez Solalim comme
       <strong>{{ auth.user.firstName }} {{ auth.user.lastName }}</strong
-      >. Vous pouvez lire, mais rien changer. Elle dure une heure au plus.
+      >. Vous pouvez lire, mais pas modifier. La session dure une heure au plus.
     </p>
     <CustomButton variant="white" @click="stop">Revenir à mon compte</CustomButton>
     <p v-if="error" role="alert" class="error">{{ error }}</p>

@@ -10,7 +10,7 @@ import { axiosError } from '@/modules/network/__tests__/fixtures'
 import SupportBanner from '../SupportBanner.vue'
 
 vi.mock('@/modules/auth/services/auth.api', () => ({
-  authApi: { impersonate: vi.fn(), stopImpersonation: vi.fn() },
+  authApi: { stopImpersonation: vi.fn() },
 }))
 
 const helped = {
@@ -42,13 +42,11 @@ describe('SupportBanner', () => {
   })
 
   it('shows who is helped, then gives the admin their account back', async () => {
-    const auth = useAuthStore()
-    vi.mocked(authApi.impersonate).mockResolvedValue(helped)
-    await auth.impersonate(7)
-    vi.mocked(authApi.stopImpersonation)
-      .mockRejectedValueOnce(axiosError(503))
-      .mockResolvedValue(user('NATIONAL_ADMIN'))
-    const { wrapper, router } = await open()
+    const assign = vi.fn()
+    vi.stubGlobal('location', { ...window.location, assign })
+    useAuthStore().user = helped
+    vi.mocked(authApi.stopImpersonation).mockRejectedValueOnce(axiosError(503)).mockResolvedValue()
+    const { wrapper } = await open()
     expect(wrapper.text()).toContain('Léa Roux')
 
     await wrapper.find('button').trigger('click')
@@ -57,16 +55,29 @@ describe('SupportBanner', () => {
 
     await wrapper.find('button').trigger('click')
     await flushPromises()
-    expect(auth.user?.globalRole).toBe('NATIONAL_ADMIN')
-    expect(router.currentRoute.value.path).toBe('/comptes/7')
-    expect(wrapper.find('section').exists()).toBe(false)
+    // The whole site loads again: no data of the helped account stays.
+    expect(assign).toHaveBeenCalledWith('/comptes/7')
+    vi.unstubAllGlobals()
+  })
+
+  it('goes to the login page when the hour is over', async () => {
+    const auth = useAuthStore()
+    auth.user = helped
+    vi.mocked(authApi.stopImpersonation).mockImplementation(async () => {
+      auth.user = null // done by the interceptor of session.ts on a 401
+      throw axiosError(401)
+    })
+    const { wrapper, router } = await open()
+    await wrapper.find('button').trigger('click')
+    await flushPromises()
+    expect(router.currentRoute.value.path).toBe('/connexion')
   })
 
   it('explains a refused write, before the message of the page', () => {
     const refused = axiosError(403)
     Object.assign(refused.response.data, { code: 'IMPERSONATION_READ_ONLY' })
     expect(apiErrorMessage(refused, 'x', { 403: 'autre' })).toBe(
-      'Session de support : vous pouvez lire, mais rien changer.',
+      'Session de support : vous pouvez lire, mais pas modifier.',
     )
   })
 })
