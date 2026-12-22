@@ -73,7 +73,7 @@ describe('PurchaseService.crosstab (G12)', () => {
   it('leaves out a delivery that the caller may not read, and answers 403 if none', async () => {
     const some = make(() => summary(0, []));
     jest.spyOn(some, 'summaryExport').mockImplementation((_u, id) =>
-      id === 5
+      id === 6
         ? Promise.reject(new ForbiddenException())
         : Promise.resolve({
             name: 'x',
@@ -81,7 +81,7 @@ describe('PurchaseService.crosstab (G12)', () => {
           }),
     );
     const data = await some.crosstab(user, 2, {});
-    expect(data.deliveries.map((d) => d.id)).toEqual([6]);
+    expect(data.deliveries.map((d) => d.id)).toEqual([5]);
     expect(data.buyers[0].amounts).toEqual([100]);
 
     const none = make(() => summary(0, []));

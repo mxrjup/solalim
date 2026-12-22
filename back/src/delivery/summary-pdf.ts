@@ -15,8 +15,11 @@ export const money = (cents: number): string =>
 const decimal = (text: string): string =>
   String(Number(text)).replace('.', ',');
 
-function render(draw: (doc: PDFKit.PDFDocument) => void): Promise<Buffer> {
-  const doc = new PDFDocument({ size: 'A4', margin: MARGIN });
+function render(
+  draw: (doc: PDFKit.PDFDocument) => void,
+  layout: 'portrait' | 'landscape' = 'portrait',
+): Promise<Buffer> {
+  const doc = new PDFDocument({ size: 'A4', margin: MARGIN, layout });
   const chunks: Buffer[] = [];
   return new Promise((resolve, reject) => {
     doc.on('data', (chunk: Buffer) => chunks.push(chunk));
@@ -35,7 +38,11 @@ function table(
   widths: number[],
 ): void {
   const row = (cells: string[], bold: boolean) => {
-    if (doc.y + LINE > doc.page.height - MARGIN) doc.addPage();
+    if (doc.y + LINE > doc.page.height - MARGIN) {
+      doc.addPage();
+      // The head again, so that every page can be read alone.
+      if (!bold) row(heads, true);
+    }
     const y = doc.y;
     let x = MARGIN;
     doc.font(bold ? 'Helvetica-Bold' : 'Helvetica').fontSize(10);
@@ -191,17 +198,27 @@ export function cardsPdf(
 export function crosstabPdf(name: string, data: CrosstabDto): Promise<Buffer> {
   const amount = (cents: number | null) =>
     cents === null ? '' : (cents / 100).toFixed(2).replace('.', ',');
-  const room = 595.28 - 2 * MARGIN - 150 - 60;
+  // Landscape A4: 10 columns of 53 pt hold « 1000,00 ».
+  const wide = 841.89 - 2 * MARGIN;
+  const room = wide - 160 - 70;
   const each = data.deliveries.length ? room / data.deliveries.length : room;
-  const widths = [150, ...data.deliveries.map(() => each), 60];
+  const widths = [160, ...data.deliveries.map(() => each), 70];
   return render((doc) => {
     doc.font('Helvetica-Bold').fontSize(16).text(name, MARGIN, MARGIN);
     doc.moveDown(0.5).font('Helvetica').fontSize(9);
     for (const d of data.deliveries)
-      doc
-        .text(`n° ${d.id} : ${d.name}`, { lineBreak: false, height: 12 })
-        .moveDown(0.3);
-    doc.text('Montants en euros.', MARGIN).moveDown(0.5);
+      doc.text(`n° ${d.id} : ${d.name}`, MARGIN, doc.y, {
+        width: wide,
+        height: 12,
+        ellipsis: true,
+      });
+    doc.text(
+      `Montants en euros. Commandes affichées : ${data.deliveries.length} sur ${data.total}.`,
+      MARGIN,
+      doc.y,
+      { width: wide },
+    );
+    doc.moveDown(0.5);
     table(
       doc,
       ['Acheteur', ...data.deliveries.map((d) => `n° ${d.id}`), 'Total'],
@@ -219,5 +236,5 @@ export function crosstabPdf(name: string, data: CrosstabDto): Promise<Buffer> {
       ],
       widths,
     );
-  });
+  }, 'landscape');
 }
