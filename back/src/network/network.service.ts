@@ -23,7 +23,7 @@ import {
 export const PAGE_SIZE = 10;
 
 /** Lower case, no accents: "Hérault" and "herault" are the same word (T5). */
-const fold = (text: string) =>
+export const fold = (text: string) =>
   text
     .normalize('NFD')
     .replace(/\p{M}/gu, '')
