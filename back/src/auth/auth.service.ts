@@ -435,6 +435,8 @@ export class AuthService {
         data: {
           id: sha256(token),
           userId: user.id,
+          // The clock of the app, like `updatedAt` of the account (see resetPassword).
+          createdAt: now,
           expiresAt: new Date(now.getTime() + RESET_LINK_MS),
         },
       }),
@@ -447,7 +449,7 @@ export class AuthService {
         '',
         'Vous avez demandé un nouveau mot de passe. Ouvrez ce lien pour le choisir (il marche une fois, pendant une heure) :',
         '',
-        this.mail.link(`/password/reset?token=${token}`),
+        this.mail.link(`/password/reset#token=${token}`),
         '',
         "Si vous n'avez rien demandé, ne faites rien : votre mot de passe ne change pas.",
       ].join('\n'),
@@ -467,12 +469,21 @@ export class AuthService {
     const link = await this.prisma.passwordResetToken.findUnique({
       where: { id },
       select: {
+        createdAt: true,
         expiresAt: true,
-        user: { select: { id: true, active: true, email: true } },
+        user: {
+          select: { id: true, active: true, email: true, updatedAt: true },
+        },
       },
     });
-    // Checked before the hash: a wrong link must not cost a scrypt.
-    if (!link || link.expiresAt <= new Date() || !link.user.active)
+    // Checked before the hash: a wrong link must not cost a scrypt. An account changed after the link was sent (new
+    // password, new address, stopped, even a login) no longer accepts it: `updatedAt` moves with each of these.
+    if (
+      !link ||
+      link.expiresAt <= new Date() ||
+      !link.user.active ||
+      link.user.updatedAt > link.createdAt
+    )
       throw invalid();
     if (normalizeEmail(newPassword) === link.user.email)
       throw new BadRequestException([

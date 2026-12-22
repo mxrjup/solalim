@@ -23,10 +23,10 @@ L'app actuelle envoie des e-mails par SMTP avec le préfixe « [Circuits Courts 
 - C15, réponse à une candidature (G2) : le candidat reçoit « Candidature acceptée » ou « Candidature refusée ».
 
 - V6, mot de passe oublié (`schema` : table `PasswordResetToken`) :
-  - `POST /auth/password/forgot` `{ email }` : toujours 204, adresse connue ou non, pour ne rien apprendre. Un compte actif reçoit un lien `<APP_ORIGIN>/password/reset?token=…`. L'envoi n'est pas attendu. Au plus un lien toutes les 5 minutes par compte ; un nouveau lien remplace l'ancien. Limites de la connexion : 5 essais par IP + adresse et 30 par IP en 15 minutes.
-  - `POST /auth/password/reset` `{ token, newPassword }` : 204. Le jeton (43 caractères, 256 bits) n'est jamais écrit en base : seule son empreinte SHA-256 l'est. Il vit 1 heure et ne sert qu'une fois (la suppression de la ligne est atomique, une 2e utilisation échoue). Un lien faux, périmé ou utilisé, ou un compte arrêté, donnent la même erreur 400 `RESET_LINK_INVALID`, avant tout calcul de hash. Le nouveau mot de passe (12 caractères au moins, différent de l'adresse) remplace l'ancien, lève l'état « mot de passe temporaire » et ferme **toutes** les sessions du compte (aussi les sessions de support ouvertes par ce compte). Journal : `PASSWORD_RESET_BY_LINK`.
+  - `POST /auth/password/forgot` `{ email }` : toujours 204, adresse connue ou non, pour ne rien apprendre. Un compte actif reçoit un lien `<APP_ORIGIN>/password/reset#token=…` (dans le fragment : le navigateur ne l'envoie jamais au serveur ni dans un `Referer`). L'envoi n'est pas attendu. Au plus un lien toutes les 5 minutes par compte ; un nouveau lien remplace l'ancien. Limites de la connexion : 5 essais par IP + adresse et 30 par IP en 15 minutes.
+  - `POST /auth/password/reset` `{ token, newPassword }` : 204. Le jeton (43 caractères, 256 bits) n'est jamais écrit en base : seule son empreinte SHA-256 l'est. Il vit 1 heure et ne sert qu'une fois (la suppression de la ligne est atomique, une 2e utilisation échoue). Un lien faux, périmé ou utilisé, un compte arrêté, ou un compte modifié après l'envoi du lien (nouveau mot de passe, nouvelle adresse, arrêt, même une connexion : `updatedAt` du compte plus récent que le lien), donnent la même erreur 400 `RESET_LINK_INVALID`, avant tout calcul de hash. Le nouveau mot de passe (12 caractères au moins, différent de l'adresse) remplace l'ancien, lève l'état « mot de passe temporaire » et ferme **toutes** les sessions du compte (aussi les sessions de support ouvertes par ce compte). Journal : `PASSWORD_RESET_BY_LINK`.
   - Les deux routes sont de parité (`@Parity()`, 404 drapeau éteint) et publiques.
-  - L'écran (demande, puis choix du mot de passe à `/password/reset?token=`) est à faire par l'agent W.
+  - L'écran (demande, puis choix du mot de passe à `/password/reset#token=`) est à faire par l'agent W.
 
 ## Reste à faire en P26
 
@@ -37,4 +37,7 @@ L'app actuelle envoie des e-mails par SMTP avec le préfixe « [Circuits Courts 
 - L'adresse e-mail d'un compte n'est pas vérifiée à l'inscription : un gestionnaire de mauvaise foi peut faire envoyer un e-mail officiel (texte limité) à une adresse qui n'est pas la sienne. Risque faible ; la vérification d'adresse ne fait pas partie de la parité.
 - Les erreurs SMTP écrites dans le journal peuvent contenir l'adresse du destinataire (« Recipient address rejected »).
 - Mot de passe oublié : la réponse de `/forgot` est un peu plus rapide pour une adresse inconnue (pas d'écriture en base). Le délai n'est pas égalisé ; les limites d'essais freinent le sondage.
+- Le jeton est dans le **fragment** (`#token=`) : il n'entre ni dans les journaux du serveur web ni dans un `Referer`. L'écran (agent W) le lit avec `route.hash`, puis le retire de l'adresse (`history.replaceState`).
+- Deux demandes de lien au même instant pour un compte peuvent envoyer deux e-mails (pas d'écriture atomique de « un lien toutes les 5 minutes »). Les limites d'essais bornent l'effet.
+- Le limiteur de `/password/reset` compte aussi les essais refusés (mot de passe trop court) : 5 essais par IP en 15 minutes.
 - Un `MAIL_SUBJECT_PREFIX` vide donne le préfixe par défaut.

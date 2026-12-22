@@ -39,6 +39,7 @@ interface UserRow {
   mustChangePassword: boolean;
   temporaryPasswordExpiresAt: Date | null;
   lastLoginAt: Date | null;
+  updatedAt?: Date;
 }
 interface SessionRow {
   id: string;
@@ -828,6 +829,19 @@ describe('Authentication (HTTP)', () => {
       prisma.db.users[0].active = false;
       await reset(body).expect(400);
       expect(prisma.db.users[0].passwordHash).toBe(hash);
+    });
+
+    it('refuses a link sent before the account changed (password, address, stop, login), and a link used twice at once', async () => {
+      prisma.db.users.push(user());
+      await forgot('ada@example.fr').expect(204);
+      const token = sentToken();
+      const body = { token, newPassword: 'a brand new password' };
+      prisma.db.users[0].updatedAt = new Date(Date.now() + 1000);
+      await reset(body).expect(400);
+      prisma.db.users[0].updatedAt = undefined;
+      const [a, b] = await Promise.all([reset(body), reset(body)]);
+      expect([a.status, b.status].sort()).toEqual([204, 400]);
+      expect(prisma.db.resets).toEqual([]);
     });
 
     it('refuses a bad body and a password equal to the address', async () => {
