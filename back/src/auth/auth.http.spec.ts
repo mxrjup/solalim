@@ -12,6 +12,7 @@ import { ConfigModule } from '@nestjs/config';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import { App } from 'supertest/types';
+import { Prisma } from '../../generated/prisma/client';
 import { setupApp } from '../app.setup';
 import { PrismaService } from '../prisma/prisma.service';
 import { AuthModule } from './auth.module';
@@ -85,6 +86,37 @@ function fakePrisma() {
         Promise.resolve(db.users.find((u) => match(u, where)) ?? null),
       findUniqueOrThrow: ({ where }: { where: Where }) =>
         Promise.resolve(db.users.find((u) => match(u, where))!),
+      create: ({
+        data,
+      }: {
+        data: Partial<UserRow> & { sessions?: { create: SessionRow } };
+      }) => {
+        if (db.users.some((u) => u.email === data.email))
+          return Promise.reject(
+            new Prisma.PrismaClientKnownRequestError('dup', {
+              code: 'P2002',
+              clientVersion: 'test',
+            }),
+          );
+        const { sessions, ...fields } = data;
+        const row = {
+          id: db.users.length + 1,
+          globalRole: 'NONE',
+          active: true,
+          mustChangePassword: false,
+          temporaryPasswordExpiresAt: null,
+          ...fields,
+        } as UserRow;
+        db.users.push(row);
+        if (sessions)
+          db.sessions.push({
+            createdAt: new Date(),
+            lastSeenAt: new Date(),
+            ...sessions.create,
+            userId: row.id,
+          });
+        return Promise.resolve(row);
+      },
       update: ({ where, data }: { where: Where; data: Partial<UserRow> }) =>
         Promise.resolve(
           Object.assign(
@@ -216,7 +248,13 @@ describe('Authentication (HTTP)', () => {
         ConfigModule.forRoot({
           isGlobal: true,
           ignoreEnvFile: true,
-          load: [() => ({ APP_ORIGIN: ORIGIN, COOKIE_SECURE: false })],
+          load: [
+            () => ({
+              APP_ORIGIN: ORIGIN,
+              COOKIE_SECURE: false,
+              FEATURE_PARITE: true,
+            }),
+          ],
         }),
         FakePrismaModule,
         AuthModule,
@@ -675,6 +713,107 @@ describe('Authentication (HTTP)', () => {
       for (let i = 0; i < 5; i++)
         await post('/auth/password', cookie).send(body).expect(400);
       await post('/auth/password', cookie).send(body).expect(429);
+    });
+  });
+
+  describe('POST /auth/register (V4)', () => {
+    const body = {
+      email: ' NEW@Example.fr ',
+      firstName: ' jEAN-pierre ',
+      lastName: 'dupont',
+      phone: '06 12 34 56 78',
+      password: PASSWORD,
+    };
+
+    it('creates a plain account, puts the names in shape and opens a session', async () => {
+      const res = await post('/auth/register').send(body).expect(201);
+
+      expect(res.body).toMatchObject({
+        id: 1,
+        email: 'new@example.fr',
+        firstName: 'Jean-Pierre',
+        lastName: 'Dupont',
+        globalRole: 'NONE',
+        mustChangePassword: false,
+        regions: [],
+        memberships: [],
+      });
+      expect(JSON.stringify(res.body)).not.toMatch(/scrypt\$|passwordHash/);
+      const token = /solalim_sid=([^;]+)/.exec(
+        String(res.headers['set-cookie']),
+      )![1];
+      expect(prisma.db.sessions.map((s) => s.id)).toEqual([sha256(token)]);
+      expect(prisma.db.users[0]).toMatchObject({ phone: '06 12 34 56 78' });
+      expect(prisma.db.users[0].passwordHash).toMatch(/^scrypt\$/);
+      expect(prisma.db.journal).toMatchObject([
+        {
+          action: 'USER_REGISTERED',
+          authorId: 1,
+          targetType: 'User',
+          targetId: 1,
+        },
+      ]);
+      // The new session works.
+      await http()
+        .get('/demo/closed')
+        .set('Cookie', `solalim_sid=${token}`)
+        .expect(200);
+    });
+
+    it('answers 409 EMAIL_TAKEN for an address in use, active or disabled', async () => {
+      prisma.db.users.push(
+        user({ email: 'new@example.fr' }),
+        user({ id: 2, email: 'off@example.fr', active: false }),
+      );
+      for (const email of ['NEW@example.fr', 'off@example.fr']) {
+        const res = await post('/auth/register')
+          .send({ ...body, email })
+          .expect(409);
+        expect(res.body).toMatchObject({ code: 'EMAIL_TAKEN' });
+        expect(res.headers['set-cookie']).toBeUndefined();
+      }
+      expect(prisma.db.users).toHaveLength(2);
+      expect(prisma.db.sessions).toEqual([]);
+    });
+
+    it('refuses a bad body, with no role or flag taken from it', async () => {
+      for (const [i, bad] of [
+        { ...body, password: 'short' },
+        { ...body, password: 'x'.repeat(129) },
+        { ...body, email: 'not-an-email' },
+        { ...body, firstName: '   ' },
+        { ...body, phone: 'abc' },
+        { ...body, globalRole: 'NATIONAL_ADMIN' },
+        { ...body, active: false },
+      ].entries())
+        // One IP each: the tries are limited per IP and address.
+        await post('/auth/register')
+          .set('X-Forwarded-For', `198.51.100.${i}`)
+          .send(bad)
+          .expect(400);
+      // The password may not be the address.
+      await post('/auth/register')
+        .set('X-Forwarded-For', '198.51.100.99')
+        .send({
+          ...body,
+          email: 'longaddress@x.fr',
+          password: 'longaddress@x.fr',
+        })
+        .expect(400);
+      expect(prisma.db.users).toEqual([]);
+    });
+
+    it('needs the right origin and limits tries like the login', async () => {
+      await http().post('/auth/register').send(body).expect(403);
+      for (let i = 0; i < 5; i++)
+        await post('/auth/register')
+          .set('X-Forwarded-For', '203.0.113.9')
+          .send({ ...body, password: 'x' })
+          .expect(400);
+      await post('/auth/register')
+        .set('X-Forwarded-For', '203.0.113.9')
+        .send(body)
+        .expect(429);
     });
   });
 
