@@ -109,8 +109,12 @@ describe('MinioService', () => {
       expect(readFileSync(file).equals(jpeg)).toBe(true);
       expect(await service.isReady()).toBe(true);
       expect(client.putObject).not.toHaveBeenCalled();
+      const listed = await service.list();
+      expect(listed.map((o) => o.key)).toEqual([key]);
+      expect(listed[0].lastModified.getTime()).toBeLessThanOrEqual(Date.now());
       await service.remove(key);
       expect(existsSync(file)).toBe(false);
+      expect(await service.list()).toEqual([]);
     });
   });
 });

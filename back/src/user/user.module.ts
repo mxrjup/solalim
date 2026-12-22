@@ -1,13 +1,14 @@
 import { MiddlewareConsumer, Module, NestModule } from '@nestjs/common';
 import { AuthModule } from '../auth/auth.module';
 import { noStore } from '../auth/no-store.middleware';
+import { MinioModule } from '../minio/minio.module';
 import { AccountController } from './account.controller';
 import { AccountService } from './account.service';
 import { UserController } from './user.controller';
 import { UserService } from './user.service';
 
 @Module({
-  imports: [AuthModule],
+  imports: [AuthModule, MinioModule],
   controllers: [UserController, AccountController],
   providers: [UserService, AccountService],
 })
