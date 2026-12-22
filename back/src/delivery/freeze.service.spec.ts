@@ -47,7 +47,11 @@ describe('FreezeService.freezeDue', () => {
       select: { id: true },
     });
     expect(tx.delivery.updateMany).toHaveBeenCalledWith({
-      where: { id: 4, state: 'OPEN' },
+      where: {
+        id: 4,
+        state: 'OPEN',
+        freezeDate: { lt: new Date('2026-12-23') },
+      },
       data: { state: 'FROZEN' },
     });
     expect(tx.journalEntry.create).toHaveBeenCalledTimes(2);
