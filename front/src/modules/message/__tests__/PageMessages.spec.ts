@@ -13,6 +13,7 @@ import PageMessages from '../views/PageMessages.vue'
 
 vi.mock('@/modules/network/services/network.api', () => ({ networkApi: { getOne: vi.fn() } }))
 vi.mock('../services/message.api', () => ({
+  MESSAGE_LIMIT: 100,
   messageApi: { list: vi.fn(), create: vi.fn(), update: vi.fn(), remove: vi.fn() },
 }))
 
@@ -135,6 +136,10 @@ describe('PageMessages', () => {
       expect(wrapper.find('form').exists()).toBe(may)
       wrapper.unmount()
     }
+    // On « Messages » the region of a network is unknown: the admin of the region only reads.
+    const { wrapper } = await open('/messages', region(montpellier.region.code))
+    expect(wrapper.findAll('h3')).toHaveLength(1)
+    expect(changeable(wrapper)).toEqual([])
   })
 
   it('keeps the messages to everybody for the national admin (A5)', async () => {
@@ -172,12 +177,15 @@ describe('PageMessages', () => {
     const { wrapper, button, write } = await open('/network/2/messages', producer)
     await wrapper.find('#modifier-1').trigger('click')
     await write('Lent', 'Lent')
+    expect(wrapper.find('#modifier-2').attributes('aria-disabled')).toBe('true')
+    expect(button('Annuler').attributes('aria-disabled')).toBe('true')
     await wrapper.find('#modifier-2').trigger('click')
     await button('Annuler').trigger('click')
     fail(axiosError(500))
     await flushPromises()
     expect(wrapper.find('form [role=alert]').text()).toContain("n'a pas pu être enregistré")
     expect(wrapper.find<HTMLTextAreaElement>('textarea').element.value).toBe('Lent')
+    expect(button('Annuler').attributes('aria-disabled')).toBe('false')
   })
 
   it('refuses spaces only, under each field, and keeps the text after an API error', async () => {
@@ -213,6 +221,39 @@ describe('PageMessages', () => {
     expect(messageApi.remove).toHaveBeenLastCalledWith(1)
     expect(wrapper.findAll('h3').map((h) => h.text())).toEqual(['Titre 2'])
     expect(wrapper.find('[role=status]').text()).toBe('Message « Titre 1 » supprimé.')
+  })
+
+  it('takes a message that is gone out of the list, and keeps the text being written', async () => {
+    vi.mocked(messageApi.list).mockResolvedValue([message(1), message(2)])
+    vi.mocked(messageApi.remove).mockRejectedValue(axiosError(404))
+    vi.mocked(messageApi.update).mockRejectedValue(axiosError(404))
+    const { wrapper, button, write } = await open('/network/2/messages', producer)
+
+    await wrapper.find('[aria-label="Supprimer Titre 1"]').trigger('click')
+    await button('Supprimer définitivement').trigger('click')
+    await flushPromises()
+    expect(wrapper.find('[role=alert]').text()).toBe("Ce message n'existe plus.")
+    expect(wrapper.findAll('h3').map((h) => h.text())).toEqual(['Titre 2'])
+    expect(document.activeElement?.textContent).toBe('Messages publiés')
+
+    await wrapper.find('#modifier-2').trigger('click')
+    await write('Tard', 'Trop tard')
+    expect(wrapper.find('form [role=alert]').text()).toContain("n'existe plus")
+    expect(wrapper.text()).toContain('Aucun message.')
+    expect(wrapper.find<HTMLTextAreaElement>('textarea').element.value).toBe('Trop tard')
+    await button('Annuler').trigger('click')
+    await flushPromises()
+    expect(document.activeElement?.textContent).toBe('Messages publiés')
+  })
+
+  it('says when older messages are left out', async () => {
+    const list = Array.from({ length: 100 }, (_, i) => message(i + 1))
+    vi.mocked(messageApi.list).mockResolvedValueOnce(list.slice(1)).mockResolvedValueOnce(list)
+    for (const shown of [false, true]) {
+      const { wrapper } = await open('/messages', buyer)
+      expect(wrapper.text().includes('les 100 messages les plus récents')).toBe(shown)
+      wrapper.unmount()
+    }
   })
 
   it('reads the network again when the link goes from one page to the other', async () => {

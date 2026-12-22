@@ -475,6 +475,10 @@
           », puis sur « Supprimer définitivement ». Un producteur change seulement ses propres
           messages.
         </li>
+        <li>
+          Un admin régional change les messages d'un réseau sur la page de ce réseau, pas sur la
+          page « Messages ».
+        </li>
       </ol>
       <h3>Écrire à tout le monde</h3>
       <p>
