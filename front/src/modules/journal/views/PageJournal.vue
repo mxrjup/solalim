@@ -9,6 +9,7 @@
     LOGIN_FAILED: 'Connexion refusée',
     LOGOUT: 'Déconnexion',
     PASSWORD_CHANGED: 'Mot de passe changé',
+    PASSWORD_RESET_BY_LINK: 'Mot de passe changé par lien',
     USER_CREATED: 'Compte créé',
     USER_REGISTERED: 'Inscription',
     USER_UPDATED: 'Compte modifié',

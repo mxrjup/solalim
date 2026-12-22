@@ -56,6 +56,7 @@ describe('checkAccess', () => {
     expect(checkAccess(page('/network'), temp)).toBe('/mot-de-passe')
     expect(checkAccess(page('/mot-de-passe', 'session'), temp)).toBeUndefined()
     expect(checkAccess(page('/connexion'), temp)).toBeUndefined()
+    expect(checkAccess(page('/password/reset'), temp)).toBeUndefined()
   })
 })
 

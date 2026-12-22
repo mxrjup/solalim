@@ -171,14 +171,24 @@
         <li>Écrivez votre adresse e-mail et votre mot de passe.</li>
         <li>Cliquez sur « Se connecter ».</li>
       </ol>
-      <p>
-        <template v-if="!parityEnabled">
-          Pas de compte ? Un administrateur de votre région le crée pour vous.
-        </template>
-        Mot de passe oublié ? Demandez-en un nouveau à un administrateur.
+      <p v-if="!parityEnabled">
+        Pas de compte ? Un administrateur de votre région le crée pour vous. Mot de passe oublié ?
+        Demandez-en un nouveau à un administrateur.
       </p>
 
       <template v-if="parityEnabled">
+        <h3>Mot de passe oublié</h3>
+        <ol>
+          <li>Sur la page « Connexion », cliquez sur « Mot de passe oublié ? ».</li>
+          <li>Écrivez l'adresse e-mail de votre compte, puis cliquez sur « Recevoir un lien ».</li>
+          <li>Ouvrez le lien de l'e-mail dans l'heure. Il marche une seule fois.</li>
+          <li>Écrivez deux fois votre nouveau mot de passe, puis cliquez sur « Enregistrer ».</li>
+          <li>Connectez-vous. Vos autres appareils sont déconnectés.</li>
+        </ol>
+        <p>
+          Pas d'e-mail ? Regardez dans les messages indésirables, ou demandez un nouveau mot de
+          passe à un administrateur.
+        </p>
         <h3>Créer son compte</h3>
         <ol>
           <li>Sur la page « Connexion », cliquez sur « Créer un compte ».</li>

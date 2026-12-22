@@ -55,7 +55,7 @@ export const useAuthStore = defineStore('auth', () => {
       throw new Error(
         apiErrorMessage(e, 'Impossible de créer le compte.', {
           EMAIL_TAKEN:
-            'Adresse e-mail : un compte existe déjà avec cette adresse. Connectez-vous, ou demandez un nouveau mot de passe à un administrateur.',
+            'Adresse e-mail : un compte existe déjà avec cette adresse. Connectez-vous, ou utilisez « Mot de passe oublié ? » sur la page de connexion.',
         }),
       )
     }
