@@ -8,7 +8,7 @@ L'app actuelle envoie des e-mails par SMTP avec le préfixe « [Circuits Courts 
 
 ## Décisions
 
-1. **Un service, `MailService`** (`back/src/mail/`), global. `send({ to, subject, text })` rend `true` si le serveur accepte l'e-mail, `false` sinon. **Il ne lève jamais d'erreur** : un e-mail raté n'annule pas l'action qui l'a demandé (la réponse à une candidature reste enregistrée). L'échec est écrit dans le journal du serveur, sans le texte du message.
+1. **Un service, `MailService`** (`back/src/mail/`), global. `send({ to, subject, text })` rend `true` si le serveur accepte l'e-mail, `false` sinon. **Il ne lève jamais d'erreur** : un e-mail raté n'annule pas l'action qui l'a demandé (la réponse à une candidature reste enregistrée). L'échec est écrit dans le journal du serveur, **sans l'objet ni le texte** (ils peuvent porter des noms ou des montants).
 2. **Réglage par variables d'environnement** : `SMTP_HOST`, `SMTP_PORT` (587 par défaut), `SMTP_SECURE` (`true` = TLS d'emblée, port 465), `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM` (obligatoire si `SMTP_HOST` est réglé), `MAIL_SUBJECT_PREFIX` (« [Circuits Courts Civam] » par défaut, T8). Elles sont dans `env.ts`, `.env.example` et les deux fichiers compose.
 3. **Sans `SMTP_HOST`, rien n'est envoyé** (développement, tests, recette sans serveur de mail). Le back écrit seulement un avertissement.
 4. **Texte brut, en français**, un seul format. Les liens sont absolus : `APP_ORIGIN` + chemin (`MailService.link`).
@@ -20,7 +20,7 @@ L'app actuelle envoie des e-mails par SMTP avec le préfixe « [Circuits Courts 
 
 ## Fait en P26
 
-- C15, réponse à une candidature (G2) : le candidat reçoit « Candidature acceptée » ou « Candidature refusée ».
+- C15, réponse à une candidature (G2) : le candidat reçoit « Candidature acceptée » ou « Candidature refusée ». C2 : le même e-mail « acceptée » part quand le réseau valide tout seul un candidat déjà accepté ailleurs. Le texte ne dit pas le prénom : l'adresse d'un compte n'est pas vérifiée, et un prénom saisi par un inconnu ne doit pas arriver dans un e-mail officiel.
 
 - V6, mot de passe oublié (`schema` : table `PasswordResetToken`) :
   - `POST /auth/password/forgot` `{ email }` : toujours 204, adresse connue ou non, pour ne rien apprendre. Un compte actif reçoit un lien `<APP_ORIGIN>/password/reset#token=…` (dans le fragment : le navigateur ne l'envoie jamais au serveur ni dans un `Referer`). L'envoi n'est pas attendu. Au plus un lien toutes les 5 minutes par compte ; un nouveau lien remplace l'ancien. Limites de la connexion : 5 essais par IP + adresse et 30 par IP en 15 minutes.
