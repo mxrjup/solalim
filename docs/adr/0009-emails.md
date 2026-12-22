@@ -13,7 +13,10 @@ L'app actuelle envoie des e-mails par SMTP avec le préfixe « [Circuits Courts 
 3. **Sans `SMTP_HOST`, rien n'est envoyé** (développement, tests, recette sans serveur de mail). Le back écrit seulement un avertissement.
 4. **Texte brut, en français**, un seul format. Les liens sont absolus : `APP_ORIGIN` + chemin (`MailService.link`).
 5. **Délais courts** : 10 s pour la connexion et l'accueil, 20 s pour la socket, pour qu'un serveur lent ne bloque pas une requête.
-6. **Bibliothèque** : `nodemailer` (la référence pour Node, sans dépendance).
+6. **Pas d'attente** : l'appelant n'attend pas l'envoi (`void` + journal d'erreur). Les délais ci-dessus sont par étape SMTP, pas au total.
+7. **TLS** : en production avec `SMTP_SECURE=false`, STARTTLS est exigé (`requireTLS`) ; un serveur qui ne l'offre pas est refusé. Hors production, un serveur de test sans TLS marche.
+8. **Texte saisi par un utilisateur** (prénom, nom de réseau) : mis sur une seule ligne dans le corps, pour qu'il ne puisse pas imiter un paragraphe ou un lien.
+9. **Bibliothèque** : `nodemailer` (la référence pour Node, sans dépendance).
 
 ## Fait en P26
 
@@ -23,3 +26,9 @@ L'app actuelle envoie des e-mails par SMTP avec le préfixe « [Circuits Courts 
 
 - V6 : lien de réinitialisation du mot de passe (table de jetons, `schema`).
 - G16 : e-mail récapitulatif aux acheteurs d'une commande gelée.
+
+## Limites connues
+
+- L'adresse e-mail d'un compte n'est pas vérifiée à l'inscription : un gestionnaire de mauvaise foi peut faire envoyer un e-mail officiel (texte limité) à une adresse qui n'est pas la sienne. Risque faible ; la vérification d'adresse ne fait pas partie de la parité.
+- Les erreurs SMTP écrites dans le journal peuvent contenir l'adresse du destinataire (« Recipient address rejected »).
+- Un `MAIL_SUBJECT_PREFIX` vide donne le préfixe par défaut.

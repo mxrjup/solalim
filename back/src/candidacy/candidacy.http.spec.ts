@@ -377,28 +377,49 @@ describe('Candidacy routes (HTTP, real guards)', () => {
       expect(prisma.networkMembership.create).not.toHaveBeenCalled();
     });
 
-    it('tells the candidate the answer by e-mail (C15), and answers even if the e-mail fails', async () => {
+    // The e-mail is sent after the answer, without being awaited.
+    const sent = () => new Promise((resolve) => setImmediate(resolve));
+
+    it('tells the candidate the answer by e-mail (C15), on one line', async () => {
       prisma.network.findUnique.mockResolvedValue({
         autoValidate: false,
-        name: 'Lac et montagne',
+        // A line break typed in the name stays on one line of the e-mail.
+        name: 'Lac\n  et montagne',
       });
       prisma.networkMembership.findFirst.mockResolvedValue(
         row({ userId: 12, isCandidate: true }),
       );
       await answer('NATIONAL_ADMIN', true).expect(204);
+      await sent();
       expect(mail.send).toHaveBeenCalledWith({
         to: 'tom@example.org',
         subject: 'Candidature acceptée',
-        text: expect.stringContaining(
-          'au réseau « Lac et montagne » est acceptée',
-        ) as string,
+        text: 'Bonjour Tom,\n\nVotre candidature au réseau « Lac et montagne » est acceptée. Vous pouvez maintenant commander.\n\nhttps://app.test/network/2',
       });
       mail.send.mockClear();
-      mail.send.mockResolvedValue(false);
       await answer('NATIONAL_ADMIN', false).expect(204);
+      await sent();
       expect(mail.send).toHaveBeenCalledWith(
-        expect.objectContaining({ subject: 'Candidature refusée' }),
+        expect.objectContaining({
+          subject: 'Candidature refusée',
+          text: expect.stringContaining("n'a pas été retenue") as string,
+        }),
       );
+    });
+
+    it('keeps the answer when the e-mail cannot be prepared, and sends none when there is no pending candidacy', async () => {
+      prisma.networkMembership.findFirst.mockResolvedValue(
+        row({ userId: 12, isCandidate: true }),
+      );
+      prisma.user.findUnique.mockRejectedValue(new Error('db down'));
+      await answer('NATIONAL_ADMIN', true).expect(204);
+      await sent();
+      expect(opened()).toHaveLength(1);
+      expect(mail.send).not.toHaveBeenCalled();
+      prisma.networkMembership.findFirst.mockResolvedValue(null);
+      await answer('NATIONAL_ADMIN', true).expect(404);
+      await sent();
+      expect(mail.send).not.toHaveBeenCalled();
     });
 
     it("refuses to answer one's own candidacy and a stopped account", async () => {

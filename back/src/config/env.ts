@@ -215,6 +215,8 @@ export function validateEnv(config: Record<string, unknown>): Env {
   env.MAIL_SUBJECT_PREFIX ??= '[Circuits Courts Civam]';
   if (env.SMTP_HOST && !env.SMTP_FROM)
     throw new Error('SMTP_FROM is required when SMTP_HOST is set');
+  if (!env.SMTP_USER !== !env.SMTP_PASSWORD)
+    throw new Error('SMTP_USER and SMTP_PASSWORD go together');
   if (env.SMTP_HOST && /[\r\n]/.test(env.SMTP_FROM ?? ''))
     throw new Error('SMTP_FROM must be on one line');
   return env;

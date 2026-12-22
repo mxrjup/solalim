@@ -27,11 +27,16 @@ export class MailService {
     this.prefix = config.get('MAIL_SUBJECT_PREFIX', { infer: true });
     this.origin = config.get('APP_ORIGIN', { infer: true });
     const user = config.get('SMTP_USER', { infer: true });
+    const secure = config.get('SMTP_SECURE', { infer: true });
     this.transport = host
       ? createTransport({
           host,
           port: config.get('SMTP_PORT', { infer: true }),
-          secure: config.get('SMTP_SECURE', { infer: true }),
+          secure,
+          // In production a server that hides STARTTLS (or an attacker who strips it) is refused, not served in clear text.
+          requireTLS:
+            !secure &&
+            String(config.get('NODE_ENV', { infer: true })) === 'production',
           auth: user
             ? { user, pass: config.get('SMTP_PASSWORD', { infer: true }) }
             : undefined,

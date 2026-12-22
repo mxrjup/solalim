@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable, Logger, NotFoundException } from '@nestjs/common';
 import type { Prisma } from '../../generated/prisma/client';
 import type { AuthUser } from '../auth/auth.types';
 import { PermissionService } from '../auth/permission.service';
@@ -13,9 +13,14 @@ import type {
 
 const PENDING_LIMIT = 200;
 
+/** A name typed by a user goes on one line of an e-mail: no line break to fake a paragraph or a link. */
+const oneLine = (text: string) => text.replace(/\s+/g, ' ').trim();
+
 /** Candidacies of an account to a network, and their answer by the managers (P04, inventory C2 to C4, G2, G3). */
 @Injectable()
 export class CandidacyService {
+  private readonly logger = new Logger(CandidacyService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly permissions: PermissionService,
@@ -174,10 +179,15 @@ export class CandidacyService {
       (c) => !!c?.isCandidate,
       'No pending candidacy',
     );
-    await this.tellAnswer(networkId, userId, accept);
+    // Not awaited: a slow mail server must not hold the answer of the manager, and a failure must not turn it into a 500.
+    void this.tellAnswer(networkId, userId, accept).catch((error: unknown) =>
+      this.logger.error(
+        `C15 e-mail failed: ${error instanceof Error ? error.message : 'unknown error'}`,
+      ),
+    );
   }
 
-  /** C15. The candidate learns the answer by e-mail. A failed e-mail never undoes the answer (the service does not throw). */
+  /** C15. The candidate learns the answer by e-mail. */
   private async tellAnswer(
     networkId: number,
     userId: number,
@@ -198,11 +208,11 @@ export class CandidacyService {
       to: user.email,
       subject: accept ? 'Candidature acceptée' : 'Candidature refusée',
       text: [
-        `Bonjour ${user.firstName},`,
+        `Bonjour ${oneLine(user.firstName)},`,
         '',
         accept
-          ? `Votre candidature au réseau « ${network.name} » est acceptée. Vous pouvez maintenant commander.`
-          : `Votre candidature au réseau « ${network.name} » n'a pas été retenue.`,
+          ? `Votre candidature au réseau « ${oneLine(network.name)} » est acceptée. Vous pouvez maintenant commander.`
+          : `Votre candidature au réseau « ${oneLine(network.name)} » n'a pas été retenue.`,
         '',
         this.mail.link(`/network/${networkId}`),
       ].join('\n'),

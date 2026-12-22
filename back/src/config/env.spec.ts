@@ -117,6 +117,16 @@ describe('validateEnv', () => {
     expect(() =>
       validateEnv({ ...valid, SMTP_HOST: 'smtp.example.org' }),
     ).toThrow(/SMTP_FROM/);
+    const smtp = { ...valid, SMTP_HOST: 'smtp.example.org' };
+    expect(() =>
+      validateEnv({ ...smtp, SMTP_FROM: 'a@example.org\nBcc: b@example.org' }),
+    ).toThrow(/one line/);
+    expect(() =>
+      validateEnv({ ...smtp, SMTP_FROM: 'a@example.org', SMTP_USER: 'u' }),
+    ).toThrow(/go together/);
+    expect(() => validateEnv({ ...valid, SMTP_PORT: 'abc' })).toThrow(
+      /SMTP_PORT/,
+    );
     const ok = validateEnv({
       ...valid,
       SMTP_HOST: 'smtp.example.org',
