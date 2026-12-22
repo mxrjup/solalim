@@ -137,7 +137,7 @@ describe('PagePurchase', () => {
     const wrapper = await open(
       delivery([product(1, { quota: '9.000', remaining: '5.000' }), product(2)]),
     )
-    expect(wrapper.text()).toContain("Vous pouvez commander jusqu'à 5.")
+    expect(wrapper.text()).toContain('Quantité maximale : 5.')
     await wrapper.find('#quantite-1').setValue('5')
     await wrapper.find('#quantite-2').setValue('1')
     await wrapper.find('form').trigger('submit')
@@ -198,7 +198,7 @@ describe('PagePurchase', () => {
     await wrapper.find('form').trigger('submit')
     await flushPromises()
     expect(wrapper.find('.done').text()).toBe('Achats enregistrés.')
-    expect(wrapper.text()).toContain("Vous pouvez commander jusqu'à 5.")
+    expect(wrapper.text()).toContain('Quantité maximale : 5.')
   })
 
   it('keeps what was typed when the save fails', async () => {

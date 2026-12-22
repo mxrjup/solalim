@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 import { expectAccessible, login, openAsNationalAdmin, SEED_PASSWORD } from './helpers'
 
-// Orders of a buyer (P16: C5, C6, C8), parity flag on. This referent is used in no other test.
+// Orders of a buyer and of the members (P16, P17: C5, C6, C8, G9), parity flag on. This referent is used in no other test.
 const REFERENT = 'lucas.blanc@example.org'
 test.slow()
 
@@ -75,10 +75,23 @@ test('a buyer orders, is limited by the quota, cancels, then reads a frozen orde
   await page.getByRole('link', { name: 'Retour à mes commandes' }).click()
   await expect(page.getByText('Vos achats : 1 produit, 7,50 €')).toBeVisible()
 
+  // G9: the same person, as a referent, changes the purchases of a member.
+  await page.getByRole('link', { name: `Achats des membres : ${name}` }).click()
+  const row = page.getByRole('row', { name: /^Lucas Blanc/ })
+  await expect(row).toContainText('7,50 €')
+  await row.getByRole('button', { name: 'Modifier les achats de Lucas Blanc' }).click()
+  await expect(page.getByRole('heading', { name: 'Achats de Lucas Blanc' })).toBeFocused()
+  await expectAccessible(page)
+  await honey.fill('2')
+  await apples.fill('')
+  await page.getByRole('button', { name: 'Enregistrer ses achats' }).click()
+  await expect(status).toHaveText('Lucas Blanc : Achats enregistrés.')
+  await expect(row).toContainText('14,00 €')
+
   await call('post', `/delivery/${id}/state`, { state: 'FROZEN' })
   await page.goto(`/commandes/${id}/achats`)
-  await expect(page.getByRole('row', { name: /^Pommes/ })).toContainText('7,50 €')
-  await expect(page.getByRole('row', { name: /^Miel/ })).toHaveCount(0)
+  await expect(page.getByRole('row', { name: /^Miel/ })).toContainText('14,00 €')
+  await expect(page.getByRole('row', { name: /^Pommes/ })).toHaveCount(0)
   await expect(save).toHaveCount(0)
   await expectAccessible(page)
 })
