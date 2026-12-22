@@ -460,6 +460,10 @@
           Pour changer un achat, cliquez sur « Modifier » à côté du membre. Écrivez les quantités
           sous le tableau, puis enregistrez. Une quantité effacée retire l'achat.
         </li>
+        <li>
+          Si vous fermez la saisie ou changez de membre avant d'enregistrer, l'application vous
+          demande de confirmer.
+        </li>
         <li>Les quotas s'appliquent. Une commande gelée ou terminée ne se modifie plus.</li>
       </ol>
       <h3>Voir le récapitulatif d'une commande</h3>

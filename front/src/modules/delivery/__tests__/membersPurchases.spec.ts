@@ -62,6 +62,11 @@ async function open(state: DeliveryState = 'ADMINS') {
 describe('PageMembersPurchases', () => {
   beforeEach(() => {
     vi.resetAllMocks()
+    // jsdom has no <dialog> methods. The browser sends « close » after close().
+    HTMLDialogElement.prototype.showModal = vi.fn()
+    HTMLDialogElement.prototype.close = vi.fn(function (this: HTMLDialogElement) {
+      this.dispatchEvent(new Event('close'))
+    })
     setActivePinia(createPinia())
     useAuthStore().user = user('NONE', [{ networkId: 2, roles: ['REFERENT'] }])
     vi.mocked(purchaseApi.grid).mockResolvedValue(grid(FIRST))
@@ -117,6 +122,49 @@ describe('PageMembersPurchases', () => {
     await flushPromises()
     expect(wrapper.find('form').exists()).toBe(false)
     expect(document.activeElement?.id).toBe('modifier-7')
+  })
+
+  it('asks before losing what is typed, then goes on or stays', async () => {
+    const wrapper = await open()
+    const { showModal } = HTMLDialogElement.prototype
+    await wrapper.find('#modifier-7').trigger('click')
+    await wrapper.find('#quantite-1').setValue('4')
+
+    // Stay: what is typed is kept, the focus goes back to the button.
+    for (const button of ['#fermer-achats', '#modifier-8']) {
+      await wrapper.find(button).trigger('click')
+      await wrapper.findAll('dialog button')[0]!.trigger('click')
+      expect((wrapper.find('#quantite-1').element as HTMLInputElement).value).toBe('4')
+      expect(`#${document.activeElement?.id}`).toBe(button)
+    }
+    expect(showModal).toHaveBeenCalledTimes(2)
+
+    // Another member.
+    await wrapper.find('#modifier-8').trigger('click')
+    await wrapper.findAll('dialog button')[1]!.trigger('click')
+    await flushPromises()
+    expect(document.activeElement?.textContent).toContain('Achats de Zoé Verger')
+
+    // Close.
+    await wrapper.find('#quantite-1').setValue('abc')
+    await wrapper.find('#fermer-achats').trigger('click')
+    await wrapper.findAll('dialog button')[1]!.trigger('click')
+    await flushPromises()
+    expect(wrapper.find('form').exists()).toBe(false)
+    expect(document.activeElement?.id).toBe('modifier-8')
+    expect(showModal).toHaveBeenCalledTimes(4)
+  })
+
+  it('does not ask when nothing changed', async () => {
+    const wrapper = await open()
+    await wrapper.find('#modifier-7').trigger('click')
+    // The same quantity, written another way.
+    await wrapper.find('#quantite-1').setValue('1,50')
+    await wrapper.find('#modifier-8').trigger('click')
+    await wrapper.find('#fermer-achats').trigger('click')
+    await flushPromises()
+    expect(HTMLDialogElement.prototype.showModal).not.toHaveBeenCalled()
+    expect(wrapper.find('form').exists()).toBe(false)
   })
 
   it('stays right when the table cannot be read again', async () => {

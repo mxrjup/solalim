@@ -31,7 +31,11 @@
   const editedId = ref<number | null>(null)
   const title = ref<HTMLElement>()
   const formTitle = ref<HTMLElement>()
+  const form = ref<InstanceType<typeof PurchaseForm>>()
+  const leaveDialog = ref<HTMLDialogElement>()
   let isWriting = false
+  /** What waits for the answer of the dialog, and the button that asked for it. */
+  let pending: { action: () => void; button: string } | null = null
 
   /** A regulator has no access to the page of the delivery. */
   const opensDelivery = computed(
@@ -90,8 +94,28 @@
     return load()
   }
 
-  async function open(userId: number) {
+  /** Asks first when the typed purchases would be lost. */
+  function leaveForm(button: string, action: () => void) {
     if (isWriting) return
+    if (!form.value?.hasChanges()) return action()
+    pending = { action, button }
+    leaveDialog.value?.showModal()
+  }
+
+  function confirmLeave() {
+    const action = pending?.action
+    pending = null
+    leaveDialog.value?.close()
+    action?.()
+  }
+
+  /** « Continuer la saisie » or Escape: the focus goes back to the button (RGAA 7.3). */
+  function onDialogClose() {
+    if (pending) document.getElementById(pending.button)?.focus()
+    pending = null
+  }
+
+  async function open(userId: number) {
     status.value = ''
     editedId.value = userId
     await nextTick()
@@ -99,7 +123,6 @@
   }
 
   async function close() {
-    if (isWriting) return
     const userId = editedId.value
     editedId.value = null
     await nextTick()
@@ -187,7 +210,11 @@
                     :id="`modifier-${u.id}`"
                     variant="white"
                     :aria-label="`Modifier les achats de ${fullName(u)}`"
-                    @click="open(u.id)"
+                    @click="
+                      u.id === editedId
+                        ? open(u.id)
+                        : leaveForm(`modifier-${u.id}`, () => open(u.id))
+                    "
                     >Modifier</CustomButton
                   >
                 </td>
@@ -211,6 +238,7 @@
         <h2 id="achats-titre" ref="formTitle" tabindex="-1">Achats de {{ fullName(edited) }}</h2>
         <p>Pour retirer un achat, effacez sa quantité.</p>
         <PurchaseForm
+          ref="form"
           :key="edited.id"
           :products="grid.products"
           :purchases="purchasesOf(edited.id)"
@@ -222,7 +250,34 @@
           }"
           @status="status = $event"
         />
-        <CustomButton variant="white" class="close" @click="close">Fermer</CustomButton>
+        <CustomButton
+          id="fermer-achats"
+          variant="white"
+          class="close"
+          @click="leaveForm('fermer-achats', close)"
+          >Fermer</CustomButton
+        >
+        <dialog
+          ref="leaveDialog"
+          class="confirm"
+          aria-labelledby="confirm-title"
+          aria-describedby="confirm-text"
+          @close="onDialogClose"
+        >
+          <h2 id="confirm-title">Abandonner les changements ?</h2>
+          <p id="confirm-text">
+            Les achats saisis pour {{ fullName(edited) }} ne sont pas enregistrés. Ils seront
+            perdus.
+          </p>
+          <div class="actions">
+            <CustomButton variant="white" @click="leaveDialog?.close()"
+              >Continuer la saisie</CustomButton
+            >
+            <CustomButton variant="red" @click="confirmLeave"
+              >Abandonner les changements</CustomButton
+            >
+          </div>
+        </dialog>
       </section>
     </template>
   </div>
@@ -271,6 +326,23 @@
 
   .close {
     margin-top: var(--space-4);
+  }
+
+  .confirm {
+    border: none;
+    border-radius: 1rem;
+    padding: 1.5rem;
+    max-width: min(32rem, 100% - 2rem);
+  }
+
+  .confirm::backdrop {
+    background: rgba(0, 0, 0, 0.5);
+  }
+
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1rem;
   }
 
   .done {
