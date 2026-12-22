@@ -8,7 +8,7 @@ const REGIONAL_ADMIN = 'admin.occitanie@example.org'
 // Up to 8 pages per test.
 test.slow()
 
-const PUBLIC_PAGES = ['/', '/privacy', '/aide', '/network', '/carte', '/connexion']
+const PUBLIC_PAGES = ['/', '/privacy', '/mentions-legales', '/aide', '/network', '/carte', '/connexion']
 const ADMIN_PAGES = ['/comptes', '/comptes/nouveau', '/network/create', '/mot-de-passe']
 
 async function firstNetworkId(page: import('@playwright/test').Page): Promise<number> {

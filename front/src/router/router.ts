@@ -25,6 +25,11 @@ export const routes: RouteRecordRaw[] = [
     meta: { title: 'Politique de confidentialité' },
   },
   {
+    path: '/mentions-legales',
+    component: () => import('../views/PageLegal.vue'),
+    meta: { title: 'Mentions légales' },
+  },
+  {
     path: '/eco-conception',
     component: () => import('../views/PageEcoDesign.vue'),
     meta: { title: "Déclaration d'écoconception" },
