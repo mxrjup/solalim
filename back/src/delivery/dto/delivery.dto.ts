@@ -69,6 +69,16 @@ export class DeliveryRequestDto {
   description?: string;
 }
 
+/** Body of POST /network/:id/delivery: the same fields, and `copyFromId` (P12). */
+export class DeliveryCreateDto extends DeliveryRequestDto {
+  /** A delivery to copy: name, description and products (without quota). What the request sends wins. */
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(MAX_INT)
+  copyFromId?: number;
+}
+
 /** Body of POST /delivery/:id/state. */
 export class DeliveryStateDto {
   @IsIn(STATES)

@@ -57,6 +57,16 @@ export class ProductController {
     return this.products.order(user, id, dto);
   }
 
+  @Post('delivery/:id/product/import')
+  @ChecksRights()
+  import(
+    @CurrentUser() user: AuthUser,
+    @Param('id', PositiveIntPipe) id: number,
+    @Body() dto: ProductOrderDto,
+  ): Promise<ProductDto[]> {
+    return this.products.import(user, id, dto);
+  }
+
   @Put('product/:id')
   @ChecksRights()
   update(

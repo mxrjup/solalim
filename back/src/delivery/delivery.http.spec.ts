@@ -39,7 +39,7 @@ describe('Delivery routes (HTTP, real guards)', () => {
       delete: jest.fn(),
       deleteMany: jest.fn(),
     },
-    product: { findMany: jest.fn() },
+    product: { findMany: jest.fn(), createMany: jest.fn() },
     networkMembership: { findMany: jest.fn(), count: jest.fn() },
     commune: { count: jest.fn() },
     journalEntry: { create: jest.fn() },
@@ -333,6 +333,105 @@ describe('Delivery routes (HTTP, real guards)', () => {
       logged('DELIVERY_CREATED');
     });
 
+    describe('by copy (P12)', () => {
+      const products = [
+        {
+          name: 'Pommes',
+          priceCents: 250,
+          unit: '500g',
+          packageQuantity: null,
+          quantum: 1,
+          unitWeight: 0.5,
+          description: '',
+          imageKey: 'a.png',
+        },
+        {
+          name: 'Poires',
+          priceCents: 300,
+          unit: 'kg',
+          packageQuantity: null,
+          quantum: 1,
+          unitWeight: null,
+          description: '',
+          imageKey: null,
+        },
+      ];
+
+      it('takes name, description and products, without quota, and what the request sends wins', async () => {
+        prisma.product.findMany.mockResolvedValue(products);
+        await call('post', '/network/2/delivery', 'NATIONAL_ADMIN', {
+          copyFromId: 5,
+          freezeDate: '2027-02-01',
+        }).expect(201);
+        expect(prisma.delivery.create).toHaveBeenCalledWith(
+          expect.objectContaining({
+            data: expect.objectContaining({
+              name: 'Janvier 2027',
+              description: '<p>Bio</p>',
+              freezeDate: new Date('2027-02-01'),
+            }) as object,
+          }),
+        );
+        expect(prisma.product.findMany).toHaveBeenCalledWith(
+          expect.objectContaining({ where: { deliveryId: 5 } }),
+        );
+        expect(prisma.product.createMany).toHaveBeenCalledWith({
+          data: [
+            { ...products[0], deliveryId: 5, position: 0 },
+            { ...products[1], deliveryId: 5, position: 1 },
+          ],
+        });
+        // No quota is read, so none is copied.
+        const select = (
+          prisma.product.findMany.mock.calls[0] as [
+            { select: Record<string, boolean> },
+          ]
+        )[0].select;
+        expect(select).not.toHaveProperty('quota');
+        await call('post', '/network/2/delivery', 'NATIONAL_ADMIN', {
+          copyFromId: 5,
+          name: 'Février',
+          description: 'Autre',
+        }).expect(201);
+        expect(prisma.delivery.create).toHaveBeenLastCalledWith(
+          expect.objectContaining({
+            data: expect.objectContaining({
+              name: 'Février',
+              description: 'Autre',
+            }) as object,
+          }),
+        );
+      });
+
+      it('lets a producer copy their own delivery only', async () => {
+        producer();
+        await call('post', '/network/2/delivery', 'NONE', {
+          copyFromId: 5,
+        }).expect(201);
+        prisma.delivery.create.mockClear();
+        prisma.delivery.findUnique.mockResolvedValue({
+          ...row,
+          producerId: 99,
+        });
+        await call('post', '/network/2/delivery', 'NONE', {
+          copyFromId: 5,
+        }).expect(403);
+        expect(prisma.delivery.create).not.toHaveBeenCalled();
+      });
+
+      it('answers 404 for a delivery the caller cannot see, and 400 on a change', async () => {
+        prisma.delivery.findUnique.mockResolvedValue(null);
+        await call('post', '/network/2/delivery', 'NATIONAL_ADMIN', {
+          copyFromId: 5,
+        }).expect(404);
+        expect(prisma.delivery.create).not.toHaveBeenCalled();
+        // copyFromId belongs to the creation only.
+        await call('put', '/delivery/5', 'NATIONAL_ADMIN', {
+          copyFromId: 5,
+        }).expect(400);
+      });
+    });
+
     it('lets a producer create, linked to them, and no other producer', async () => {
       producer();
       await call('post', '/network/2/delivery', 'NONE', { name: 'Fév' }).expect(
@@ -428,7 +527,8 @@ describe('Delivery routes (HTTP, real guards)', () => {
         { name: null },
         { freezeDate: '0000-01-01' },
         { state: 'OPEN' },
-        { copyFromId: 3 },
+        { copyFromId: 0 },
+        { copyFromId: '3' },
       ];
       for (const payload of bad)
         await call(

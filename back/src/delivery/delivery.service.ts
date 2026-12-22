@@ -13,6 +13,7 @@ import type {
   DeliveryDto,
   DeliveryListQueryDto,
   DeliveryPageDto,
+  DeliveryCreateDto,
   DeliveryRequestDto,
 } from './dto/delivery.dto';
 
@@ -153,7 +154,7 @@ export class DeliveryService {
   async create(
     user: AuthUser,
     networkId: number,
-    dto: DeliveryRequestDto,
+    dto: DeliveryCreateDto,
   ): Promise<DeliveryDto> {
     const ctx = await this.context(user, networkId);
     if (!ctx.manager && !ctx.producer) {
@@ -173,23 +174,54 @@ export class DeliveryService {
             : dto.producerId,
         )
       : user.id;
+    // The delivery to copy: one of a network the caller manages, or one of their own (P12, P2). 404 if hidden, 403 if not theirs.
+    const source =
+      dto.copyFromId === undefined
+        ? null
+        : await this.writable(user, dto.copyFromId);
     return this.write(() =>
       this.prisma.$transaction(async (tx) => {
         const created = await tx.delivery.create({
           data: {
             networkId,
-            name: dto.name ?? defaultName(),
+            name: dto.name ?? source?.name ?? defaultName(),
             producerId,
-            description: dto.description,
+            description: dto.description ?? source?.description,
             freezeDate: toDate(dto.freezeDate),
             distributionDate: toDate(dto.distributionDate),
           },
           select,
         });
+        if (source) await this.copyProducts(tx, source.id, created.id);
         await this.log(tx, 'DELIVERY_CREATED', user, created.id);
         return toDto(created);
       }),
     );
+  }
+
+  /** The products of `from`, in order, without quota and without purchase; the images are shared (ADR 0008, section 3). */
+  private async copyProducts(
+    tx: Prisma.TransactionClient,
+    from: number,
+    to: number,
+  ) {
+    const products = await tx.product.findMany({
+      where: { deliveryId: from },
+      orderBy: [{ position: 'asc' }, { id: 'asc' }],
+      select: {
+        name: true,
+        priceCents: true,
+        unit: true,
+        packageQuantity: true,
+        quantum: true,
+        unitWeight: true,
+        description: true,
+        imageKey: true,
+      },
+    });
+    await tx.product.createMany({
+      data: products.map((p, position) => ({ ...p, deliveryId: to, position })),
+    });
   }
 
   /** Only in state A, B or C (409 DELIVERY_STATE). A producer changes only their own deliveries and never the linked producer. */
