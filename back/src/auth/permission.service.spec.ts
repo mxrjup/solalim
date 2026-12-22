@@ -138,6 +138,28 @@ describe('PermissionService.networkScope', () => {
   });
 });
 
+describe('PermissionService.manageScope (scope=manage)', () => {
+  const { service } = setup(false, false);
+  const mine = (role: object) => ({
+    memberships: { some: { userId: 7, validUntil: null, ...role } },
+  });
+
+  it('keeps every network for a national admin', () => {
+    expect(service.manageScope(user('NATIONAL_ADMIN'))).toEqual({});
+  });
+
+  it('keeps the networks where the account is referent or producer, and the region of a regional admin', () => {
+    const own = [mine({ isReferent: true }), mine({ isProducer: true })];
+    expect(service.manageScope(user('NONE'))).toEqual({ OR: own });
+    expect(service.manageScope(user('REGIONAL_ADMIN'))).toEqual({
+      OR: [
+        ...own,
+        { commune: { region: { admins: { some: { userId: 7 } } } } },
+      ],
+    });
+  });
+});
+
 describe('PermissionService accounts', () => {
   const { service } = setup(false, false);
 

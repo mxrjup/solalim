@@ -80,6 +80,7 @@ export async function verifyPassword(
     !Number.isInteger(Math.log2(nn)) ||
     nn < 2 ||
     nn > 2 ** 20 ||
+    nn * rr > 2 ** 20 || // 128 * N * r bytes: at most 128 MiB (ADR 0005, section 3)
     rr < 1 ||
     rr > 32 ||
     pp < 1 ||

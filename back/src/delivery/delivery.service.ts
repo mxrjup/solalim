@@ -1,0 +1,435 @@
+import {
+  BadRequestException,
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import { DeliveryState, Prisma } from '../../generated/prisma/client';
+import type { AuthUser } from '../auth/auth.types';
+import { PermissionService } from '../auth/permission.service';
+import { coded } from '../common/coded-error';
+import { PrismaService } from '../prisma/prisma.service';
+import type {
+  DeliveryDto,
+  DeliveryListQueryDto,
+  DeliveryPageDto,
+  DeliveryRequestDto,
+} from './dto/delivery.dto';
+
+export const DELIVERY_PAGE_SIZE = 10;
+
+const select = {
+  id: true,
+  networkId: true,
+  name: true,
+  state: true,
+  producerId: true,
+  description: true,
+  freezeDate: true,
+  distributionDate: true,
+  producer: { select: { id: true, firstName: true, lastName: true } },
+} as const;
+
+type Row = Prisma.DeliveryGetPayload<{ select: typeof select }>;
+
+/** A producer moves a delivery forward one step: A to B to D to E (ADR 0008, section 2). */
+const PRODUCER_NEXT: Partial<Record<DeliveryState, DeliveryState>> = {
+  PREPARATION: 'OPEN',
+  OPEN: 'FROZEN',
+  FROZEN: 'TERMINATED',
+};
+
+const day = (date: Date | null) =>
+  date ? date.toISOString().slice(0, 10) : null;
+
+const toDto = (row: Row): DeliveryDto => ({
+  id: row.id,
+  networkId: row.networkId,
+  name: row.name,
+  state: row.state,
+  producer: row.producer,
+  description: row.description,
+  freezeDate: day(row.freezeDate),
+  distributionDate: day(row.distributionDate),
+  // shortcut: the purchases come with P15 (#167), which also adds the 409 DELIVERY_NOT_EMPTY check to delete.
+  purchaseCount: 0,
+});
+
+const forbidden = () => coded(403, 'Forbidden', 'Forbidden', 'FORBIDDEN');
+
+/** Today in Paris, as AAAA-MM-JJ. */
+const today = () =>
+  new Date(
+    new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(
+      new Date(),
+    ),
+  );
+
+/** « Janvier 2027 », the default name of a new delivery (inventory P2). */
+const defaultName = () => {
+  const name = new Intl.DateTimeFormat('fr-FR', {
+    month: 'long',
+    year: 'numeric',
+    timeZone: 'Europe/Paris',
+  }).format(new Date());
+  return name.charAt(0).toUpperCase() + name.slice(1);
+};
+
+/** What the caller is in one network. */
+interface Context {
+  network: { id: number; communeId: number | null; active: boolean };
+  /** Referent of the network, regional admin of its region or national admin. */
+  manager: boolean;
+  member: boolean;
+  producer: boolean;
+}
+
+/** Deliveries of a network and their life cycle (ADR 0008, sections 2 and 8). */
+@Injectable()
+export class DeliveryService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly permissions: PermissionService,
+  ) {}
+
+  /** Members and managers: the deliveries they may see (state A only for a manager or the linked producer). */
+  async list(
+    user: AuthUser,
+    networkId: number,
+    query: DeliveryListQueryDto,
+  ): Promise<DeliveryPageDto> {
+    const ctx = await this.context(user, networkId);
+    if (!ctx.manager && !ctx.member)
+      throw new NotFoundException('Network not found');
+    const visible: Prisma.DeliveryWhereInput = ctx.manager
+      ? {}
+      : {
+          OR: [
+            { state: { not: 'PREPARATION' } },
+            ...(ctx.producer
+              ? [{ state: 'PREPARATION' as const, producerId: user.id }]
+              : []),
+          ],
+        };
+    const where: Prisma.DeliveryWhereInput = {
+      AND: [
+        { networkId },
+        visible,
+        query.state ? { state: { in: query.state } } : {},
+      ],
+    };
+    const page = query.page ?? 1;
+    const [rows, total] = await Promise.all([
+      this.prisma.delivery.findMany({
+        where,
+        select,
+        orderBy: { id: 'desc' },
+        skip: (page - 1) * DELIVERY_PAGE_SIZE,
+        take: DELIVERY_PAGE_SIZE,
+      }),
+      this.prisma.delivery.count({ where }),
+    ]);
+    return {
+      items: rows.map(toDto),
+      total,
+      pageSize: DELIVERY_PAGE_SIZE,
+    };
+  }
+
+  /** 404 for a delivery the caller may not see (hidden network, state A of someone else, not a member). */
+  async get(user: AuthUser, id: number): Promise<DeliveryDto> {
+    const { row } = await this.visible(user, id);
+    return toDto(row);
+  }
+
+  async create(
+    user: AuthUser,
+    networkId: number,
+    dto: DeliveryRequestDto,
+  ): Promise<DeliveryDto> {
+    const ctx = await this.context(user, networkId);
+    if (!ctx.manager && !ctx.producer) {
+      if (ctx.member) throw forbidden();
+      throw new NotFoundException('Network not found');
+    }
+    this.assertActive(ctx);
+    // A producer's delivery is linked to them; a manager may choose, or link themselves if a producer.
+    if (!ctx.manager) this.assertOwnProducer(user, dto.producerId);
+    const producerId = ctx.manager
+      ? await this.checkedProducer(
+          networkId,
+          dto.producerId === undefined
+            ? ctx.producer
+              ? user.id
+              : null
+            : dto.producerId,
+        )
+      : user.id;
+    return this.write(() =>
+      this.prisma.$transaction(async (tx) => {
+        const created = await tx.delivery.create({
+          data: {
+            networkId,
+            name: dto.name ?? defaultName(),
+            producerId,
+            description: dto.description,
+            freezeDate: toDate(dto.freezeDate),
+            distributionDate: toDate(dto.distributionDate),
+          },
+          select,
+        });
+        await this.log(tx, 'DELIVERY_CREATED', user, created.id);
+        return toDto(created);
+      }),
+    );
+  }
+
+  /** Only in state A, B or C (409 DELIVERY_STATE). A producer changes only their own deliveries and never the linked producer. */
+  async update(
+    user: AuthUser,
+    id: number,
+    dto: DeliveryRequestDto,
+  ): Promise<DeliveryDto> {
+    const { row, ctx } = await this.visible(user, id);
+    this.assertCanChange(user, row, ctx);
+    if (row.state === 'FROZEN' || row.state === 'TERMINATED')
+      throw coded(
+        409,
+        'The delivery can no longer be changed',
+        'Conflict',
+        'DELIVERY_STATE',
+      );
+    if (!ctx.manager) this.assertOwnProducer(user, dto.producerId);
+    // A producer who lost the role stays linked: only a new link is checked.
+    const producerId =
+      dto.producerId === undefined || dto.producerId === row.producerId
+        ? undefined
+        : await this.checkedProducer(row.networkId, dto.producerId);
+    return this.write(
+      () =>
+        this.prisma.$transaction(async (tx) => {
+          const updated = await tx.delivery.update({
+            // State and producer are part of the filter: a freeze or a new producer meanwhile makes this a 409.
+            where: { id, state: row.state, producerId: row.producerId },
+            data: {
+              name: dto.name,
+              producerId,
+              description: dto.description,
+              freezeDate: toDate(dto.freezeDate),
+              distributionDate: toDate(dto.distributionDate),
+            },
+            select,
+          });
+          await this.log(tx, 'DELIVERY_UPDATED', user, id);
+          return toDto(updated);
+        }),
+      false,
+      // The linked producer account was erased between the check and the write.
+      () =>
+        new BadRequestException([
+          'producerId must be a producer of this network',
+        ]),
+    );
+  }
+
+  /** A manager goes to any state. The linked producer goes A to B to D to E, one step at a time. */
+  async changeState(
+    user: AuthUser,
+    id: number,
+    state: DeliveryState,
+  ): Promise<DeliveryDto> {
+    const { row, ctx } = await this.visible(user, id);
+    this.assertCanChange(user, row, ctx);
+    if (state === row.state) return toDto(row);
+    if (!ctx.manager && PRODUCER_NEXT[row.state] !== state) throw forbidden();
+    if (state === 'OPEN') this.assertActive(ctx);
+    return this.write(() =>
+      this.prisma.$transaction(async (tx) => {
+        const updated = await tx.delivery.update({
+          where: {
+            id,
+            state: row.state,
+            producerId: row.producerId,
+            freezeDate: row.freezeDate,
+          },
+          data: {
+            state,
+            // Freezing fills an empty freeze date with today (G8).
+            ...(state === 'FROZEN' &&
+              !row.freezeDate && { freezeDate: today() }),
+          },
+          select,
+        });
+        await tx.journalEntry.create({
+          data: {
+            action: 'DELIVERY_STATE_CHANGED',
+            authorId: user.id,
+            targetType: 'Delivery',
+            targetId: id,
+            details: { from: row.state, to: state, auto: false },
+          },
+        });
+        return toDto(updated);
+      }),
+    );
+  }
+
+  async delete(user: AuthUser, id: number): Promise<void> {
+    const { row, ctx } = await this.visible(user, id);
+    this.assertCanChange(user, row, ctx);
+    // shortcut: no purchase exists yet; P15 (#167) refuses the delete with 409 DELIVERY_NOT_EMPTY when there are some.
+    await this.write(
+      () =>
+        this.prisma.$transaction(async (tx) => {
+          await tx.delivery.delete({
+            where: { id, producerId: row.producerId },
+          });
+          await this.log(tx, 'DELIVERY_DELETED', user, id);
+        }),
+      true,
+    );
+  }
+
+  /** The network if the caller may see it (404 otherwise), and what the caller is in it. */
+  private async context(user: AuthUser, networkId: number): Promise<Context> {
+    const network = await this.prisma.network.findFirst({
+      where: { AND: [{ id: networkId }, this.permissions.networkScope(user)] },
+      select: { id: true, communeId: true, active: true },
+    });
+    if (!network) throw new NotFoundException('Network not found');
+    const manager = await this.permissions
+      .assertNetwork(user, 'edit', network)
+      .then(() => true)
+      .catch((error: unknown) => {
+        if (error instanceof ForbiddenException) return false;
+        throw error;
+      });
+    const memberships = await this.prisma.networkMembership.findMany({
+      where: { userId: user.id, networkId, validUntil: null },
+      select: { isBuyer: true, isRegulator: true, isProducer: true },
+    });
+    return {
+      network,
+      manager,
+      // A candidate alone (no role yet) is not a member (ADR 0008, section 8).
+      member: memberships.some(
+        (m) => m.isBuyer || m.isRegulator || m.isProducer,
+      ),
+      producer: memberships.some((m) => m.isProducer),
+    };
+  }
+
+  /** The delivery and the caller's place in its network. 404 if the caller may not see it (ADR 0008, section 8). */
+  private async visible(user: AuthUser, id: number) {
+    const row = await this.prisma.delivery.findUnique({
+      where: { id },
+      select,
+    });
+    const notFound = () => new NotFoundException('Delivery not found');
+    if (!row) throw notFound();
+    const ctx = await this.context(user, row.networkId).catch(
+      (error: unknown) => {
+        throw error instanceof NotFoundException ? notFound() : error;
+      },
+    );
+    const canSee =
+      ctx.manager ||
+      (row.state === 'PREPARATION'
+        ? ctx.producer && row.producerId === user.id
+        : ctx.member);
+    if (!canSee) throw notFound();
+    return { row, ctx };
+  }
+
+  /** 403 unless a manager or the producer linked to this delivery (anomaly 3: another producer's delivery stays closed). */
+  private assertCanChange(user: AuthUser, row: Row, ctx: Context) {
+    if (ctx.manager) return;
+    if (ctx.producer && row.producerId === user.id) return;
+    throw forbidden();
+  }
+
+  /** 409 NETWORK_INACTIVE: an inactive network opens no delivery. */
+  private assertActive(ctx: Context) {
+    if (!ctx.network.active)
+      throw coded(
+        409,
+        'The network is inactive',
+        'Conflict',
+        'NETWORK_INACTIVE',
+      );
+  }
+
+  /** 403 FIELD_NOT_ALLOWED when a producer names another producer than themselves. */
+  private assertOwnProducer(user: AuthUser, producerId?: number | null) {
+    if (producerId !== undefined && producerId !== user.id)
+      throw coded(
+        403,
+        'The linked producer cannot be changed',
+        'Forbidden',
+        'FIELD_NOT_ALLOWED',
+      );
+  }
+
+  /** 400 unless the account is a current producer of the network (`null` and `undefined` pass). */
+  private async checkedProducer<T extends number | null | undefined>(
+    networkId: number,
+    producerId: T,
+  ): Promise<T> {
+    if (
+      producerId != null &&
+      !(await this.prisma.networkMembership.count({
+        where: {
+          userId: producerId,
+          networkId,
+          isProducer: true,
+          validUntil: null,
+        },
+      }))
+    )
+      throw new BadRequestException([
+        'producerId must be a producer of this network',
+      ]);
+    return producerId;
+  }
+
+  /** Maps the database errors of a write: delivery gone 404 (`gone`) or changed meanwhile 409, a record it refers to gone (`foreign`, by default the network, 404). */
+  private async write<T>(
+    work: () => Promise<T>,
+    gone = false,
+    foreign: () => Error = () => new NotFoundException('Network not found'),
+  ): Promise<T> {
+    try {
+      return await work();
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError) {
+        if (error.code === 'P2025' && gone)
+          throw new NotFoundException('Delivery not found');
+        if (error.code === 'P2025')
+          throw coded(
+            409,
+            'The delivery changed meanwhile: reload it',
+            'Conflict',
+            'DELIVERY_STATE',
+          );
+        if (error.code === 'P2003') throw foreign();
+      }
+      throw error;
+    }
+  }
+
+  private log(
+    tx: Prisma.TransactionClient,
+    action: string,
+    user: AuthUser,
+    targetId: number,
+  ) {
+    return tx.journalEntry.create({
+      data: { action, authorId: user.id, targetType: 'Delivery', targetId },
+    });
+  }
+}
+
+/** `undefined` leaves the date alone, `null` clears it. */
+function toDate(value: string | null | undefined) {
+  return value ? new Date(value) : value;
+}

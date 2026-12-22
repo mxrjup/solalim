@@ -10,6 +10,7 @@
     LOGOUT: 'Déconnexion',
     PASSWORD_CHANGED: 'Mot de passe changé',
     USER_CREATED: 'Compte créé',
+    USER_REGISTERED: 'Inscription',
     USER_UPDATED: 'Compte modifié',
     USER_DEACTIVATED: 'Compte désactivé',
     USER_ACTIVATED: 'Compte réactivé',
