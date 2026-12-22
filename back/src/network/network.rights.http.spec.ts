@@ -197,6 +197,42 @@ describe('Network write rights (HTTP, real guards)', () => {
     expect(prisma.network.findMany).not.toHaveBeenCalled();
   });
 
+  it('reads a hidden network for its linked referent or producer, and gives 404 to anyone else (#325)', async () => {
+    // The where is the real check; the fake database answers by it.
+    const linked = {
+      memberships: {
+        some: {
+          userId: 7,
+          validUntil: null,
+          OR: [{ isReferent: true }, { isProducer: true }],
+        },
+      },
+    };
+    prisma.network.findFirst.mockImplementation(
+      ({ where }: { where: { AND: { OR?: object[] }[] } }) =>
+        Promise.resolve(
+          where.AND[1].OR?.some((clause) => 'memberships' in clause)
+            ? { ...row, visible: false, commune: null }
+            : null,
+        ),
+    );
+    const get = (role: string) => http().get('/network/3').set('x-role', role);
+
+    await get('NONE').expect(200);
+    expect(prisma.network.findFirst).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        where: {
+          AND: [
+            { id: 3 },
+            { OR: [{ visible: true, active: true }, { ...linked }] },
+          ],
+        },
+      }),
+    );
+    // A visitor has no account: no membership clause, so the network stays hidden.
+    await get('VISITOR').expect(404);
+  });
+
   it('does not reach the controller when the session guard refuses (the 401 itself is tested in auth.http.spec.ts)', async () => {
     await http().post('/network').field('name', 'x').expect(403);
   });
