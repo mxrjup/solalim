@@ -122,7 +122,10 @@ export class ProductService {
           priceCents,
           unit: data.unit ?? unit,
           // A weight that is sent wins over the one of the unit.
-          unitWeight: data.unitWeight ?? weightOfUnit(unit),
+          unitWeight:
+            data.unitWeight === undefined
+              ? weightOfUnit(unit)
+              : data.unitWeight,
           deliveryId,
           position: (last._max.position ?? -1) + 1,
         },
@@ -399,11 +402,12 @@ export class ProductService {
   private async removeImage(key: string) {
     // shortcut: a cleanup that fails leaves an orphan object, not an error for the caller (the write is done); a purge job comes later.
     try {
-      const [products, networks] = await Promise.all([
+      const [products, networks, profiles] = await Promise.all([
         this.prisma.product.count({ where: { imageKey: key } }),
         this.prisma.network.count({ where: { imageKey: key } }),
+        this.prisma.producerProfile.count({ where: { imageKey: key } }),
       ]);
-      if (!products && !networks) await this.minio.remove(key);
+      if (!products && !networks && !profiles) await this.minio.remove(key);
     } catch {
       // see the shortcut above
     }

@@ -127,6 +127,17 @@ On garde `JournalEntry` de l'ADR 0005 §8 (aucune donnée personnelle dans `deta
 - Liste des réseaux où l'on est producteur (P1) : `GET /network/page/:page?scope=manage` de l'ADR 0005 inclut (fait en P10, `PermissionService.manageScope`), les réseaux où l'appelant a `isProducer` (changement de contrat noté dans P10).
 - Route de lecture du journal (A7) : P24, admin national seulement.
 
+### 11. Fiche producteur (`ProducerProfile`, P28, P6, G17, V2, T6)
+
+- Une ligne par compte (`userId`), créée à la première écriture : `description` (texte riche nettoyé, section 9), `imageKey` (MinIO, comme `Network.imageKey`), `latitude` et `longitude`. Sans ligne, la fiche est vide.
+- Un compte est « producteur » s'il a une adhésion en cours avec `isProducer` dans un réseau. Sans cela : 404. L'écriture répond aussi 404 (pas 403) à qui n'a pas le droit, pour ne pas révéler qui est producteur ; un compte arrêté est refusé de même.
+- Lecture publique (comme les réseaux) : `GET /producer/:id` et `GET /producer/map`. La carte et la fiche montrent seulement les producteurs actifs d'un réseau visible et actif ; un compte connecté voit aussi les réseaux de son périmètre (`networkScope`). Pas d'e-mail ni de téléphone. **À confirmer avec Sabine (RGPD) avant d'allumer la parité** : le nom et la position d'un producteur sont publics, et la position peut être écrite par un référent ou un admin, pas seulement par le producteur (il peut l'effacer avec `null`). Une position est souvent l'adresse d'une maison : à décider avec Sabine, avec au moins un journal des écritures faites par un autre compte.
+- Écriture : le producteur lui-même, ou celui qui peut modifier un de ses réseaux (référent, admin régional du réseau, admin national : `assertNetwork(…, 'edit')`). Pas de journal pour l'instant (shortcut : une fiche n'est pas une action de gestion ; à ajouter si Sabine le demande).
+- Position : soit `plusCode`, soit `latitude` avec `longitude`, jamais les deux ; `null` efface. Le Plus Code est un code complet de 8 ou 10 chiffres (`8FW4V75V+8Q`) ; le centre de la zone est écrit. Pas de code court (il faut un lieu de référence) ni d'11e chiffre (shortcut).
+- Effacement RGPD d'un compte : la fiche part en cascade, mais l'objet MinIO de l'image reste (shortcut : à supprimer avec la purge des images orphelines, avant l'allumage de la parité).
+- Description par défaut des commandes (P6) : le front lit la fiche et la propose ; l'API des commandes ne change pas.
+- Image : `POST /producer/:id/image`, mêmes règles que celle d'un produit (signature, 5 Mo, déjà réduite par le front). L'ancien objet est supprimé s'il n'est plus cité par un réseau ni par une fiche. shortcut : les images des produits ne sont pas regardées (P11 n'est pas fusionnée) ; à ajouter quand une image est copiée entre un produit et une fiche.
+
 ## Contrat d'API
 
 Mêmes règles que l'ADR 0005 : erreurs NestJS avec `code` stable pour 403 et 409, listes paginées `{ items, total, pageSize }`, dates ISO 8601 UTC, DTO construits champ par champ. Dates sans heure (`freezeDate`, `distributionDate`) : chaîne `AAAA-MM-JJ`. Toutes les routes répondent 404 quand `FEATURE_PARITE` est éteint.
@@ -203,6 +214,10 @@ interface MessageDto { id: number; networkId: number | null; title: string; text
 | `PUT /delivery/:id/purchase/:userId` `{ items }` | P15 | selon §8 | `MyPurchaseDto[]` |
 | `GET /purchase/history` | P21 | connecté | ses achats par réseau et par commande, avec totaux (C9) |
 | `GET /ranking/me`, `GET /ranking` | P21 | connecté / admin national | `{ rank, totalCents }` / page |
+| `GET /producer/map` | P28 (V2) | public | `ProducerMapPointDto[]` : `id`, `firstName`, `lastName`, `imageUrl`, `latitude`, `longitude`, `networks` |
+| `GET /producer/:id` | P28 (P6) | public (réseaux visibles) | `ProducerDto` : `id`, `firstName`, `lastName`, `description`, `imageUrl`, `latitude`, `longitude`, `networks` ; 404 |
+| `PUT /producer/:id/profile` `{ description?, plusCode?, latitude?, longitude? }` | P28 (P6, G17, T6) | selon §11 | `ProducerDto` ; 400 position ; 404 (aussi sans droit) |
+| `POST /producer/:id/image` (multipart, champ `image`) | P28 | selon §11 | `ProducerDto` |
 | `GET /message`, `POST /message`, `PUT /message/:id`, `DELETE /message/:id` | P22 | selon §5 | `MessageDto` |
 | Récapitulatifs et exports (`/delivery/:id/summary`…) | P18 | selon §8 | fixés par P18 |
 
