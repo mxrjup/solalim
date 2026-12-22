@@ -8,6 +8,7 @@ export type Permission =
   | 'deleteNetwork'
   | 'manageUsers'
   | 'readJournal'
+  | 'readRanking'
   | 'answerCandidacies'
   | 'editPages'
   | 'dashboard'
@@ -34,8 +35,8 @@ export function can(
   if (!user) return false
   if (permission === 'session') return true
   if (user.globalRole === 'NATIONAL_ADMIN') return true
-  // The action log (ADR 0005, section 8) and the content pages (A9) are national only.
-  if (permission === 'readJournal' || permission === 'editPages') return false
+  // The action log (ADR 0005, section 8), the ranking (A8) and the content pages (A9) are national only.
+  if (['readJournal', 'readRanking', 'editPages'].includes(permission)) return false
   // One page for all the networks one manages: any admin, or a referent of any network.
   if (permission === 'answerCandidacies')
     return (

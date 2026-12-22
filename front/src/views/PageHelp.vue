@@ -359,6 +359,16 @@
         Quand la commande est gelée, cliquez sur « Voir la commande ». Un tableau montre vos achats
         et leur montant.
       </p>
+      <p>
+        Pour voir tous vos achats, aussi ceux des commandes terminées, cliquez sur « Voir
+        l'historique de mes achats » dans la page « Mes commandes ».
+      </p>
+      <h3>Voir son rang</h3>
+      <p>
+        La page « Mon compte » montre votre rang et le total de vos achats. Seules les commandes
+        gelées et terminées comptent. Vous voyez seulement votre rang. L'admin national voit le
+        classement de tous les acheteurs.
+      </p>
     </section>
 
     <section v-if="parityEnabled" id="commandes" aria-labelledby="commandes-titre">

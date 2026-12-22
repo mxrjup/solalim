@@ -79,6 +79,8 @@ describe('can (ADR 0005, section 7)', () => {
   })
 
   it('opens the action log to the national admin only', () => {
+    expect(can(user('NATIONAL_ADMIN'), 'readRanking')).toBe(true)
+    expect(can(user('REGIONAL_ADMIN'), 'readRanking')).toBe(false)
     expect(can(user('NATIONAL_ADMIN'), 'readJournal')).toBe(true)
     expect(can(user('REGIONAL_ADMIN'), 'readJournal')).toBe(false)
     expect(can(user('NONE', [{ networkId: 3, roles: ['REFERENT'] }]), 'readJournal')).toBe(false)

@@ -175,6 +175,16 @@ export const routes: RouteRecordRaw[] = [
     meta: { title: 'Modifier un compte', permission: 'manageUsers' },
   },
   {
+    path: '/mes-achats',
+    component: () => import('../modules/delivery/views/PageHistory.vue'),
+    meta: { title: 'Historique de mes achats', parity: true, permission: 'session' },
+  },
+  {
+    path: '/classement',
+    component: () => import('../modules/delivery/views/PageRanking.vue'),
+    meta: { title: 'Classement des acheteurs', parity: true, permission: 'readRanking' },
+  },
+  {
     path: '/journal',
     component: () => import('../modules/journal/views/PageJournal.vue'),
     meta: { title: 'Journal des actions', parity: true, permission: 'readJournal' },
