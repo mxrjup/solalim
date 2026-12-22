@@ -57,7 +57,9 @@
       throw new Error(
         e instanceof Error && !('isAxiosError' in e)
           ? e.message
-          : apiErrorMessage(e, "La page n'a pas pu être enregistrée. Réessayez."),
+          : apiErrorMessage(e, "La page n'a pas pu être enregistrée. Réessayez.", {
+              413: 'Texte : 20 000 caractères au plus, mise en forme comprise.',
+            }),
       )
     }
     await router.push(linkOf(target))

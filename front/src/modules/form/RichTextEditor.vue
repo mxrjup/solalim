@@ -3,6 +3,7 @@
   import { EditorContent, useEditor } from '@tiptap/vue-3'
   import StarterKit from '@tiptap/starter-kit'
   import { FIELD_ERRORS } from './fieldErrors'
+  import { hrefOf, isKeptHref } from './href'
 
   // Rich text field (ADR 0008, section 9). Load it only from an editing page: Tiptap is heavy.
   const props = defineProps<{ title: string }>()
@@ -22,9 +23,15 @@
         code: false,
         codeBlock: false,
         horizontalRule: false,
-        link: { openOnClick: false, defaultProtocol: 'https', protocols: ['http', 'https'] },
+        link: {
+          openOnClick: false,
+          defaultProtocol: 'https',
+          isAllowedUri: (url, { defaultValidate }) => defaultValidate(url) && isKeptHref(url),
+        },
       }),
     ],
+    // No typing shortcuts: « 2026. Bilan » would become a list, and the back drops its first number.
+    enableInputRules: false,
     editorProps: {
       attributes: () => ({
         role: 'textbox',
@@ -95,11 +102,16 @@
   }
   watch(linkField, (field) => field?.focus())
 
+  function closeLink() {
+    linkOpen.value = false
+    editor.value?.commands.focus()
+  }
+
   /** An empty address removes the link. */
   function applyLink() {
     const url = linkUrl.value.trim()
-    const href = /^(https?:\/\/|mailto:)/i.test(url) ? url : `https://${url}`
-    if (url && !URL.canParse(href)) {
+    const href = hrefOf(url)
+    if (url && !href) {
       linkError.value = "Cette adresse n'est pas valide. Exemple : https://www.civam.org"
       return
     }
@@ -110,7 +122,7 @@
       chain()
         .insertContent({ type: 'text', text: url, marks: [{ type: 'link', attrs: { href } }] })
         .run()
-    else link.setLink({ href }).run()
+    else link.setLink({ href: href! }).run()
     linkOpen.value = false
   }
 </script>
@@ -135,6 +147,7 @@
       <button
         type="button"
         :aria-expanded="linkOpen"
+        :aria-controls="linkOpen ? `${id}-link-panel` : undefined"
         :class="{ on: isActive('link') }"
         @click="openLink"
       >
@@ -143,7 +156,7 @@
       <button type="button" @click="chain().undo().run()">Annuler la frappe</button>
       <button type="button" @click="chain().redo().run()">Rétablir</button>
     </div>
-    <div v-if="linkOpen" class="link">
+    <div v-if="linkOpen" :id="`${id}-link-panel`" class="link" @keydown.esc="closeLink">
       <label :for="`${id}-link`">Adresse du lien (vide pour retirer le lien)</label>
       <!-- Enter applies the link; it must not send the whole form. -->
       <input
