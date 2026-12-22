@@ -25,7 +25,7 @@ export interface DirectoryEntryDto {
   active: boolean;
   roles: MembershipRole[];
   subgroupId: number | null;
-  /** When the account last wrote a purchase in this network (managers only, `FULL`); null for none, and in the `MEMBER` view. */
+  /** When a purchase of the account last changed in this network (managers only, `FULL`); null for none, and in the `MEMBER` view. */
   lastPurchaseAt: string | null;
 }
 

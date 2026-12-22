@@ -77,6 +77,7 @@ export class PurchaseService {
     const removal =
       !member &&
       scope === 'all' &&
+      dto.items.length > 0 &&
       dto.items.every((item) => new Prisma.Decimal(item.quantity).isZero());
     // 404 also for a member of another subgroup: a regulator does not learn who is there.
     if (

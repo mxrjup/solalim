@@ -510,7 +510,7 @@ describe('Purchase routes (HTTP, real guards)', () => {
       expect(prisma.purchase.upsert).not.toHaveBeenCalled();
     });
 
-    it('lets a manager remove the purchases of someone who left, and nothing else for them', async () => {
+    it('lets a manager or the linked producer remove the purchases of someone who left, and nothing else for them', async () => {
       is.referent = true;
       prisma.networkMembership.findFirst.mockResolvedValue(null);
       prisma.purchase.findMany.mockResolvedValueOnce([
@@ -525,13 +525,50 @@ describe('Purchase routes (HTTP, real guards)', () => {
       expect(prisma.purchase.delete).toHaveBeenCalledWith({
         where: { productId_userId: { productId: 1, userId: 20 } },
       });
-      // A new quantity for them is still refused, and so is any write of a regulator.
+      expect(prisma.journalEntry.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({
+          targetId: 20,
+          details: {
+            deliveryId: 5,
+            onBehalf: true,
+            changes: [{ productId: 1, from: '2.000', to: '0.000' }],
+          },
+        }) as unknown,
+      });
+      // The linked producer may do it too.
+      is.referent = false;
+      is.memberships = [
+        { isBuyer: false, isProducer: true, isRegulator: false },
+      ];
+      prisma.delivery.findUnique.mockResolvedValue({
+        ...delivery,
+        producerId: 7,
+      });
+      await call(
+        'put',
+        '/delivery/5/purchase/20',
+        'NONE',
+        order([1, '0']),
+      ).expect(200);
+      expect(prisma.purchase.delete).toHaveBeenCalledTimes(1);
+      // Refused, and written nowhere: a new quantity, a mix, an empty list, a regulator.
+      prisma.purchase.delete.mockClear();
+      prisma.purchase.upsert.mockClear();
+      prisma.journalEntry.create.mockClear();
+      is.referent = true;
       await call(
         'put',
         '/delivery/5/purchase/20',
         'NONE',
         order([1, '1']),
       ).expect(404);
+      await call(
+        'put',
+        '/delivery/5/purchase/20',
+        'NONE',
+        order([1, '0'], [2, '1']),
+      ).expect(404);
+      await call('put', '/delivery/5/purchase/20', 'NONE', order()).expect(404);
       is.referent = false;
       is.memberships = [
         { isBuyer: true, isProducer: false, isRegulator: true, subgroupId: 4 },
@@ -542,6 +579,9 @@ describe('Purchase routes (HTTP, real guards)', () => {
         'NONE',
         order([1, '0']),
       ).expect(404);
+      expect(prisma.purchase.delete).not.toHaveBeenCalled();
+      expect(prisma.purchase.upsert).not.toHaveBeenCalled();
+      expect(prisma.journalEntry.create).not.toHaveBeenCalled();
     });
 
     it('answers 404 when the account is no current buyer of the network', async () => {

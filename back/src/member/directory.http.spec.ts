@@ -181,8 +181,8 @@ describe('Directory route (HTTP)', () => {
     expect(res.body).toMatchObject({
       scope: 'MEMBER',
       entries: [
-        { roles: ['PRODUCER'], subgroupId: null },
-        { roles: ['PRODUCER'], subgroupId: null },
+        { roles: ['PRODUCER'], subgroupId: null, lastPurchaseAt: null },
+        { roles: ['PRODUCER'], subgroupId: null, lastPurchaseAt: null },
         { roles: ['REGULATOR'], subgroupId: 5 },
       ],
     });
@@ -201,6 +201,8 @@ describe('Directory route (HTTP)', () => {
         { isRegulator: true, subgroupId: 5 },
       ],
     });
+    // Nobody learns when others bought: the purchases are not even read.
+    expect(prisma.$queryRaw).not.toHaveBeenCalled();
   });
 
   it('shows no regulators to a member without sub-group', async () => {
