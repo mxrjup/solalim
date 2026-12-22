@@ -10,6 +10,7 @@ import { useAuthStore } from '@/modules/auth/store'
 import type { AuthMeDto } from '@/modules/auth/types/AuthMeDto'
 import type { UserDto } from '../types'
 
+vi.mock('@/config/features', () => ({ parityEnabled: true }))
 vi.mock('../services/user.api', () => ({
   userApi: { setActive: vi.fn(), resetPassword: vi.fn(), remove: vi.fn() },
 }))
@@ -41,6 +42,7 @@ async function mountActions(me: AuthMeDto, account = target()) {
     routes: [
       { path: '/comptes/:id', component: { template: '<p>compte</p>' } },
       { path: '/comptes', component: { template: '<p>liste</p>' } },
+      { path: '/', component: { template: '<p>accueil</p>' } },
     ],
   })
   await router.push('/comptes/7')
@@ -141,5 +143,32 @@ describe('UserActions', () => {
     expect(wrapper.find('[role=alert]').text()).toBe(
       'C’est le dernier admin national actif : ce compte doit rester.',
     )
+  })
+
+  it('lets a national admin see the site as the person (A6)', async () => {
+    const { wrapper, router } = await mountActions(user('NATIONAL_ADMIN'))
+    const impersonate = vi.spyOn(useAuthStore(), 'impersonate')
+    impersonate.mockRejectedValueOnce(new Error('Ce compte est désactivé.'))
+    const see = button(wrapper, 'Voir Solalim comme cette personne')
+    await see.trigger('click')
+    await flushPromises()
+    expect(wrapper.find('[role=alert]').text()).toBe('Ce compte est désactivé.')
+    expect(router.currentRoute.value.path).toBe('/comptes/7')
+
+    impersonate.mockResolvedValueOnce()
+    await see.trigger('click')
+    await flushPromises()
+    expect(impersonate).toHaveBeenLastCalledWith(7)
+    expect(router.currentRoute.value.path).toBe('/')
+  })
+
+  it.each([
+    ['a regional admin', user('REGIONAL_ADMIN'), target()],
+    ['a national admin as target', user('NATIONAL_ADMIN'), { ...target(), globalRole: 'NATIONAL_ADMIN' as const }],
+    ['a stopped account', user('NATIONAL_ADMIN'), target(false)],
+    ['a temporary password', user('NATIONAL_ADMIN'), { ...target(), mustChangePassword: true }],
+  ])('offers no support session for %s', async (_name, me, account) => {
+    const { wrapper } = await mountActions(me, account)
+    expect(button(wrapper, 'Voir Solalim comme cette personne')).toBeUndefined()
   })
 })

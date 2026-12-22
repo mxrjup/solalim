@@ -27,4 +27,6 @@ export interface AuthMeDto {
   regions: RegionDto[]
   memberships: MembershipDto[]
   mustChangePassword: boolean
+  /** The national admin behind a support session (section 9): the banner is shown. Absent from /user. */
+  impersonatedBy?: { id: number; firstName: string; lastName: string } | null
 }

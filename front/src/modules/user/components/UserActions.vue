@@ -3,6 +3,7 @@
   import { useRouter } from 'vue-router'
   import CustomButton from '@/modules/basic/CustomButton.vue'
   import { apiErrorMessage } from '@/config/axios'
+  import { parityEnabled } from '@/config/features'
   import { useAuthStore } from '@/modules/auth/store'
   import TemporaryPassword from './TemporaryPassword.vue'
   import { userApi } from '../services/user.api'
@@ -16,6 +17,16 @@
   const auth = useAuthStore()
   const national = computed(() => auth.user?.globalRole === 'NATIONAL_ADMIN')
   const name = computed(() => `${props.user.firstName} ${props.user.lastName}`)
+
+  // A6: never another national admin, nor an account that is stopped or waits for a new password.
+  const mayImpersonate = computed(
+    () =>
+      parityEnabled &&
+      national.value &&
+      props.user.active &&
+      props.user.globalRole !== 'NATIONAL_ADMIN' &&
+      !props.user.mustChangePassword,
+  )
 
   const ERRORS = {
     LAST_NATIONAL_ADMIN: 'C’est le dernier admin national actif : ce compte doit rester.',
@@ -63,6 +74,20 @@
       passwordTitle.value?.focus()
     }, 'Le mot de passe n’a pas été remis. Réessayez.')
 
+  async function impersonate() {
+    status.value = ''
+    error.value = ''
+    busy.value = true
+    try {
+      await auth.impersonate(props.user.id)
+      await router.push('/')
+    } catch (e) {
+      error.value = (e as Error).message
+    } finally {
+      busy.value = false
+    }
+  }
+
   function askDelete() {
     understood.value = false
     confirmDialog.value?.showModal()
@@ -106,6 +131,16 @@
       <h3 ref="passwordTitle" tabindex="-1">Nouveau mot de passe de {{ name }}</h3>
       <TemporaryPassword :password="password" :expiresAt="expiresAt" />
     </div>
+
+    <template v-if="mayImpersonate">
+      <p>
+        Pour aider la personne, voyez Solalim comme elle pendant une heure au plus. Vous pouvez lire,
+        mais rien changer. Le journal garde cette action.
+      </p>
+      <CustomButton variant="white" :disabled="busy" @click="impersonate">
+        Voir Solalim comme cette personne
+      </CustomButton>
+    </template>
 
     <template v-if="national">
       <p>Supprimer efface le compte et ses données personnelles. On ne peut pas annuler.</p>
