@@ -22,6 +22,7 @@
   const producer = ref<ProducerDto | null>(null)
   const failure = ref('')
   const missing = ref(false)
+  const title = ref<HTMLElement>()
   const description = ref('')
   const position = ref('')
   const picture = ref<File | null>(null)
@@ -45,6 +46,12 @@
     }
   }
   onMounted(load)
+
+  /** The button goes away during the call: the focus goes to the title (RGAA 12.8). */
+  function retry() {
+    title.value?.focus()
+    return load()
+  }
 
   async function save() {
     // Sent only when it changed: the position in the field is the text of two numbers.
@@ -85,10 +92,10 @@
 <template>
   <div class="content">
     <CustomButton variant="white" :to="`/producteurs/${id}`">Retour à la fiche</CustomButton>
-    <h1>Modifier une fiche de producteur</h1>
+    <h1 ref="title" tabindex="-1">Modifier une fiche de producteur</h1>
     <template v-if="failure">
       <p role="alert" class="error">{{ failure }}</p>
-      <CustomButton v-if="!missing" variant="white" @click="load">Réessayer</CustomButton>
+      <CustomButton v-if="!missing" variant="white" @click="retry">Réessayer</CustomButton>
     </template>
     <p v-else-if="!producer" role="status">Chargement...</p>
 
