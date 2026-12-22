@@ -341,6 +341,15 @@
           revenir en arrière. En cas d'erreur, il demande au référent du réseau.
         </li>
       </ol>
+      <h3>Voir les archives</h3>
+      <ol>
+        <li>Dans « Administration », sous « Actions », cliquez sur « Archives ».</li>
+        <li>Vous voyez les commandes terminées du réseau, la plus récente d'abord.</li>
+        <li>
+          Pour faire le ménage, cliquez sur « Supprimer les commandes sans achat », puis confirmez.
+          Un producteur supprime seulement ses propres commandes. Cette action est définitive.
+        </li>
+      </ol>
       <h3>Supprimer une commande</h3>
       <p>
         En bas de la page de la commande, cliquez sur « Supprimer la commande », puis confirmez.
