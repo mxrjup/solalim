@@ -743,6 +743,10 @@ describe('Purchase routes (HTTP, real guards)', () => {
       prisma.product.findMany.mockResolvedValue([]);
       const res = await call('get', '/delivery/5/purchase/summary').expect(200);
       expect(body(res).buyers).toHaveLength(1);
+      const [members] = prisma.networkMembership.findMany.mock.calls[1] as [
+        { where: object },
+      ];
+      expect(members.where).toMatchObject({ subgroupId: { in: [4] } });
       expect(prisma.purchase.findMany).toHaveBeenCalledWith(
         expect.objectContaining({
           where: { product: { deliveryId: 5 }, userId: { in: [20] } },
@@ -751,6 +755,7 @@ describe('Purchase routes (HTTP, real guards)', () => {
       await call('get', '/delivery/5/purchase/summary?subgroupId=5').expect(
         403,
       );
+      expect(prisma.purchase.findMany).toHaveBeenCalledTimes(1);
     });
 
     it('answers 403 on /summary to a plain buyer (G11)', async () => {
