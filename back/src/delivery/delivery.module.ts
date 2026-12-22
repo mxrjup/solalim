@@ -2,6 +2,8 @@ import { Module } from '@nestjs/common';
 import { AuthModule } from '../auth/auth.module';
 import { MinioModule } from '../minio/minio.module';
 import { DeliveryController } from './delivery.controller';
+import { InvoiceMailController } from './invoice-mail.controller';
+import { InvoiceMailService } from './invoice-mail.service';
 import { ProductController } from './product.controller';
 import { PurchaseController } from './purchase.controller';
 import { PurchaseHistoryController } from './purchase-history.controller';
@@ -15,6 +17,7 @@ import { ProductService } from './product.service';
   imports: [AuthModule, MinioModule],
   controllers: [
     DeliveryController,
+    InvoiceMailController,
     ProductController,
     PurchaseController,
     PurchaseHistoryController,
@@ -22,6 +25,7 @@ import { ProductService } from './product.service';
   providers: [
     DeliveryService,
     FreezeService,
+    InvoiceMailService,
     ProductService,
     PurchaseService,
     PurchaseHistoryService,
