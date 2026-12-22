@@ -57,6 +57,7 @@
         <RouterButton to="/carte" img="">Carte</RouterButton>
         <RouterButton v-if="!auth.user" to="/connexion" img="">Connexion</RouterButton>
         <template v-else>
+          <RouterButton v-if="parityEnabled" to="/messages" img="">Messages</RouterButton>
           <RouterButton
             v-if="parityEnabled && can(auth.user, 'dashboard')"
             to="/administration"
@@ -113,7 +114,7 @@
     display: flex;
     align-items: center;
     flex-direction: row;
-    /* An admin has 8 entries: they go on two lines instead of out of the screen. */
+    /* An admin has 9 entries: they go on two lines instead of out of the screen. */
     flex-wrap: wrap;
     justify-content: flex-end;
     gap: 1rem;

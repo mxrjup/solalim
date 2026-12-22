@@ -37,6 +37,7 @@ const FIELDS: Record<string, string> = {
   distributionDate: 'Date de distribution',
   title: 'Titre',
   body: 'Texte',
+  text: 'Texte',
 }
 
 // One rule per class-validator or Nest message of the API. "f" is the field label.

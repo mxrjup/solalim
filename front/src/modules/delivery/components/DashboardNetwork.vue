@@ -145,6 +145,11 @@
           >Annuaire<span class="visually-hidden"> de {{ network.name }}</span></RouterLink
         >
       </li>
+      <li>
+        <RouterLink :to="`/network/${network.id}/messages`"
+          >Messages<span class="visually-hidden"> de {{ network.name }}</span></RouterLink
+        >
+      </li>
     </ul>
   </section>
 </template>

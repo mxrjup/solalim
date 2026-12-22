@@ -5,14 +5,21 @@
   const props = withDefaults(
     defineProps<{
       title: string
-      type?: 'text' | 'email' | 'password' | 'date' | 'file'
+      type?: 'text' | 'email' | 'password' | 'date' | 'file' | 'textarea'
       obligatory?: boolean
       /** Accepted file types, for type="file". */
       accept?: string
       /** Purpose of the field for the browser (RGAA 11.13), e.g. "email", "current-password". */
       autocomplete?: string
+      maxlength?: number
     }>(),
-    { type: 'text', obligatory: false, accept: undefined, autocomplete: undefined },
+    {
+      type: 'text',
+      obligatory: false,
+      accept: undefined,
+      autocomplete: undefined,
+      maxlength: undefined,
+    },
   )
 
   const model = defineModel<string>({ default: '' })
@@ -32,9 +39,7 @@
 
 <template>
   <div class="form-element">
-    <label :for="inputId">
-      {{ title }}<span v-if="obligatory" aria-hidden="true"> *</span>
-    </label>
+    <label :for="inputId"> {{ title }}<span v-if="obligatory" aria-hidden="true"> *</span> </label>
     <input
       v-if="type === 'file'"
       :id="inputId"
@@ -45,10 +50,21 @@
       :aria-describedby="error ? errorId : undefined"
       @change="onFileChange"
     />
+    <textarea
+      v-else-if="type === 'textarea'"
+      :id="inputId"
+      v-model="model"
+      rows="4"
+      :maxlength="maxlength"
+      :required="obligatory"
+      :aria-invalid="error ? true : undefined"
+      :aria-describedby="error ? errorId : undefined"
+    ></textarea>
     <input
       v-else
       :id="inputId"
       v-model="model"
+      :maxlength="maxlength"
       :type="type"
       :required="obligatory"
       :autocomplete="autocomplete"
@@ -66,8 +82,10 @@
     flex-direction: column;
   }
 
-  input {
+  input,
+  textarea {
     padding: 0.5rem;
+    font-family: inherit;
     font-size: 1rem;
     border: 1px solid var(--color-border);
     border-radius: 12px;
