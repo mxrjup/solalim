@@ -50,6 +50,7 @@ En ligne de commande :
 - [ ] `docker compose ps` : tous les services sont `healthy` ou `running`.
 - [ ] `docker compose logs solalim-back --since 10m` : aucune erreur.
 - [ ] `curl -sI https://<adresse>/` : en-têtes de sécurité présents, `index.html` en `no-cache`.
+- [ ] Le port `HTTP_PORT` est fermé de l'extérieur : `curl -m 5 http://<adresse publique, IPv4 puis IPv6>:<HTTP_PORT>/` échoue depuis un autre réseau (seul le proxy y accède).
 - [ ] Adresse des visiteurs (seulement avec un proxy devant nginx, `TRUSTED_PROXY` rempli) : depuis deux réseaux différents (par exemple un téléphone en 4G et le poste), 6 mauvais mots de passe avec un même e-mail depuis le premier réseau donnent 429, et une connexion depuis le second reste possible.
 
 ## 4. Après la vérification

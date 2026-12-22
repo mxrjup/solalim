@@ -26,9 +26,10 @@ Avec cet exemple, mettre `HTTP_PORT=8080` dans `.env`. Ne jamais publier d'autre
 Avec un proxy devant nginx, il faut dire à nginx quel proxy il peut croire, sinon le back voit l'adresse du proxy pour tous les visiteurs et la limite d'essais de connexion (30 en 15 minutes) est partagée par tout le site.
 
 1. Trouver l'adresse que nginx voit pour le proxy. Pour un proxy installé sur le serveur (comme Caddy ci-dessus), c'est la passerelle du réseau Docker : `docker network inspect <dossier>_app-network --format '{{(index .IPAM.Config 0).Gateway}}'` (par exemple `172.18.0.1`). Pour un proxy dans un autre conteneur ou sur une autre machine, c'est son adresse.
-2. Mettre cette adresse (ou un réseau, `172.18.0.0/16`) dans `.env` : `TRUSTED_PROXY=172.18.0.1`. Une seule valeur.
+2. Mettre cette adresse (ou le réseau du proxy seulement, `172.18.0.0/16`) dans `.env` : `TRUSTED_PROXY=172.18.0.1`. Une seule valeur. Jamais `0.0.0.0/0` ni un réseau qui contient des visiteurs : ils seraient crus sur leur `X-Forwarded-For`.
 3. `make deploy REF=...` (ou `make build-prod start-prod`). nginx lit alors `X-Forwarded-For` **seulement** pour une requête qui vient de cette adresse, et prend l'adresse la plus à droite qui n'est pas celle du proxy. Une valeur écrite par un visiteur n'est jamais utilisée.
-4. Vérifier (`docs/recette.md`, section 3) : deux personnes sur deux réseaux n'ont pas la même limite.
+4. Fermer le port `HTTP_PORT` au pare-feu pour tout le monde sauf le proxy. Avec un proxy sur le même serveur, Docker peut montrer à nginx la passerelle comme source d'une connexion venue de l'extérieur (par exemple en IPv6) : un visiteur qui atteint ce port sans passer par le proxy serait alors cru sur son `X-Forwarded-For`.
+5. Vérifier (`docs/recette.md`, section 3) : deux personnes sur deux réseaux n'ont pas la même limite.
 
 Sans proxy devant nginx, laisser `TRUSTED_PROXY` absent : la valeur par défaut (`127.0.0.1`) ne correspond à aucune requête venue de l'extérieur. Voir l'ADR 0005, section « IP réelle ».
 
