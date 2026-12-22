@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   ForbiddenException,
   Injectable,
   NotFoundException,
@@ -34,9 +35,14 @@ const toDto = (row: Row): MessageDto => ({
   updatedAt: row.updatedAt.toISOString(),
 });
 
-/** A candidate alone (no role yet) is not a member (ADR 0008, section 8): no reading. */
+/** Who reads the messages of a network: a candidate alone (no role yet) is not a member (ADR 0008, section 8). */
 const READER = {
-  OR: [{ isBuyer: true }, { isRegulator: true }, { isProducer: true }],
+  OR: [
+    { isBuyer: true },
+    { isRegulator: true },
+    { isProducer: true },
+    { isReferent: true },
+  ],
 };
 
 /** Messages of a network, or to everybody (ADR 0008, section 5). */
@@ -222,6 +228,11 @@ export class MessageService {
         // The network was deleted between the check and the write.
         if (error.code === 'P2003')
           throw new NotFoundException('Network not found');
+        // A text that fits the DTO but not the column: PostgreSQL counts the invisible U+FE0F of an emoji.
+        if (error.code === 'P2000')
+          throw new BadRequestException([
+            'title or text is too long once stored',
+          ]);
       }
       throw error;
     }

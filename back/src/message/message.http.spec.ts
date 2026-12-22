@@ -234,6 +234,17 @@ describe('Message routes (HTTP, real guards)', () => {
       await call('post', '/message', 'NATIONAL_ADMIN', body).expect(404);
     });
 
+    it('answers 400 for a text the column refuses although the DTO took it (emoji)', async () => {
+      is.referent = true;
+      prisma.message.create.mockRejectedValue(
+        new Prisma.PrismaClientKnownRequestError('too long', {
+          code: 'P2000',
+          clientVersion: 'test',
+        }),
+      );
+      await call('post', '/message', 'NONE', body).expect(400);
+    });
+
     it('validates the body: length, empty text, missing or unknown fields', async () => {
       const bad = [
         { ...body, text: 'a'.repeat(281) },
@@ -372,6 +383,7 @@ describe('Message routes (HTTP, real guards)', () => {
                             { isBuyer: true },
                             { isRegulator: true },
                             { isProducer: true },
+                            { isReferent: true },
                           ],
                         },
                       },
@@ -401,7 +413,12 @@ describe('Message routes (HTTP, real guards)', () => {
           userId: 7,
           networkId: 2,
           validUntil: null,
-          OR: [{ isBuyer: true }, { isRegulator: true }, { isProducer: true }],
+          OR: [
+            { isBuyer: true },
+            { isRegulator: true },
+            { isProducer: true },
+            { isReferent: true },
+          ],
         },
       });
       is.member = false;
