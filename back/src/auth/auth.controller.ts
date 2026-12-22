@@ -23,7 +23,6 @@ import { CurrentUser } from './current-user.decorator';
 import { ChangePasswordDto } from './dto/change-password.dto';
 import { LoginDto } from './dto/login.dto';
 import { RegisterDto } from './dto/register.dto';
-import { Parity } from '../config/parity.guard';
 import { LoginThrottlerGuard } from './login-throttler.guard';
 import {
   AllowPasswordChange,
