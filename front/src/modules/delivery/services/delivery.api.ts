@@ -8,10 +8,15 @@ import type {
 } from '../types'
 
 export const deliveryApi = {
-  /** The most recent first, 10 per page. */
-  async list(networkId: number, states: DeliveryState[], page = 1): Promise<DeliveryPageDto> {
+  /** The most recent first, 10 per page. `mine`: only the deliveries whose producer is the caller (P1). */
+  async list(
+    networkId: number,
+    states: DeliveryState[],
+    page = 1,
+    mine = false,
+  ): Promise<DeliveryPageDto> {
     const { data } = await api.get<DeliveryPageDto>(`/network/${networkId}/delivery`, {
-      params: { state: states.join(','), page },
+      params: { state: states.join(','), page, scope: mine ? 'mine' : undefined },
     })
     return data
   },
@@ -39,5 +44,13 @@ export const deliveryApi = {
 
   async remove(id: number): Promise<void> {
     await api.delete(`/delivery/${id}`)
+  },
+
+  /** G10, P8: the finished deliveries without purchase; a producer deletes only their own. */
+  async removeEmpty(networkId: number): Promise<{ deleted: number }> {
+    const { data } = await api.post<{ deleted: number }>(
+      `/network/${networkId}/delivery/delete-empty`,
+    )
+    return data
   },
 }

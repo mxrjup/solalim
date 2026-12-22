@@ -70,7 +70,12 @@ describe('PageDashboard', () => {
     )
     const wrapper = await open()
 
-    expect(deliveryApi.list).toHaveBeenCalledWith(2, ['PREPARATION', 'OPEN', 'ADMINS', 'FROZEN'])
+    expect(deliveryApi.list).toHaveBeenCalledWith(
+      2,
+      ['PREPARATION', 'OPEN', 'ADMINS', 'FROZEN'],
+      1,
+      false,
+    )
     const [first, second] = wrapper.findAll('section')
     expect(first!.text()).toContain('2 candidatures en attente')
     const facts = first!.findAll('.facts').map((f) => f.findAll('li').map((l) => l.text()))
@@ -92,7 +97,12 @@ describe('PageDashboard', () => {
 
     expect(candidacyAnswerApi.pending).not.toHaveBeenCalled()
     const links = wrapper.findAll('a').map((a) => a.attributes('href'))
-    expect(links).toEqual(['/network/2', '/network/2/annuaire'])
+    expect(links).toEqual([
+      '/network/2',
+      '/network/2/archives',
+      '/network/2/annuaire',
+      '/network/2/messages',
+    ])
   })
 
   it('creates an empty delivery and opens it (G5, P2)', async () => {
@@ -126,22 +136,29 @@ describe('PageDashboard', () => {
     expect(deliveryApi.list).toHaveBeenCalledTimes(lists + 1)
   })
 
-  it('shows a producer their own deliveries only (P1)', async () => {
+  it('asks the API for the own deliveries of a producer only (P1)', async () => {
     vi.mocked(networkApi.getManaged).mockResolvedValue(networks(2, 3, 4))
-    const mine = delivery({ name: 'La mienne', producer: { id: 1, firstName: 'A', lastName: 'M' } })
     vi.mocked(deliveryApi.list)
-      .mockResolvedValueOnce(deliveries(delivery(), mine))
-      .mockResolvedValueOnce(deliveries(delivery()))
+      .mockResolvedValueOnce(deliveries())
       .mockResolvedValueOnce({ ...deliveries(delivery()), total: 12 })
-    const producer = [2, 3, 4].map((networkId) => ({ networkId, roles: ['PRODUCER' as const] }))
-    const wrapper = await open(user('NONE', producer))
+    // Referent of the network 4: all its deliveries.
+    const wrapper = await open(
+      user('NONE', [
+        { networkId: 2, roles: ['PRODUCER'] },
+        { networkId: 3, roles: ['PRODUCER'] },
+        { networkId: 4, roles: ['PRODUCER', 'REFERENT'] },
+      ]),
+    )
 
-    const [first, second, third] = wrapper.findAll('section')
-    expect(first!.text()).toContain('La mienne')
-    expect(first!.text()).not.toContain('Janvier 2027')
-    expect(second!.text()).toContain("Vous n'avez aucune commande en cours.")
-    // More deliveries exist than the page read: no claim about the others.
-    expect(third!.text()).toMatch(/parmi les 1 plus\s+récentes, sur 12\. Aucune\./)
+    const asked = vi.mocked(deliveryApi.list).mock.calls.map(([id, , , mine]) => [id, mine])
+    expect(asked).toEqual([
+      [2, true],
+      [3, true],
+      [4, false],
+    ])
+    const [first, second] = wrapper.findAll('section')
+    expect(first!.text()).toContain("Vous n'avez aucune commande en cours.")
+    expect(second!.text()).toMatch(/Vos 1 commandes les plus\s+récentes, sur 12\./)
   })
 
   it('keeps the other networks when the deliveries of one fail', async () => {

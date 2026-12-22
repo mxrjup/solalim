@@ -43,6 +43,7 @@ const FIELDS: Record<string, string> = {
   quota: 'Quota',
   quantum: 'Fraction commandable',
   unitWeight: 'Poids',
+  text: 'Texte',
 }
 
 // One rule per class-validator or Nest message of the API. "f" is the field label.
@@ -98,6 +99,11 @@ const RULES: [RegExp, (f: string, n: string) => string][] = [
   [/^(quantum) must be above 0$/, (f) => `${f} : nombre plus grand que 0 attendu.`],
   [/^(priceCents) must /, (f) => `${f} : montant invalide.`],
   [/^a delivery has (\d+) products at most$/, () => 'Cette commande a déjà 500 produits.'],
+  // Messages (ADR 0008): an emoji can count for more than one character in the database.
+  [
+    /^title or text is too long once stored$/,
+    () => 'Le titre ou le texte est trop long. Un émoji compte pour plusieurs caractères.',
+  ],
   [/^(freezeDate|distributionDate) must /, (f) => `${f} : date invalide.`],
   [/^(referentNetworkIds) must only contain existing networks$/, (f) => `${f} : réseau inconnu.`],
 ]

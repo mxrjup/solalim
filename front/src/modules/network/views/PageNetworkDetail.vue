@@ -125,6 +125,13 @@
           Annuaire
         </CustomButton>
         <CustomButton
+          v-if="parityEnabled && seesDirectory"
+          variant="white"
+          :to="`/network/${currentNetwork.id}/messages`"
+        >
+          Messages
+        </CustomButton>
+        <CustomButton
           v-if="can(auth.user, 'deleteNetwork', id, currentNetwork.commune?.region.code ?? null)"
           variant="red"
           :disabled="isDeleting"
