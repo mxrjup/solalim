@@ -92,4 +92,40 @@ describe('summarize (G11)', () => {
     expect(res.products[0]).toMatchObject({ quantity: '0.000', packages: 0 });
     expect(res.totals).toEqual({ weightKg: '0.000', amountCents: 0 });
   });
+
+  it('adds the rounded lines, so the totals by product and by buyer are equal', () => {
+    // Two buyers of 0.5 at 1.99 €: 100 cents each (0.995 rounded up), not 199 for the product.
+    const res = summarize({
+      users: [user(1), user(2)],
+      products: [product(10, 199, { unitWeight: '0.001' })],
+      quantities: [
+        { userId: 1, productId: 10, quantity: '0.500' },
+        { userId: 2, productId: 10, quantity: '0.500' },
+      ],
+    });
+    expect(res.products[0].amountCents).toBe(200);
+    expect(res.products[0].weightKg).toBe('0.002');
+    expect(res.totals).toEqual({ weightKg: '0.002', amountCents: 200 });
+    expect(res.buyers.map((b) => b.amountCents)).toEqual([100, 100]);
+  });
+
+  it('puts the lines in the order of the products, and counts an exact carton once', () => {
+    const res = summarize({
+      users: [user(1)],
+      products: [
+        product(10, 100, { packageQuantity: '6.000' }),
+        product(11, 100, { packageQuantity: '0.000', unitWeight: '0.000' }),
+      ],
+      quantities: [
+        { userId: 1, productId: 11, quantity: '2.000' },
+        { userId: 1, productId: 10, quantity: '6.000' },
+      ],
+    });
+    expect(res.buyers[0].lines.map((l) => l.productId)).toEqual([10, 11]);
+    expect(res.products[0].packages).toBe(1);
+    expect(res.products[1]).toMatchObject({
+      packages: null,
+      weightKg: '0.000',
+    });
+  });
 });

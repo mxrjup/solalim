@@ -26,6 +26,10 @@ const weight = (quantity: bigint, unitWeight: bigint): bigint =>
 export function summarize(grid: PurchaseGridDto): PurchaseSummaryDto {
   const products = new Map(grid.products.map((p) => [p.id, p]));
   const bought = new Map<number, bigint>();
+  // Sums of the rounded lines: the totals by product and by buyer are then equal.
+  const productCents = new Map<number, number>();
+  const productWeight = new Map<number, bigint>();
+  const position = new Map(grid.products.map((p, i) => [p.id, i]));
   const lines = new Map<number, PurchaseSummaryDto['buyers'][number]['lines']>(
     grid.users.map((u) => [u.id, []]),
   );
@@ -43,25 +47,29 @@ export function summarize(grid: PurchaseGridDto): PurchaseSummaryDto {
       amountCents: cents,
     });
     buyerCents.set(q.userId, (buyerCents.get(q.userId) ?? 0) + cents);
+    productCents.set(q.productId, (productCents.get(q.productId) ?? 0) + cents);
     // A product with no weight counts for 0 kg.
-    if (product.unitWeight)
-      buyerWeight.set(
-        q.userId,
-        (buyerWeight.get(q.userId) ?? 0n) +
-          weight(quantity, milli(product.unitWeight)),
+    if (product.unitWeight) {
+      const kg = weight(quantity, milli(product.unitWeight));
+      buyerWeight.set(q.userId, (buyerWeight.get(q.userId) ?? 0n) + kg);
+      productWeight.set(
+        q.productId,
+        (productWeight.get(q.productId) ?? 0n) + kg,
       );
+    }
   }
+  // The grid gives the purchases in the order of the database: lines follow the order of the products.
+  for (const l of lines.values())
+    l.sort((a, b) => position.get(a.productId)! - position.get(b.productId)!);
   let totalWeight = 0n;
   let totalCents = 0;
   const byProduct = grid.products.map((p) => {
     const quantity = bought.get(p.id) ?? 0n;
     const perPackage = p.packageQuantity ? milli(p.packageQuantity) : 0n;
-    const productWeight = p.unitWeight
-      ? weight(quantity, milli(p.unitWeight))
-      : null;
-    const amountCents = lineCents(p.priceCents, quantity);
+    const kg = p.unitWeight ? (productWeight.get(p.id) ?? 0n) : null;
+    const amountCents = productCents.get(p.id) ?? 0;
     totalCents += amountCents;
-    totalWeight += productWeight ?? 0n;
+    totalWeight += kg ?? 0n;
     return {
       productId: p.id,
       name: p.name,
@@ -73,7 +81,7 @@ export function summarize(grid: PurchaseGridDto): PurchaseSummaryDto {
         perPackage > 0n
           ? Number((quantity + perPackage - 1n) / perPackage)
           : null,
-      weightKg: productWeight === null ? null : text(productWeight),
+      weightKg: kg === null ? null : text(kg),
       amountCents,
     };
   });
