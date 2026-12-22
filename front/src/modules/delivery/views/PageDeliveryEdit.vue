@@ -11,6 +11,7 @@
   import { memberApi } from '@/modules/network/services/member.api'
   import { networkApi } from '@/modules/network/services/network.api'
   import type { NetworkResponseDto } from '@/modules/network/types/NetworkResponseDto'
+  import CopyDelivery from '../components/CopyDelivery.vue'
   import { managesNetwork, mayChangeDelivery } from '../rights'
   import { deliveryApi } from '../services/delivery.api'
   import {
@@ -305,6 +306,8 @@
           {{ isEditable(delivery.state) ? 'Gérer les produits' : 'Voir les produits' }}
         </CustomButton>
       </section>
+
+      <CopyDelivery class="card" :delivery-id="id" :network="network" />
 
       <CustomButton
         ref="deleteButton"

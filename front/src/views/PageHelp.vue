@@ -327,6 +327,16 @@
           choisir un autre producteur.
         </li>
       </ol>
+      <h3>Copier une ancienne commande</h3>
+      <ol>
+        <li>Ouvrez l'ancienne commande : elle est sous le réseau, ou dans « Archives ».</li>
+        <li>
+          Sous « Copier cette commande », choisissez le réseau. Pour un autre réseau, cliquez
+          d'abord sur « Voir mes autres réseaux ».
+        </li>
+        <li>Cliquez sur « Créer la copie ». La nouvelle commande s'ouvre, en préparation.</li>
+        <li>Les quotas, les dates, le producteur et les achats ne sont pas copiés.</li>
+      </ol>
       <h3>Gérer les produits d'une commande</h3>
       <ol>
         <li>Sur la page de la commande, cliquez sur « Gérer les produits ».</li>
@@ -340,6 +350,11 @@
           Le quota est la quantité maximale que tous les acheteurs peuvent commander ensemble. Sans
           quota, il n'y a pas de limite. La fraction commandable permet de commander une partie
           d'une unité : 0,5 pour une demi-unité.
+        </li>
+        <li>
+          Pour reprendre des produits d'une autre commande, cliquez sur « Importer des produits
+          d'une autre commande ». Choisissez la commande, cochez les produits, puis cliquez sur «
+          Importer les produits cochés ».
         </li>
         <li>L'image est coupée en carré et réduite avant l'envoi.</li>
         <li>« Monter » et « Descendre » changent l'ordre des produits.</li>
