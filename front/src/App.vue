@@ -1,14 +1,20 @@
 <script setup lang="ts">
+  import { ref } from 'vue'
   import Appfooter from './layouts/AppFooter.vue'
   import Appheader from './layouts/AppHeader.vue'
   import SupportBanner from './layouts/SupportBanner.vue'
+
+  const main = ref<HTMLElement>()
+  // The router does not follow the link (a hash would reload nothing): the focus goes to <main> (RGAA 12.7).
+  const skipToContent = () => main.value?.focus()
 </script>
 
 <template>
   <div class="app-layout">
+    <a href="#contenu" class="skip-link" @click.prevent="skipToContent">Aller au contenu</a>
     <SupportBanner />
     <Appheader class="layout-header" />
-    <main class="main-content">
+    <main id="contenu" ref="main" tabindex="-1" class="main-content">
       <!-- A new path remounts the page, so a page reused for two URLs (account form) reloads. -->
       <RouterView :key="$route.path" />
     </main>
@@ -21,6 +27,25 @@
     display: flex;
     flex-direction: column;
     min-height: 100vh;
+  }
+
+  /* Out of the screen until it has the focus: the first stop of the keyboard on every page. */
+  .skip-link {
+    position: absolute;
+    top: 0;
+    left: 0;
+    z-index: 100;
+    padding: var(--space-2) var(--space-4);
+    background: var(--color-primary);
+    color: var(--color-text-inverse);
+    font-weight: bold;
+    transform: translateY(-100%);
+  }
+
+  .skip-link:focus {
+    transform: translateY(0);
+    outline: var(--focus-ring);
+    outline-offset: var(--focus-ring-offset);
   }
 
   .main-content {
