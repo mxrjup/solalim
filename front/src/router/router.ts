@@ -110,6 +110,11 @@ export const routes: RouteRecordRaw[] = [
     meta: { title: 'Inscription', parity: true },
   },
   {
+    path: '/mon-compte',
+    component: () => import('../modules/auth/views/PageAccount.vue'),
+    meta: { title: 'Mon compte', parity: true, permission: 'session' },
+  },
+  {
     path: '/mot-de-passe',
     component: () => import('../modules/auth/views/PagePassword.vue'),
     meta: { title: 'Changer mon mot de passe', permission: 'session' },

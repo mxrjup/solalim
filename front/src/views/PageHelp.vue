@@ -165,11 +165,35 @@
 
       <h3>Changer son mot de passe plus tard</h3>
       <ol>
-        <li>Une fois connecté, cliquez sur « Mon mot de passe » en haut de l'écran.</li>
+        <li v-if="parityEnabled">
+          Une fois connecté, cliquez sur « Mon compte » en haut de l'écran, puis sur « Changer mon
+          mot de passe ».
+        </li>
+        <li v-else>Une fois connecté, cliquez sur « Mon mot de passe » en haut de l'écran.</li>
         <li>Écrivez votre mot de passe actuel, puis deux fois le nouveau.</li>
         <li>Cliquez sur « Enregistrer ».</li>
       </ol>
       <p>Vos autres connexions, sur d'autres appareils, sont alors fermées.</p>
+
+      <template v-if="parityEnabled">
+        <h3>Changer son nom ou son téléphone</h3>
+        <ol>
+          <li>Cliquez sur « Mon compte » en haut de l'écran (dans le menu sur téléphone).</li>
+          <li>Changez votre prénom, votre nom ou votre téléphone. Le téléphone est facultatif.</li>
+          <li>Cliquez sur « Enregistrer ».</li>
+        </ol>
+        <p>Pour changer votre adresse e-mail, demandez à un administrateur.</p>
+
+        <h3>Fermer son compte</h3>
+        <ol>
+          <li>Sur la page « Mon compte », cliquez sur « Fermer mon compte ».</li>
+          <li>Lisez le message, puis cliquez sur « Confirmer la fermeture ».</li>
+        </ol>
+        <p>
+          Vous quittez alors tous vos réseaux. Seul un administrateur national peut rouvrir le
+          compte et effacer vos données. Un administrateur ne peut pas fermer son propre compte.
+        </p>
+      </template>
 
       <h3>Se déconnecter</h3>
       <p>

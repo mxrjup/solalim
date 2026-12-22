@@ -63,7 +63,9 @@
           <RouterButton v-if="parityEnabled && can(auth.user, 'readJournal')" to="/journal" img=""
             >Journal</RouterButton
           >
-          <RouterButton to="/mot-de-passe" img="">Mon mot de passe</RouterButton>
+          <!-- « Mon compte » links to the password page. -->
+          <RouterButton v-if="parityEnabled" to="/mon-compte" img="">Mon compte</RouterButton>
+          <RouterButton v-else to="/mot-de-passe" img="">Mon mot de passe</RouterButton>
           <button type="button" class="logout" @click="logout">Déconnexion</button>
         </template>
         <p v-if="logoutError" role="alert" class="logout-error">{{ logoutError }}</p>
