@@ -36,6 +36,7 @@ describe('Product routes (HTTP, real guards)', () => {
     networkMembership: { findMany: jest.fn(), count: jest.fn() },
     commune: { count: jest.fn() },
     journalEntry: { create: jest.fn() },
+    $queryRaw: jest.fn(),
     $transaction: jest.fn(),
   };
   const minio = {
@@ -142,6 +143,7 @@ describe('Product routes (HTTP, real guards)', () => {
         Promise.resolve(Number(where.isReferent ? is.referent : 1)),
     );
     prisma.commune.count.mockResolvedValue(0);
+    prisma.$queryRaw.mockResolvedValue([{ id: 5 }]);
     prisma.delivery.findUnique.mockResolvedValue(delivery);
     prisma.product.findUnique.mockResolvedValue({
       deliveryId: 5,
@@ -273,6 +275,13 @@ describe('Product routes (HTTP, real guards)', () => {
       expect(prisma.product.create).not.toHaveBeenCalled();
     });
 
+    it('refuses a 501st product', async () => {
+      is.referent = true;
+      prisma.product.count.mockResolvedValue(500);
+      await call('post', '/delivery/5/product', 'NONE', body).expect(400);
+      expect(prisma.product.create).not.toHaveBeenCalled();
+    });
+
     it('checks the fields', async () => {
       is.referent = true;
       const bad = [
@@ -304,10 +313,7 @@ describe('Product routes (HTTP, real guards)', () => {
         unit: 'kilo',
       }).expect(200);
       expect(prisma.product.update).toHaveBeenCalledWith({
-        where: {
-          id: 11,
-          delivery: { state: { in: ['PREPARATION', 'OPEN', 'ADMINS'] } },
-        },
+        where: { id: 11 },
         data: expect.objectContaining({
           name: 'Poires',
           quota: null,
@@ -339,11 +345,40 @@ describe('Product routes (HTTP, real guards)', () => {
           clientVersion: 'test',
         }),
       );
+      // The product was deleted meanwhile.
+      await call('put', '/product/11', 'NONE', {}).expect(404);
+      prisma.product.update.mockResolvedValue(row);
+      // The delivery froze (or went) between the check and the write: the lock finds nothing.
+      prisma.$queryRaw.mockResolvedValue([]);
       const res = await call('put', '/product/11', 'NONE', {}).expect(409);
       expect(res.body).toMatchObject({ code: 'DELIVERY_STATE' });
+      await call('post', '/delivery/5/product', 'NONE', body).expect(409);
+      await call('delete', '/product/11', 'NONE').expect(409);
+      await call('post', '/delivery/5/product/order', 'NONE', {
+        productIds: [],
+      }).expect(409);
+      expect(prisma.product.create).not.toHaveBeenCalled();
+      expect(prisma.product.delete).not.toHaveBeenCalled();
+      expect(prisma.journalEntry.create).not.toHaveBeenCalled();
       is.referent = false;
       is.member = true;
       await call('put', '/product/11', 'NONE', {}).expect(403);
+    });
+
+    it('clears the weight with null, even when the unit is sent', async () => {
+      is.referent = true;
+      await call('put', '/product/11', 'NONE', {
+        unit: '0,5 kg',
+        unitWeight: null,
+      }).expect(200);
+      expect(prisma.product.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            unit: '500g',
+            unitWeight: null,
+          }) as unknown,
+        }),
+      );
     });
 
     it('refuses a quantum of 0', async () => {
@@ -362,10 +397,7 @@ describe('Product routes (HTTP, real guards)', () => {
         .catch(() => undefined);
       await call('delete', '/product/11', 'NONE').expect(204);
       expect(prisma.product.delete).toHaveBeenCalledWith({
-        where: {
-          id: 11,
-          delivery: { state: { in: ['PREPARATION', 'OPEN', 'ADMINS'] } },
-        },
+        where: { id: 11 },
       });
       journal();
       expect(minio.remove).toHaveBeenCalledWith('a.png');
