@@ -1,5 +1,6 @@
 import api from '@/config/axios'
 import type { MyPurchaseDto, PurchaseGridDto, PurchaseItem } from '../purchase'
+import type { PurchaseSummaryDto } from '../summary'
 
 export const purchaseApi = {
   async mine(deliveryId: number): Promise<MyPurchaseDto[]> {
@@ -18,6 +19,14 @@ export const purchaseApi = {
   /** The purchases of the members; a regulator gets their own subgroups only (G9). */
   async grid(deliveryId: number): Promise<PurchaseGridDto> {
     const { data } = await api.get<PurchaseGridDto>(`/delivery/${deliveryId}/purchase`)
+    return data
+  },
+
+  /** The totals of the same grid (G11). `subgroupId`: only the buyers of this subgroup. */
+  async summary(deliveryId: number, subgroupId?: number): Promise<PurchaseSummaryDto> {
+    const { data } = await api.get<PurchaseSummaryDto>(`/delivery/${deliveryId}/purchase/summary`, {
+      params: { subgroupId },
+    })
     return data
   },
 
