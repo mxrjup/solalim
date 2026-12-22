@@ -406,6 +406,10 @@
         <li>L'image est coupée en carré et réduite avant l'envoi.</li>
         <li>« Monter » et « Descendre » changent l'ordre des produits.</li>
         <li>
+          Avant d'ouvrir la commande, cliquez sur « Prévisualiser la commande » dans la page de la
+          commande. Vous voyez les produits comme les acheteurs les verront.
+        </li>
+        <li>
           « Modifier » ouvre le produit dans le formulaire, sous la liste. « Supprimer » demande de
           confirmer.
         </li>

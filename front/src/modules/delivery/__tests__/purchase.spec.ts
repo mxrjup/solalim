@@ -231,6 +231,24 @@ describe('PagePurchase', () => {
   })
 })
 
+describe('Preview of a delivery in preparation (G8)', () => {
+  it('shows the products as a buyer will see them, with nothing to fill in', async () => {
+    as('REFERENT', 'BUYER')
+    vi.mocked(deliveryApi.get).mockResolvedValue(
+      delivery([product(1, { quantum: '0.500' })], 'PREPARATION'),
+    )
+    vi.mocked(purchaseApi.mine).mockResolvedValue([])
+    const wrapper = mount(PagePurchase, { global })
+    await flushPromises()
+    expect(wrapper.text()).toContain("Prévisualisation : cette commande n'est pas encore ouverte.")
+    expect(wrapper.find('h3').text()).toBe('Produit 1')
+    expect(wrapper.text()).toContain('Se commande par 0,5.')
+    expect(wrapper.find('form, input').exists()).toBe(false)
+    expect(wrapper.text()).not.toContain('Enregistrer')
+    expect(wrapper.text()).not.toContain('Mes achats')
+  })
+})
+
 describe('PageMyOrders', () => {
   const message = (id: number, networkId: number | null) =>
     ({ id, networkId, title: `Message ${id}`, text: 'Texte' }) as MessageDto
