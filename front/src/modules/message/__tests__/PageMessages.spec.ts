@@ -165,6 +165,21 @@ describe('PageMessages', () => {
     expect(wrapper.findAll('h3').map((h) => h.text())).toEqual(['Corrigé', 'Titre 2'])
   })
 
+  it('keeps the form of a call in progress, so that its error shows', async () => {
+    vi.mocked(messageApi.list).mockResolvedValue([message(1), message(2)])
+    let fail!: (e: unknown) => void
+    vi.mocked(messageApi.update).mockReturnValue(new Promise((_, reject) => (fail = reject)))
+    const { wrapper, button, write } = await open('/network/2/messages', producer)
+    await wrapper.find('#modifier-1').trigger('click')
+    await write('Lent', 'Lent')
+    await wrapper.find('#modifier-2').trigger('click')
+    await button('Annuler').trigger('click')
+    fail(axiosError(500))
+    await flushPromises()
+    expect(wrapper.find('form [role=alert]').text()).toContain("n'a pas pu être enregistré")
+    expect(wrapper.find<HTMLTextAreaElement>('textarea').element.value).toBe('Lent')
+  })
+
   it('refuses spaces only, under each field, and keeps the text after an API error', async () => {
     const { wrapper, write } = await open('/network/2/messages', producer)
     await write(' ', ' ')

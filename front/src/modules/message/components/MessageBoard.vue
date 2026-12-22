@@ -30,6 +30,8 @@
   const listTitle = ref<HTMLElement>()
   const confirmDialog = ref<HTMLDialogElement>()
   let openedFrom: HTMLElement | null = null
+  // The form of a call in progress stays: its error must have a place to show.
+  let isSaving = false
 
   const produces = (id: number) =>
     !!auth.user?.memberships.some((m) => m.networkId === id && m.roles.includes('PRODUCER'))
@@ -87,6 +89,7 @@
   }
 
   async function edit(message: MessageDto) {
+    if (isSaving) return
     edited.value = message
     title.value = message.title
     text.value = message.text
@@ -97,6 +100,7 @@
   }
 
   async function cancelEdit() {
+    if (isSaving) return
     const id = edited.value?.id
     clearForm()
     await nextTick()
@@ -114,6 +118,7 @@
     if (missing.length) throw new Error(missing.join(' '))
     const content = { title: title.value.trim(), text: text.value.trim() }
     const target = edited.value
+    isSaving = true
     try {
       if (target) {
         const saved = await messageApi.update(target.id, content)
@@ -130,10 +135,10 @@
             : "Ce réseau n'existe plus, ou il est masqué ou inactif.",
         }),
       )
+    } finally {
+      isSaving = false
     }
     status.value = target ? 'Message modifié.' : 'Message publié.'
-    // « Modifier » on another message during the call: that form stays.
-    if (edited.value !== target) return
     clearForm()
     // The submit button was disabled during the call: the focus must not be lost.
     listTitle.value?.focus()
