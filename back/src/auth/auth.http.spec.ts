@@ -129,6 +129,17 @@ function fakePrisma() {
           });
         return Promise.resolve(row);
       },
+      updateMany: ({
+        where,
+        data,
+      }: {
+        where: Where;
+        data: Partial<UserRow>;
+      }) => {
+        const rows = db.users.filter((u) => match(u, where));
+        rows.forEach((row) => Object.assign(row, data));
+        return Promise.resolve({ count: rows.length });
+      },
       update: ({ where, data }: { where: Where; data: Partial<UserRow> }) =>
         Promise.resolve(
           Object.assign(
@@ -842,6 +853,39 @@ describe('Authentication (HTTP)', () => {
       const [a, b] = await Promise.all([reset(body), reset(body)]);
       expect([a.status, b.status].sort()).toEqual([204, 400]);
       expect(prisma.db.resets).toEqual([]);
+    });
+
+    it('refuses when the account is stopped or changed while the password is hashed', async () => {
+      for (const change of [
+        (u: UserRow) => (u.active = false),
+        (u: UserRow) => (u.updatedAt = new Date(Date.now() + 1000)),
+      ]) {
+        prisma.db.users.length = 0;
+        prisma.db.users.push(user());
+        prisma.db.resets.length = 0;
+        mail.send.mockClear();
+        await forgot('ada@example.fr').expect(204);
+        const token = sentToken();
+        // The link is read, then an admin acts: the write finds another account.
+        const read = prisma.passwordResetToken.findUnique;
+        prisma.passwordResetToken.findUnique = async (a) => {
+          const found = await read(a);
+          const snapshot = { ...found, user: { ...found!.user! } };
+          change(prisma.db.users[0]);
+          return snapshot;
+        };
+        await reset({ token, newPassword: 'a brand new password' }).expect(400);
+        prisma.passwordResetToken.findUnique = read;
+        expect(prisma.db.users[0].passwordHash).toBe(hash);
+      }
+    });
+
+    it('does not put a first name typed by a stranger in the e-mail', async () => {
+      prisma.db.users.push(user({ firstName: 'Voir https://evil.example' }));
+      await forgot('ada@example.fr').expect(204);
+      const { text } = mail.send.mock.calls[0][0];
+      expect(text).toMatch(/^Bonjour,\n/);
+      expect(text).not.toContain('evil');
     });
 
     it('refuses a bad body and a password equal to the address', async () => {

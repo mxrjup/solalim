@@ -414,7 +414,7 @@ export class AuthService {
   async forgotPassword(email: string): Promise<void> {
     const user = await this.prisma.user.findUnique({
       where: { email },
-      select: { id: true, active: true, firstName: true, email: true },
+      select: { id: true, active: true, email: true },
     });
     if (!user?.active) return;
     const now = new Date();
@@ -445,7 +445,8 @@ export class AuthService {
       to: user.email,
       subject: 'Nouveau mot de passe',
       text: [
-        `Bonjour ${user.firstName.replace(/\s+/g, ' ')},`,
+        // No first name: the address of an account is not verified, and a first name typed by a stranger must not reach it.
+        'Bonjour,',
         '',
         'Vous avez demandé un nouveau mot de passe. Ouvrez ce lien pour le choisir (il marche une fois, pendant une heure) :',
         '',
@@ -498,14 +499,16 @@ export class AuthService {
       });
       if (!used.count) throw invalid();
       await tx.passwordResetToken.deleteMany({ where: { userId } });
-      await tx.user.update({
-        where: { id: userId },
+      // The account is read again in the write: stopped, or changed by an admin during the (slow) hash, the link loses.
+      const { count } = await tx.user.updateMany({
+        where: { id: userId, active: true, updatedAt: link.user.updatedAt },
         data: {
           passwordHash,
           mustChangePassword: false,
           temporaryPasswordExpiresAt: null,
         },
       });
+      if (!count) throw invalid();
       await tx.session.deleteMany({
         where: { OR: [{ userId }, { impersonatorId: userId }] },
       });

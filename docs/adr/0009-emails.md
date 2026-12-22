@@ -39,5 +39,7 @@ L'app actuelle envoie des e-mails par SMTP avec le préfixe « [Circuits Courts 
 - Mot de passe oublié : la réponse de `/forgot` est un peu plus rapide pour une adresse inconnue (pas d'écriture en base). Le délai n'est pas égalisé ; les limites d'essais freinent le sondage.
 - Le jeton est dans le **fragment** (`#token=`) : il n'entre ni dans les journaux du serveur web ni dans un `Referer`. L'écran (agent W) le lit avec `route.hash`, puis le retire de l'adresse (`history.replaceState`).
 - Deux demandes de lien au même instant pour un compte peuvent envoyer deux e-mails (pas d'écriture atomique de « un lien toutes les 5 minutes »). Les limites d'essais bornent l'effet.
+- Qui connaît une adresse peut faire remplacer le lien de cette personne toutes les 5 minutes (chaque demande invalide l'ancien lien). Un lien reçu doit donc être utilisé vite ; l'e-mail ne dit pas le prénom (voir plus haut).
+- Le compte est relu dans l'écriture du nouveau mot de passe (actif, `updatedAt` inchangé) : un arrêt ou un changement fait par un admin pendant le calcul du hash fait perdre le lien.
 - Le limiteur de `/password/reset` compte aussi les essais refusés (mot de passe trop court) : 5 essais par IP en 15 minutes.
 - Un `MAIL_SUBJECT_PREFIX` vide donne le préfixe par défaut.
