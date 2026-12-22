@@ -30,6 +30,8 @@
     PRODUCTS_UPDATED: "Produits d'une commande modifiés",
     DELIVERY_STATE_CHANGED: "État d'une commande changé",
     DELIVERY_DELETED: 'Commande supprimée',
+    PURCHASES_UPDATED: "Achats d'un membre modifiés",
+    PURCHASE_REDUCED: "Achat d'un membre réduit par un quota",
     MESSAGE_CREATED: 'Message publié',
     MESSAGE_UPDATED: 'Message modifié',
     MESSAGE_DELETED: 'Message supprimé',

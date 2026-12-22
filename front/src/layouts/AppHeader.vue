@@ -57,6 +57,7 @@
         <RouterButton to="/carte" img="">Carte</RouterButton>
         <RouterButton v-if="!auth.user" to="/connexion" img="">Connexion</RouterButton>
         <template v-else>
+          <RouterButton v-if="parityEnabled" to="/mes-commandes" img="">Mes commandes</RouterButton>
           <RouterButton v-if="parityEnabled" to="/messages" img="">Messages</RouterButton>
           <RouterButton
             v-if="parityEnabled && can(auth.user, 'dashboard')"
