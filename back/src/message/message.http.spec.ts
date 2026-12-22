@@ -201,7 +201,11 @@ describe('Message routes (HTTP, real guards)', () => {
                 { visible: true, active: true },
                 {
                   memberships: {
-                    some: { userId: 7, isReferent: true, validUntil: null },
+                    some: {
+                      userId: 7,
+                      validUntil: null,
+                      OR: [{ isReferent: true }, { isProducer: true }],
+                    },
                   },
                 },
               ],
