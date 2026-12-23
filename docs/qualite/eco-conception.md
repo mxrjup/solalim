@@ -1,16 +1,16 @@
 # Éco-conception : NumÉcoDiag et déclaration RGESN
 
-Tâche T53 (#147), parties 1, 2b et 2c. Mesure du 19 décembre 2026, sur la branche `development` plus cette PR. À refaire sur la version du MVP (12 février 2027).
+Tâche T53 (#147), parties 1, 2b et 2c. Mesure du 19 décembre 2026, sur la branche `development` plus cette PR. Mise à jour du 23 décembre : critères 7.3 et 7.4 seulement. À refaire sur la version du MVP (12 février 2027).
 
 ## Résumé
 
 |                                                          | Application actuelle (début du PFE 2025)        | Nouvelle application (déc. 2026)                    |
 | -------------------------------------------------------- | ----------------------------------------------- | --------------------------------------------------- |
-| Score NumÉcoDiag                                         | 32 % (19 conformes sur 59 critères applicables) | **59 %** (37 conformes sur 63 critères applicables) |
-| Si l'hébergement final vaut celui d'OVHcloud (section 8) | —                                               | 75 % (47 sur 63)                                    |
+| Score NumÉcoDiag                                         | 32 % (19 conformes sur 59 critères applicables) | **60 %** (38 conformes sur 63 critères applicables) |
+| Si l'hébergement final vaut celui d'OVHcloud (section 8) | —                                               | 76 % (48 sur 63)                                    |
 
 - Formule : celle du fichier `docs/heritage/numecodiag-debut-pfe-2025.xlsx` : conformes / (79 − non applicables). « À évaluer » compte comme non conforme.
-- Écart à noter : `docs/heritage/README.md` et la note de décision citent 37 % pour l'application actuelle. Le fichier calcule 32 %. Le chiffre du fichier fait foi ici.
+- Écart à noter : `docs/heritage/README.md` cite 37 % pour l'application actuelle. Le fichier calcule 32 %. Le chiffre du fichier fait foi ici.
 - La section 8 (hébergement) est « à évaluer » : l'hébergement de recette n'est pas choisi (#134). L'application actuelle était conforme sur 10 critères de cette section grâce à OVHcloud.
 
 ## Mesures des pages
@@ -156,8 +156,8 @@ C = conforme, NC = non conforme, NA = non applicable. La colonne « 2025 » repr
 | --- | ------------------------------------------------------------------------------------------------------- | ---- | --------- | ------------------------------------------------------------------------------------------------------------------------------- |
 | 7.1 | a-t-il recours à un système de cache serveur pour les données les plus utilisées ?                      | NA   | NA        | Peu de données ; pas de cache serveur nécessaire.                                                                               |
 | 7.2 | est-il configuré pour transmettre depuis le serveur des contenus compressés au client qui les accepte ? | NA   | C         | gzip dans nginx pour les fichiers du front, avec `gzip_vary` (#274). Pas pour l'API (BREACH, voir 6.4).                         |
-| 7.3 | définit-il des durées de conservation sur les données et documents qui le nécessitent ?                 | NA   | NC        | Sessions : 8 h d'inactivité, 7 jours au plus. Mot de passe temporaire : 7 jours. Mais pas de durée pour le journal des actions. |
-| 7.4 | archive-t-il ou supprime-t-il les données et documents après expiration de leur durée de conservation ? | NA   | NC        | Les sessions expirées sont supprimées à la connexion suivante. Le journal n'est jamais purgé.                                   |
+| 7.3 | définit-il des durées de conservation sur les données et documents qui le nécessitent ?                 | NA   | NC        | Sessions : 8 h d'inactivité, 7 jours au plus. Mot de passe temporaire : 7 jours. Journal des actions : 12 mois. Mais pas encore de durée pour les comptes inactifs ni pour les sauvegardes : le CIVAM doit les donner (#409). |
+| 7.4 | archive-t-il ou supprime-t-il les données et documents après expiration de leur durée de conservation ? | NA   | C         | Le journal est purgé au démarrage puis chaque jour, après 12 mois (`back/src/journal/journal.service.ts`). Les sessions expirées sont supprimées à la connexion suivante. |
 | 7.5 | informe-t-il l'utilisateur d'un traitement en cours en arrière-plan ?                                   | NA   | NA        | Pas de traitement en arrière-plan.                                                                                              |
 
 ### 8. Hébergement
@@ -188,7 +188,7 @@ Champs de l'outil de déclaration (`docs/heritage/rgesn-2024-outil-declaration.x
 | Entité qui évalue           | Binôme du PFE Polytech Montpellier, pour le CIVAM Occitanie     |
 | Responsable de l'évaluation | Wassim Ben Nacef                                                |
 | Date                        | 19 décembre 2026                                                |
-| Score NumÉcoDiag            | 59 % (application actuelle : 32 %)                              |
+| Score NumÉcoDiag            | 60 % (application actuelle : 32 %)                              |
 | Prochaine évaluation        | Février 2027, sur la version du MVP en recette                  |
 
 Engagements : budget par page (ci-dessus), pas de police téléchargée, pas de bibliothèque d'interface, code chargé page par page, services tiers seulement sur la page qui en a besoin.
@@ -202,6 +202,7 @@ Engagements : budget par page (ci-dessus), pas de police téléchargée, pas de 
 | Bouton « Afficher la carte » avant de charger les tuiles | 4.5            | Agent W          | Fait (#281)                  |
 | Lier cette déclaration depuis le site (pied de page)     | 1.12           | Agent W          | Fait (#147, partie 2b)       |
 | Réduire les images envoyées dans le navigateur           | 5.1, 5.2       | Agent W          | ADR 0008 (parité)            |
-| Donner une durée au journal des actions                  | 7.3, 7.4       | Agent M          | À décider avec Sabine (RGPD) |
+| Donner une durée au journal des actions                  | 7.4            | Agent M          | Fait : 12 mois (ADR 0005)    |
+| Donner une durée aux comptes inactifs et aux sauvegardes | 7.3            | CIVAM            | À décider (#409)             |
 | Tester sur un terminal de 5 ans                          | 1.5            | Wassim et Marius | Test humain du MVP (#151)    |
 | Choisir l'hébergement et remplir la section 8            | 8.x, 3.3       | Marius           | #134                         |
