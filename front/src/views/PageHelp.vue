@@ -39,6 +39,10 @@
     <section id="decouvrir" aria-labelledby="decouvrir-titre">
       <h2 id="decouvrir-titre">Découvrir l'application</h2>
       <p>Suivez ces étapes à votre rythme. Vous pouvez arrêter à tout moment.</p>
+      <p>
+        Au clavier : à l'ouverture d'une page, la première touche Tab montre le lien « Aller au contenu ».
+        Appuyez sur Entrée pour passer le menu et aller droit au contenu de la page.
+      </p>
       <ol>
         <li>
           Ouvrez la page <RouterLink to="/network">Réseaux</RouterLink> avec le bouton « Réseaux »
