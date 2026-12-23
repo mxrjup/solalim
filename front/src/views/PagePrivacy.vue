@@ -74,12 +74,14 @@
     <p>
       La fiche d'un producteur est publique : tout le monde peut lire son nom, son texte de
       présentation, son image et sa position sur la carte. Le producteur choisit ce qu'il écrit, et
-      peut laisser la position vide.
+      peut laisser la position vide. Un référent du réseau, ou un administrateur dont le périmètre
+      couvre le réseau, peut aussi écrire le texte, l'image et la position à sa place. Cette
+      position peut être celle d'une habitation : elle est alors visible de tous.
     </p>
     <p>
       L'annuaire d'un réseau est réservé à ses membres connectés. Un membre y voit les référents et
-      les producteurs du réseau, avec leur nom, leur e-mail et leur téléphone. Les gestionnaires du
-      réseau voient tous les membres.
+      les producteurs du réseau, et les régulateurs de son propre sous-groupe, avec leur nom, leur
+      e-mail et leur téléphone. Les gestionnaires du réseau voient tous les membres.
     </p>
   </template>
   <h2>Carte des réseaux</h2>

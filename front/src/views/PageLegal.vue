@@ -21,7 +21,7 @@
 
 <template>
   <div class="content">
-    <template v-if="loading" />
+    <h1 v-if="loading">Mentions légales</h1>
     <template v-else-if="written">
       <h1>{{ written.title }}</h1>
       <RichText :html="written.body" />

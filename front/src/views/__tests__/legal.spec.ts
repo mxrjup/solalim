@@ -51,6 +51,9 @@ describe.each([false, true])('legal notice and privacy, parity flag %s', (parity
     expect(text).not.toContain('indipensables')
     expect(text).not.toContain('désincrit')
     expect(text.includes("Fiche publique d'un producteur et annuaire")).toBe(parity)
+    // What the code lets a referent write, and who the directory shows (#389).
+    expect(text.includes("peut aussi écrire le texte, l'image et la position")).toBe(parity)
+    expect(text.includes('régulateurs de son propre sous-groupe')).toBe(parity)
   })
 })
 
@@ -71,11 +74,12 @@ describe('legal notice written by the national admin', () => {
     expect(wrapper.find('.todo').exists()).toBe(false)
   })
 
-  it('shows nothing while loading, then the default text if the call fails', async () => {
+  it('shows only the title while loading, then the default text if the call fails', async () => {
     flags.parityEnabled = true
     vi.mocked(pageApi.get).mockRejectedValue(new Error('500'))
     const wrapper = open(PageLegal)
-    expect(wrapper.find('h1').exists()).toBe(false)
+    expect(wrapper.find('h1').text()).toBe('Mentions légales')
+    expect(wrapper.find('.todo').exists()).toBe(false)
     await flushPromises()
     expect(wrapper.find('h1').text()).toBe('Mentions légales')
     expect(wrapper.find('.todo').exists()).toBe(true)
