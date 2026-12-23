@@ -27,7 +27,7 @@ Les tests HTTP du back montent le vrai contrôleur et les vrais gardes avec une 
 | `front` | Titre de la PR (Conventional Commits), eslint, types, Vitest, build |
 | `back` | `prisma validate`, migrations sur base vide, schéma = migrations, eslint, Jest, build |
 | `docker` | Les fichiers compose sont valides, les images se construisent |
-| `e2e` | Pile Docker complète, import des communes, seed, tests Playwright |
+| `e2e` (2 fois) | Pile Docker complète, import des communes, seed, tests Playwright. Deux piles en parallèle : drapeau de parité **allumé** (tous les tests) et **éteint** (le MVP tel que livré : tests MVP et `parity-off.e2e.ts`, qui vérifie que les pages, les routes et les liens de parité sont cachés) |
 | `ci-ok` | Résume les jobs : c'est la seule vérification que les rulesets exigent |
 
 Ne jamais ajouter de filtre `paths:` au workflow : `ci-ok` doit toujours tourner.
