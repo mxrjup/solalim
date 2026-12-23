@@ -9,6 +9,8 @@ import { user } from '@/modules/auth/__tests__/fixtures'
 import { useAuthStore } from '@/modules/auth/store'
 import type { AuthMeDto } from '@/modules/auth/types/AuthMeDto'
 
+const flags = vi.hoisted(() => ({ parityEnabled: false }))
+vi.mock('@/config/features', () => flags)
 vi.mock('../services/user.api', () => ({
   userApi: {
     create: vi.fn(),
@@ -225,6 +227,42 @@ describe('PageUserForm, edit', () => {
       referentNetworkIds: [3],
     })
     expect(wrapper.find('.saved').text()).toBe('Modifications enregistrées.')
+  })
+
+  it('shows and sends the phone of an account when editing, and removes it when emptied (parity)', async () => {
+    flags.parityEnabled = true
+    try {
+      const other = { ...created().user, id: 7, phone: '06 12 34 56 78' }
+      vi.mocked(userApi.get).mockResolvedValue(other)
+      vi.mocked(userApi.update).mockResolvedValue({ ...other, phone: null })
+      const wrapper = await mountPage(user('NATIONAL_ADMIN'), '/comptes/7')
+
+      const field = wrapper
+        .findAll('input')
+        .find((i) => (i.element as HTMLInputElement).value === '06 12 34 56 78')!
+      expect(wrapper.get(`label[for="${field.attributes('id')}"]`).text()).toContain('Téléphone')
+      await field.setValue('  ')
+      await wrapper.find('form').trigger('submit')
+      await flushPromises()
+      expect(vi.mocked(userApi.update).mock.calls[0]![1]).toMatchObject({ phone: null })
+
+      // A creation never sends it: the back refuses unknown fields.
+      const creation = await mountPage(user('NATIONAL_ADMIN'), '/comptes/nouveau')
+      expect(creation.text()).not.toContain('Téléphone')
+    } finally {
+      flags.parityEnabled = false
+    }
+  })
+
+  it('has no phone field and sends none before the parity release', async () => {
+    const other = { ...created().user, id: 7, phone: '06 12 34 56 78' }
+    vi.mocked(userApi.get).mockResolvedValue(other)
+    vi.mocked(userApi.update).mockResolvedValue(other)
+    const wrapper = await mountPage(user('NATIONAL_ADMIN'), '/comptes/7')
+    expect(wrapper.text()).not.toContain('Téléphone')
+    await wrapper.find('form').trigger('submit')
+    await flushPromises()
+    expect(vi.mocked(userApi.update).mock.calls[0]![1]).not.toHaveProperty('phone')
   })
 
   it('does not send the own role of a national admin, nor show the account actions', async () => {

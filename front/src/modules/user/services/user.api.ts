@@ -10,8 +10,8 @@ import type {
 } from '../types'
 
 export const userApi = {
-  async getPage(page: number): Promise<UserPageDto> {
-    const { data } = await api.get<UserPageDto>(`/user/page/${page}`)
+  async getPage(page: number, q?: string): Promise<UserPageDto> {
+    const { data } = await api.get<UserPageDto>(`/user/page/${page}`, { params: { q } })
     return data
   },
 
@@ -25,7 +25,7 @@ export const userApi = {
     return data
   },
 
-  async update(id: number, dto: Partial<CreateUserDto>): Promise<UserDto> {
+  async update(id: number, dto: Partial<CreateUserDto> & { phone?: string | null }): Promise<UserDto> {
     const { data } = await api.put<UserDto>(`/user/${id}`, dto)
     return data
   },

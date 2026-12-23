@@ -1,6 +1,7 @@
 // npm run e2e:local: runs the end-to-end tests without Docker (for developers and agents).
 // It starts a throw-away PostgreSQL, builds and starts the back, builds the front and serves it
 // with a small proxy (the job of nginx), runs Playwright, then stops everything.
+// E2E_PARITY=false npm run e2e:local builds the stack with the parity flag off (the MVP as delivered).
 // Needs: PostgreSQL 16+ binaries (initdb, pg_ctl), Node 24 for the back. Never used for a recette.
 import { spawn, spawnSync } from 'node:child_process'
 import { existsSync, mkdtempSync, readdirSync, rmSync, createReadStream, statSync } from 'node:fs'
@@ -11,6 +12,8 @@ import { dirname, extname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
+// The flag of the stack; also read by playwright.config.ts to choose the tests.
+const PARITY = process.env.E2E_PARITY === 'false' ? 'false' : 'true'
 const PG_PORT = '55432'
 const BACK_PORT = '3001'
 const WEB_PORT = '4173'
@@ -131,8 +134,8 @@ try {
     E2E_FAKE_STORAGE_DIR: images,
     SEED_PASSWORD: 'ci-seed-password-12',
     UV_THREADPOOL_SIZE: '8',
-    // Parity routes on, as in the e2e job of ci.yml (parity.e2e.ts).
-    FEATURE_PARITE: 'true',
+    // Parity routes on by default, as in the e2e job of ci.yml (parity.e2e.ts).
+    FEATURE_PARITE: PARITY,
   }
   const back = { cwd: join(root, 'back'), env }
   run('npx', ['prisma', 'generate'], { ...back, stdio: 'ignore' })
@@ -146,7 +149,7 @@ try {
   // 3. Front and Playwright
   const front = {
     cwd: join(root, 'front'),
-    env: { ...process.env, VITE_API_BASE_URL: '/api', VITE_FEATURE_PARITE: 'true' },
+    env: { ...process.env, VITE_API_BASE_URL: '/api', VITE_FEATURE_PARITE: PARITY },
   }
   run('npm', ['run', 'build'], { ...front, stdio: 'ignore' })
   const server = serve(join(front.cwd, 'dist'))
@@ -154,7 +157,7 @@ try {
   const test = spawn('npx', ['playwright', 'test', ...process.argv.slice(2)], {
     cwd: front.cwd,
     stdio: 'inherit',
-    env: { ...process.env, E2E_BASE_URL: `http://localhost:${WEB_PORT}` },
+    env: { ...process.env, E2E_BASE_URL: `http://localhost:${WEB_PORT}`, E2E_PARITY: PARITY },
   })
   const status = await new Promise((done) => test.on('exit', (c) => done(c ?? 1)))
   server.close()

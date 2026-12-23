@@ -211,6 +211,34 @@ describe('NetworkController (HTTP)', () => {
       );
     });
 
+    it('cleans the description (ADR 0008) and counts its length after the cleaning', async () => {
+      await http()
+        .put('/network/3')
+        .field('name', 'Réseau')
+        .field('description', '<h2>Titre</h2><script>x</script><p>Texte</p>')
+        .expect(200);
+      expect(service.update).toHaveBeenCalledWith(
+        undefined,
+        3,
+        { name: 'Réseau', description: '<h2>Titre</h2><p>Texte</p>' },
+        undefined,
+      );
+
+      service.update.mockClear();
+      // 2 001 characters before the cleaning are fine for a rich text, 20 001 after it are not.
+      await http()
+        .put('/network/3')
+        .field('name', 'Réseau')
+        .field('description', `<p>${'x'.repeat(2_001)}</p>`)
+        .expect(200);
+      await http()
+        .put('/network/3')
+        .field('name', 'Réseau')
+        .field('description', `<p>${'x'.repeat(20_001)}</p>`)
+        .expect(400);
+      expect(service.update).toHaveBeenCalledTimes(1);
+    });
+
     it('turns the multipart text of the new fields into typed values', async () => {
       await http()
         .put('/network/3')

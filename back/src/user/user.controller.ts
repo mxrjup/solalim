@@ -7,6 +7,7 @@ import {
   Param,
   Post,
   Put,
+  Query,
 } from '@nestjs/common';
 import type { AuthUser } from '../auth/auth.types';
 import { CurrentUser } from '../auth/current-user.decorator';
@@ -15,6 +16,7 @@ import { MAX_INT, PositiveIntPipe } from '../common/positive-int.pipe';
 import { PAGE_SIZE } from '../network/network.service';
 import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
+import { UserListQueryDto } from './dto/user-list-query.dto';
 import type { CreatedUserDto, UserDto, UserPageDto } from './dto/user.dto';
 import { UserService } from './user.service';
 
@@ -28,8 +30,9 @@ export class UserController {
     @CurrentUser() caller: AuthUser,
     @Param('page', new PositiveIntPipe(Math.floor(MAX_INT / PAGE_SIZE)))
     page: number,
+    @Query() query: UserListQueryDto,
   ): Promise<UserPageDto> {
-    return this.users.list(caller, page);
+    return this.users.list(caller, page, query.q);
   }
 
   @Get(':id')
