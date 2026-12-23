@@ -4,6 +4,7 @@ import { createPinia, setActivePinia } from 'pinia'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import { networkApi } from '../services/network.api'
 import FormNetwork from '../components/FormNetwork.vue'
+import RichTextEditor from '@/modules/form/RichTextEditor.vue'
 import { montpellier, network } from './fixtures'
 import { user } from '@/modules/auth/__tests__/fixtures'
 import { useAuthStore } from '@/modules/auth/store'
@@ -93,6 +94,20 @@ describe('FormNetwork', () => {
     expect(router.currentRoute.value.path).toBe('/network')
   })
 
+  it('sends the long description as the HTML of the rich text editor', async () => {
+    vi.mocked(networkApi.update).mockResolvedValue(network(3))
+    const { wrapper } = await mountForm(user('NATIONAL_ADMIN'), {
+      ...network(3),
+      commune: montpellier,
+    })
+    wrapper.findComponent(RichTextEditor).vm.$emit('update:modelValue', '<p>Nos <em>paniers</em></p>')
+    await wrapper.find('form').trigger('submit')
+    await flushPromises()
+    expect(sent(vi.mocked(networkApi.update).mock.calls[0]![1]).description).toBe(
+      '<p>Nos <em>paniers</em></p>',
+    )
+  })
+
   it('refuses a creation without commune', async () => {
     const { wrapper } = await mountForm(user('NATIONAL_ADMIN'))
     await wrapper.find('form').trigger('submit')
@@ -141,7 +156,7 @@ describe('FormNetwork', () => {
     const positionField = (wrapper: Awaited<ReturnType<typeof mountForm>>['wrapper']) =>
       wrapper
         .findAll('.form-element')
-        .find((e) => e.find('label').text().startsWith('Position'))!
+        .find((e) => e.find('label').exists() && e.find('label').text().startsWith('Position'))!
         .find('input')
     const typePosition = async (
       wrapper: Awaited<ReturnType<typeof mountForm>>['wrapper'],
@@ -186,6 +201,14 @@ describe('FormNetwork', () => {
       await typePosition(third.wrapper, '')
       expect(updated()).toMatchObject({ resetPosition: 'true' })
       expect(updated()).not.toHaveProperty('latitude')
+    })
+
+    it('asks for the centre of the commune when the field stays empty on a network without position', async () => {
+      vi.mocked(networkApi.update).mockResolvedValue(network(3))
+      const { wrapper } = await mountForm(user('NATIONAL_ADMIN'), shown(null))
+      await wrapper.find('form').trigger('submit')
+      await flushPromises()
+      expect(updated()).toMatchObject({ resetPosition: 'true' })
     })
 
     it('refuses a position that is neither, and sends nothing', async () => {

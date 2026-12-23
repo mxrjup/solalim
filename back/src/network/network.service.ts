@@ -24,7 +24,7 @@ import {
 export const PAGE_SIZE = 10;
 
 /** Lower case, no accents: "Hérault" and "herault" are the same word (T5). */
-const fold = (text: string) =>
+export const fold = (text: string) =>
   text
     .normalize('NFD')
     .replace(/\p{M}/gu, '')
@@ -306,15 +306,16 @@ export class NetworkService {
     currentCommuneId: number | null,
   ): Promise<{ latitude?: number | null; longitude?: number | null }> {
     const ways = [
-      dto.plusCode !== undefined,
-      dto.latitude !== undefined,
+      dto.plusCode != null,
+      dto.latitude != null,
       dto.resetPosition === true,
     ].filter(Boolean);
     if (ways.length > 1)
       throw new BadRequestException([
         'give a plusCode, or a latitude with a longitude, or resetPosition: only one',
       ]);
-    if (dto.plusCode !== undefined) {
+    // `!= null`: a JSON body can carry null, which @IsOptional lets through.
+    if (dto.plusCode != null) {
       const point = decodePlusCode(dto.plusCode);
       if (!point)
         throw new BadRequestException([
@@ -322,7 +323,7 @@ export class NetworkService {
         ]);
       return point;
     }
-    if (dto.latitude !== undefined)
+    if (dto.latitude != null)
       return { latitude: dto.latitude, longitude: dto.longitude };
     if (dto.resetPosition) {
       const centre =

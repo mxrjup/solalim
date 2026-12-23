@@ -6,9 +6,9 @@ But : mettre une version de Solalim sur le serveur de recette et vérifier qu'el
 
 - [ ] Le serveur a Docker et Docker Compose v2 (`docker compose version`).
 - [ ] Le nom de domaine pointe vers le serveur.
-- [ ] HTTPS marche devant nginx (`installation.md`, section 2).
+- [ ] HTTPS marche devant nginx (`installation.md`, section 2), et `TRUSTED_PROXY` dans `.env` vaut l'adresse du proxy vue par nginx.
 - [ ] Le dépôt est cloné sur le serveur.
-- [ ] `.env` est rempli à partir de `.env.example` (`installation.md`, section 3). `APP_ORIGIN` vaut l'adresse exacte, en `https`. `COOKIE_SECURE=true` (la ligne est en commentaire dans le modèle : l'activer). `FEATURE_PARITE=false` et `VITE_FEATURE_PARITE=false` avant la version 1.0.0. `SEED_PASSWORD` est absent.
+- [ ] `.env` est rempli à partir de `.env.example` (`installation.md`, section 3). `APP_ORIGIN` vaut l'adresse exacte, en `https`. `COOKIE_SECURE` n'est pas à changer : `docker-compose.yml` ne le transmet pas, et la valeur par défaut est déjà bonne en production (cookie `Secure` avec préfixe `__Host-`). Le back refuse `COOKIE_SECURE=false` en production. `FEATURE_PARITE=false` et `VITE_FEATURE_PARITE=false` avant la version 1.0.0. `SEED_PASSWORD` est absent.
 - [ ] Les mots de passe de `.env` sont longs et uniques. `.env` n'est lisible que par son propriétaire (`chmod 600 .env`).
 - [ ] La sauvegarde de nuit est planifiée (`make backup` dans `cron`) et `backups/` est copié hors du serveur.
 
@@ -50,6 +50,8 @@ En ligne de commande :
 - [ ] `docker compose ps` : tous les services sont `healthy` ou `running`.
 - [ ] `docker compose logs solalim-back --since 10m` : aucune erreur.
 - [ ] `curl -sI https://<adresse>/` : en-têtes de sécurité présents, `index.html` en `no-cache`.
+- [ ] Le port `HTTP_PORT` est fermé de l'extérieur : `curl -m 5 http://<adresse publique, IPv4 puis IPv6>:<HTTP_PORT>/` échoue depuis un autre réseau (seul le proxy y accède).
+- [ ] Adresse des visiteurs (seulement avec un proxy devant nginx, `TRUSTED_PROXY` rempli) : depuis deux réseaux différents (par exemple un téléphone en 4G et le poste), 6 mauvais mots de passe avec un même e-mail depuis le premier réseau donnent 429, et une connexion depuis le second reste possible.
 
 ## 4. Après la vérification
 

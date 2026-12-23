@@ -3,6 +3,7 @@
   import { useRouter } from 'vue-router'
   import BaseForm from '@/modules/form/BaseForm.vue'
   import ElementForm from '@/modules/form/ElementForm.vue'
+  import RichTextEditor from '@/modules/form/RichTextEditor.vue'
   import { useAuthStore } from '@/modules/auth/store'
   import { can } from '@/modules/auth/permissions'
   import { readPosition } from '@/modules/producer/position'
@@ -41,7 +42,7 @@
   async function save() {
     if (!props.network && !commune.value)
       throw new Error('Commune : champ obligatoire. Choisissez-la dans la liste.')
-    // Sent only when it changed. Cleared: back to the centre of the commune.
+    // A typed position is sent only when it changed.
     const changed = position.value !== positionOf(props.network)
     const place = changed ? readPosition(position.value) : undefined
     if (changed && !place)
@@ -58,11 +59,12 @@
     if (commune.value && commune.value.code !== props.network?.commune?.code)
       data.append('communeCode', commune.value.code)
     if (place && 'plusCode' in place) data.append('plusCode', place.plusCode)
-    else if (place && place.latitude === null) data.append('resetPosition', 'true')
-    else if (place) {
+    else if (place && place.latitude !== null) {
       data.append('latitude', String(place.latitude))
       data.append('longitude', String(place.longitude))
     }
+    // An empty field on a saved network: the centre of the commune, also when the network has no position yet (#384).
+    else if (props.network && !position.value.trim()) data.append('resetPosition', 'true')
     if (file.value) data.append('file', file.value)
 
     if (props.network) await store.updateNetwork(props.network.id, data)
@@ -101,7 +103,7 @@
         title="Description courte (300 caractères au plus)"
         v-model="form.shortDescription"
       />
-      <ElementForm title="Description" v-model="form.description" />
+      <RichTextEditor v-model="form.description" title="Description" />
       <ElementForm
         v-model="position"
         title="Position (facultatif, code Plus 8FW4V75V+8Q ou GPS 43.6119, 3.8772 ; vide : centre de la commune)"

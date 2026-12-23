@@ -687,6 +687,20 @@ describe('NetworkService', () => {
       });
     });
 
+    it('treats a null Plus Code or latitude (JSON body) as not given, not as a crash', async () => {
+      const { service, network } = setup();
+      network.findFirst.mockResolvedValue(row);
+      network.update.mockResolvedValue(row);
+
+      await service.update(user, 1, {
+        name: row.name,
+        plusCode: null as unknown as string,
+        latitude: null as unknown as number,
+      });
+
+      expect(lastData(network)).not.toHaveProperty('latitude');
+    });
+
     it('answers 400 for a bad Plus Code or two ways at once, before any upload', async () => {
       const { service, network, minio } = setup();
       network.findFirst.mockResolvedValue(row);
