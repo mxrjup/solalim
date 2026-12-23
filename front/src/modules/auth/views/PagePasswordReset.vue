@@ -26,6 +26,8 @@
       token = new URLSearchParams(hash.slice(1)).get('token') ?? ''
       isUsable.value = token.length === 43
       isDone.value = false
+      // A broken link: the message has the focus as soon as the page shows it (RGAA 7.5).
+      if (!isUsable.value) void show(isUsable, false)
       // The token leaves the address bar and the history. Not history.replaceState: the router would write it back.
       void router.replace(route.path)
     },

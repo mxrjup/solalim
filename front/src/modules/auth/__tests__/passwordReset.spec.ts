@@ -90,7 +90,10 @@ describe('forgotten password (V6)', () => {
     async (hash) => {
       const { wrapper } = await open(`/password/reset${hash}`, PagePasswordReset)
       expect(wrapper.find('form').exists()).toBe(false)
-      expect(wrapper.text()).toContain('Ce lien ne marche pas')
+      await flushPromises()
+      const status = wrapper.find('[role=status]')
+      expect(status.text()).toContain('Ce lien ne marche pas')
+      expect(document.activeElement).toBe(status.element)
     },
   )
 })

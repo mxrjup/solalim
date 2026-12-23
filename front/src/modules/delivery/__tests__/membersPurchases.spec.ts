@@ -167,6 +167,20 @@ describe('PageMembersPurchases', () => {
     expect(wrapper.find('form').exists()).toBe(false)
   })
 
+  it('ignores « Modifier » of the open member during a save', async () => {
+    const wrapper = await open()
+    await wrapper.find('#modifier-7').trigger('click')
+    await flushPromises()
+    vi.mocked(purchaseApi.saveFor).mockReturnValue(new Promise(() => {}))
+    await wrapper.find('#quantite-1').setValue('4')
+    await wrapper.find('form').trigger('submit')
+    const button = wrapper.find('#modifier-7')
+    ;(button.element as HTMLElement).focus()
+    await button.trigger('click')
+    await flushPromises()
+    expect(document.activeElement?.id).toBe('modifier-7')
+  })
+
   it('stays right when the table cannot be read again', async () => {
     const wrapper = await open()
     await wrapper.find('#modifier-7').trigger('click')
