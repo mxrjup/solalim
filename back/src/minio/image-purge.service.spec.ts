@@ -100,8 +100,21 @@ describe('ImagePurgeService', () => {
     expect(minio.remove).not.toHaveBeenCalled();
   });
 
-  it('refuses a small bucket when the database is a fresh seed (it cites keys the bucket does not hold)', async () => {
-    // The seed cites seed-placeholder.png, product.png and profile.png; the bucket holds 3 real images.
+  it('refuses a small bucket when the database is a fresh seed (it cites only its own image, which it uploads)', async () => {
+    prisma.product.findMany.mockResolvedValue([]);
+    prisma.producerProfile.findMany.mockResolvedValue([]);
+    const old = ago(MIN_AGE_MS * 10);
+    minio.list.mockResolvedValue(
+      ['seed-placeholder.png', 'a.png', 'b.png', 'c.png'].map((key) => ({
+        key,
+        lastModified: old,
+      })),
+    );
+    expect(await service.purge(NOW)).toBe(0);
+    expect(minio.remove).not.toHaveBeenCalled();
+  });
+
+  it('refuses a database whose cited keys are missing from the bucket', async () => {
     const old = ago(MIN_AGE_MS * 10);
     minio.list.mockResolvedValue(
       ['a.png', 'b.png', 'c.png'].map((key) => ({ key, lastModified: old })),

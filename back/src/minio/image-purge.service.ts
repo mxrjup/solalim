@@ -18,6 +18,8 @@ const FIRST_RUN_MS = 10 * 60 * 1000;
  * A real backlog is cleared over several days.
  */
 export const MAX_PER_RUN = 5;
+/** `PLACEHOLDER_KEY` of `seed/seed.ts` (the seed is not imported here: it loads the MinIO client). */
+const SEED_IMAGE_KEY = 'seed-placeholder.png';
 
 /**
  * Removes the images that no network, product or producer profile cites (ADR 0008, section 11).
@@ -85,21 +87,24 @@ export class ImagePurgeService implements OnModuleInit, OnModuleDestroy {
       // The database is read first: an object uploaded after this read is younger than 24 h.
       const cited = await this.cited();
       const objects = await this.minio.list();
-      // The database must match the bucket: a wrong DATABASE_URL, a reset or a fresh seed cites keys the
-      // bucket does not hold (or cites nothing). If under half of the cited keys exist there, nothing is removed.
-      const keys = new Set(objects.map((object) => object.key));
-      const present = [...cited].filter((key) => keys.has(key)).length;
-      if (objects.length && (cited.size === 0 || present * 2 < cited.size)) {
-        this.logger.error(
-          `Only ${present} of the ${cited.size} cited images exist in the bucket: purge refused, check the database and the bucket`,
-        );
-        return 0;
-      }
       const orphans = objects.filter(
         (object) =>
           !cited.has(object.key) &&
           now.getTime() - object.lastModified.getTime() >= MIN_AGE_MS,
       );
+      if (!orphans.length) return 0;
+      // The database must match the bucket: a wrong DATABASE_URL, a reset or a fresh seed cites keys the
+      // bucket does not hold (or cites nothing). If under half of the cited keys exist there, nothing is removed.
+      // The seed cites its own image and uploads it itself: it proves nothing about the database.
+      const real = [...cited].filter((key) => key !== SEED_IMAGE_KEY);
+      const keys = new Set(objects.map((object) => object.key));
+      const present = real.filter((key) => keys.has(key)).length;
+      if (!real.length || present * 2 < real.length) {
+        this.logger.error(
+          `Only ${present} of the ${real.length} cited images exist in the bucket: purge refused, check the database and the bucket`,
+        );
+        return 0;
+      }
       const old = orphans.slice(0, MAX_PER_RUN);
       if (orphans.length > old.length)
         this.logger.warn(
