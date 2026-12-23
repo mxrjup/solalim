@@ -90,6 +90,7 @@
   },
   "overrides": {
     "effect": "^3.22.6",
+    "mysql2": "^3.25.0",
     "decode-uri-component": "^0.5.1",
     "minimatch": "^11.0.12",
     "glob": "^15.0.3"
