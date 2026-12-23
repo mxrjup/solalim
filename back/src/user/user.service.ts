@@ -14,6 +14,7 @@ import {
 } from '../auth/temporary-password';
 import { coded } from '../common/coded-error';
 import { fold, PAGE_SIZE } from '../network/network.service';
+import { ImagePurgeService } from '../minio/image-purge.service';
 import { PrismaService } from '../prisma/prisma.service';
 import type { CreateUserDto } from './dto/create-user.dto';
 import type { UpdateUserDto } from './dto/update-user.dto';
@@ -54,6 +55,7 @@ export class UserService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly permissions: PermissionService,
+    private readonly images: ImagePurgeService,
   ) {}
 
   /** `q`: every word must appear in the first name, last name or e-mail. */
@@ -430,6 +432,10 @@ export class UserService {
     this.permissions.assertNational(caller);
     const target = await this.managed(caller, id);
     if (target.id === caller.id) throw selfAction('You cannot delete yourself');
+    const profile = await this.prisma.producerProfile.findUnique({
+      where: { userId: id },
+      select: { imageKey: true },
+    });
     await this.prisma
       .$transaction(async (tx) => {
         await this.assertNotLastNational(tx, target);
@@ -441,6 +447,8 @@ export class UserService {
         await this.log(tx, 'USER_DELETED', caller, id);
       })
       .catch(notFoundIfGone);
+    // The profile went with the account: its image goes too, if nothing else cites it (RGPD).
+    await this.images.removeIfOrphan(profile?.imageKey);
   }
 
   /** The account in the perimeter of the caller, or 404. */

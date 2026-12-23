@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { mkdir, rm, writeFile } from 'node:fs/promises';
+import { mkdir, readdir, rm, stat, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { Injectable, OnModuleInit } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
@@ -78,6 +78,27 @@ export class MinioService implements OnModuleInit {
   async remove(key: string): Promise<void> {
     if (this.fakeDir) return rm(this.path(key), { force: true });
     await this.client.removeObject(this.bucket, key);
+  }
+
+  /** Every object of the bucket with its date (used by the purge of orphan images). */
+  async list(): Promise<{ key: string; lastModified: Date }[]> {
+    if (this.fakeDir) {
+      const names = await readdir(this.path('')).catch(() => []);
+      return Promise.all(
+        names.map(async (key) => ({
+          key,
+          lastModified: (await stat(this.path(key))).mtime,
+        })),
+      );
+    }
+    const found: { key: string; lastModified: Date }[] = [];
+    const stream: AsyncIterable<{ name?: string; lastModified?: Date }> =
+      this.client.listObjectsV2(this.bucket, '', true);
+    for await (const item of stream) {
+      if (item.name && item.lastModified)
+        found.push({ key: item.name, lastModified: item.lastModified });
+    }
+    return found;
   }
 
   publicUrl(key: string): string {

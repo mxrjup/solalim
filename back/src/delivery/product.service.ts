@@ -386,7 +386,7 @@ export class ProductService {
       await this.removeImage(imageKey);
       throw error;
     }
-    // shortcut: two uploads at once read the same old key; one new object can stay orphan (a purge job comes later).
+    // Two uploads at once read the same old key; one new object can stay orphan (the daily purge removes it after 24 h, ImagePurgeService).
     if (old) await this.removeImage(old);
     return dto;
   }
@@ -489,7 +489,7 @@ export class ProductService {
 
   /** Removes the object unless another product or a network still points at it (copies share a key, ADR 0008, section 3). */
   private async removeImage(key: string) {
-    // shortcut: a cleanup that fails leaves an orphan object, not an error for the caller (the write is done); a purge job comes later.
+    // A cleanup that fails leaves an orphan object, not an error for the caller (the write is done); the daily purge removes it (ImagePurgeService).
     try {
       const [products, networks, profiles] = await Promise.all([
         this.prisma.product.count({ where: { imageKey: key } }),
