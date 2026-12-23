@@ -91,10 +91,22 @@ export class ProducerService {
     await this.assertCanEdit(user, id);
     const position = this.position(dto);
     const data = { description: dto.description, ...position };
+    const before = await this.prisma.producerProfile.findUnique({
+      where: { userId: id },
+      select: { description: true, latitude: true, longitude: true },
+    });
+    // What really changes, not what the form sends: the page always sends the text.
     const changed = [
-      ...(dto.description !== undefined ? ['description'] : []),
+      ...(dto.description !== undefined &&
+      dto.description !== (before?.description ?? '')
+        ? ['description']
+        : []),
       // `position` holds undefined values when the request says nothing about it.
-      ...(position.latitude !== undefined ? ['position'] : []),
+      ...(position.latitude !== undefined &&
+      (position.latitude !== (before?.latitude ?? null) ||
+        position.longitude !== (before?.longitude ?? null))
+        ? ['position']
+        : []),
     ];
     await this.prisma.$transaction(async (tx) => {
       await tx.producerProfile.upsert({

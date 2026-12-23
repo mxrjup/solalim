@@ -183,7 +183,7 @@ export class PurchaseService {
 
   /**
    * T3: one line in the action log for each download (a file holds names of people): who, which delivery
-   * (or network), which file. No name in `details`.
+   * (or network), which file. No name in `details`. In a support session the author is the admin, not the member (ADR 0005, section 9).
    */
   async logExport(
     user: AuthUser,
@@ -193,7 +193,7 @@ export class PurchaseService {
     await this.prisma.journalEntry.create({
       data: {
         action: 'EXPORT_DOWNLOADED',
-        authorId: user.id,
+        authorId: user.impersonatedBy?.id ?? user.id,
         targetType: target.type,
         targetId: target.id,
         details: { file },

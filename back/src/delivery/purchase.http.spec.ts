@@ -88,7 +88,12 @@ describe('Purchase routes (HTTP, real guards)', () => {
               const req = context.switchToHttp().getRequest();
               const role = req.headers['x-role'] as AuthUser['globalRole'];
               if (!role) return false;
-              req.user = { id: 7, globalRole: role } as AuthUser;
+              const admin = req.headers['x-impersonated-by'];
+              req.user = {
+                id: 7,
+                globalRole: role,
+                ...(admin ? { impersonatedBy: { id: Number(admin) } } : {}),
+              } as AuthUser;
               return true;
             },
           },
@@ -898,6 +903,22 @@ describe('Purchase routes (HTTP, real guards)', () => {
           targetId: 2,
           details: { file: 'crosstab.pdf' },
         },
+      });
+    });
+
+    it('logs the admin, not the member, for a download in a support session', async () => {
+      prisma.delivery.findMany.mockResolvedValue([]);
+      prisma.delivery.count.mockResolvedValue(0);
+      await request(app.getHttpServer())
+        .get('/network/2/crosstab/pdf')
+        .set('x-role', 'NONE')
+        .set('x-impersonated-by', '3')
+        .expect(200);
+      expect(prisma.journalEntry.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({
+          action: 'EXPORT_DOWNLOADED',
+          authorId: 3,
+        }) as unknown,
       });
     });
 

@@ -314,6 +314,11 @@ describe('Producer routes (HTTP, real guards)', () => {
     });
 
     it('logs the text and the position of one write, and nothing for an empty write', async () => {
+      prisma.producerProfile.findUnique.mockResolvedValue({
+        description: 'Old',
+        latitude: 43.6,
+        longitude: 3.87,
+      });
       await put({ description: 'Bio', plusCode: null }, 9, 'NONE', 9).expect(
         200,
       );
@@ -324,6 +329,39 @@ describe('Producer routes (HTTP, real guards)', () => {
       });
       prisma.journalEntry.create.mockClear();
       await put({}, 9, 'NONE', 9).expect(200);
+      expect(prisma.journalEntry.create).not.toHaveBeenCalled();
+    });
+
+    it('logs what changes, not what the form sends', async () => {
+      prisma.producerProfile.findUnique.mockResolvedValue({
+        description: 'Same',
+        latitude: 43.6,
+        longitude: 3.87,
+      });
+      // The page always sends the text: only the position moves.
+      await put(
+        { description: 'Same', latitude: 44, longitude: 3.87 },
+        9,
+        'NONE',
+        9,
+      ).expect(200);
+      expect(prisma.journalEntry.create).toHaveBeenLastCalledWith({
+        data: expect.objectContaining({
+          details: { changed: ['position'] },
+        }) as unknown,
+      });
+      prisma.journalEntry.create.mockClear();
+      // The same text and the same position: no line.
+      await put(
+        { description: 'Same', latitude: 43.6, longitude: 3.87 },
+        9,
+        'NONE',
+        9,
+      ).expect(200);
+      expect(prisma.journalEntry.create).not.toHaveBeenCalled();
+      // A producer without a profile yet: an empty text is no change.
+      prisma.producerProfile.findUnique.mockResolvedValue(null);
+      await put({ description: '' }, 9, 'NONE', 9).expect(200);
       expect(prisma.journalEntry.create).not.toHaveBeenCalled();
     });
 
