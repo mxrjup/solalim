@@ -13,6 +13,13 @@
       h('p', { role: 'alert' }, "Vos réseaux n'ont pas pu être chargés. Rechargez la page."),
   })
 
+  // Visitors also see the networks they can join (V1). Its own chunk too.
+  const VisitorNetworks = defineAsyncComponent({
+    loader: () => import('@/modules/network/components/VisitorNetworks.vue'),
+    errorComponent: () =>
+      h('p', { role: 'alert' }, "Les réseaux n'ont pas pu être chargés. Rechargez la page."),
+  })
+
   // Home text edited by a national admin (V1). Without one, or when the API fails: the text below.
   const text = ref<PageDto | null>(null)
   const isReady = ref(!parityEnabled)
@@ -63,6 +70,7 @@
       height="605"
     />
   </div>
+  <VisitorNetworks v-if="parityEnabled && !auth.user" />
 </template>
 
 <style scoped>

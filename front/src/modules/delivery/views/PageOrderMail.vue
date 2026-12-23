@@ -26,6 +26,7 @@
   /** What was sent; the page then shows it instead of the form. */
   const sent = ref<{ subject: string; body: string; count: number } | null>(null)
   const failure = ref('')
+  const buyersError = ref('')
   const title = ref<HTMLElement>()
   const result = ref<HTMLElement>()
 
@@ -59,7 +60,8 @@
   }
 
   async function send() {
-    if (!form.userIds.length) throw new Error('Acheteurs : cochez au moins une personne.')
+    buyersError.value = form.userIds.length ? '' : 'Acheteurs : cochez au moins une personne.'
+    if (buyersError.value) throw new Error(buyersError.value)
     const { subject, body, userIds } = form
     try {
       const answer = await orderMailApi.send(id, { subject, body, userIds })
@@ -119,8 +121,10 @@
         :submit-label="`Envoyer à ${count(form.userIds.length)}`"
         :action="send"
       >
-        <fieldset>
+        <!-- The error is linked to the group (RGAA 11.10). -->
+        <fieldset :aria-describedby="buyersError ? 'acheteurs-erreur' : undefined">
           <legend>Acheteurs</legend>
+          <p v-if="buyersError" id="acheteurs-erreur" class="error">{{ buyersError }}</p>
           <div class="actions">
             <CustomButton variant="white" @click="checkAll(true)">Tout cocher</CustomButton>
             <CustomButton variant="white" @click="checkAll(false)">Tout décocher</CustomButton>

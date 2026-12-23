@@ -9,11 +9,11 @@
     <h2>Évaluation</h2>
     <dl>
       <dt>Date</dt>
-      <dd>19 décembre 2026</dd>
+      <dd>23 décembre 2026</dd>
       <dt>Pages évaluées</dt>
       <dd>Accueil, Réseaux, Fiche réseau, Carte, Connexion, Aide, Comptes</dd>
       <dt>Score NumÉcoDiag</dt>
-      <dd>59 % des critères applicables (ancienne application : 32 %)</dd>
+      <dd>60 % des critères applicables (ancienne application : 32 %)</dd>
       <dt>Prochaine évaluation</dt>
       <dd>Février 2027</dd>
     </dl>

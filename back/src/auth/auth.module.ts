@@ -8,6 +8,7 @@ import { THROTTLE_OPTIONS } from './login-throttler.guard';
 import { noStore } from './no-store.middleware';
 import { OriginGuard } from './origin.guard';
 import { PermissionService } from './permission.service';
+import { PublicThrottlerGuard } from './public-throttler.guard';
 import { SessionGuard } from './session.guard';
 import { WriteRightsGuard } from './write-rights.guard';
 
@@ -17,7 +18,8 @@ import { WriteRightsGuard } from './write-rights.guard';
   providers: [
     AuthService,
     PermissionService,
-    // Order matters: origin, then session, then the write rights (ADR 0005, sections 1 and 7).
+    // Order matters: the limit of the public reads (before any query), then origin, session and the write rights (ADR 0005, sections 1 and 7).
+    { provide: APP_GUARD, useClass: PublicThrottlerGuard },
     { provide: APP_GUARD, useClass: OriginGuard },
     { provide: APP_GUARD, useClass: SessionGuard },
     { provide: APP_GUARD, useClass: WriteRightsGuard },

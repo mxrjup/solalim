@@ -116,6 +116,7 @@
   }
 
   async function open(userId: number) {
+    if (isWriting) return
     status.value = ''
     editedId.value = userId
     await nextTick()

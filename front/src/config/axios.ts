@@ -109,6 +109,10 @@ const RULES: [RegExp, (f: string, n: string) => string][] = [
     /^No chosen buyer has an active account$/,
     () => 'Les comptes des acheteurs choisis sont désactivés. Choisissez une autre personne.',
   ],
+  [
+    /^userIds must be 1 to \d+ buyers/,
+    () => 'La liste des acheteurs a changé. Copiez votre texte, puis rechargez la page.',
+  ],
   // Messages (ADR 0008): an emoji can count for more than one character in the database.
   [
     /^title or text is too long once stored$/,

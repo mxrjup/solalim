@@ -43,16 +43,16 @@ On propose ces pages, celles qu'un visiteur ou un gestionnaire utilise dans le M
 | 11.1 | Chaque champ a une étiquette | formulaires | conforme (axe, `ElementForm`) |
 | 11.10 | Le contrôle de saisie est utilisé de manière pertinente (champs obligatoires, format attendu, erreur liée au champ) | formulaires | en partie corrigé dans le code (`ElementForm` : `aria-invalid`, `aria-describedby` ; erreurs reliées au champ par `fieldErrors.ts`). L'audit du 18 décembre le donnait encore ouvert : à confirmer dans #146 et #145 |
 | 11.11 | Une aide aide à corriger l'erreur | formulaires | conforme pour le formulaire de réseau (revue `accessibility-tester`, 22 décembre) ; **à contrôler par un humain** pour les autres formulaires |
-| 12.6 | Les zones de regroupement de contenus présentes dans plusieurs pages (en-tête, navigation, contenu, pied de page) peuvent être atteintes ou évitées | toutes | repères nommés conformes (`nav` « Menu principal » et « Pied de page ») ; l'évitement dépend du lien d'évitement (12.7) |
-| 12.7 | Un lien d'évitement mène au contenu | toutes | **à corriger** : aucun lien « Aller au contenu » dans `App.vue` (issue ouverte pour l'agent W) |
+| 12.6 | Les zones de regroupement de contenus présentes dans plusieurs pages (en-tête, navigation, contenu, pied de page) peuvent être atteintes ou évitées | toutes | repères nommés conformes (`nav` « Menu principal » et « Pied de page ») ; lien d'évitement : voir 12.7 |
+| 12.7 | Un lien d'évitement mène au contenu | toutes | conforme (#420, test e2e : Tab, Entrée, focus dans le contenu) |
 | 12.8 | L'ordre de tabulation est logique | toutes | **à contrôler par un humain** |
 | 12.9 | Pas de piège au clavier | carte | **à contrôler par un humain** (carte Leaflet) |
 
-Pour l'état « conforme » : les 10 pages de la liste de `audit-rgaa.md` n'ont aucune violation axe au 18 décembre. La carte et la création de compte n'y étaient pas encore ; elles sont à ajouter à ce contrôle.
+Pour l'état « conforme » : les 10 pages de la liste de `audit-rgaa.md` n'ont aucune violation axe au 18 décembre. Depuis, la CI contrôle ces pages à chaque PR, plus la carte et la création de compte.
 
 ## 3. RGESN 2024 : les critères proposés
 
-Les numéros sont ceux de la grille de `docs/qualite/eco-conception.md` (RGESN 2024). Score actuel : 59 % (37 critères conformes sur 63), contre 32 % pour l'application actuelle au début du PFE 2025.
+Les numéros sont ceux de la grille de `docs/qualite/eco-conception.md` (RGESN 2024). Score actuel : 60 % (38 critères conformes sur 63), contre 32 % pour l'application actuelle au début du PFE 2025.
 
 | Critère | Ce que le critère demande | État |
 |---|---|---|
@@ -64,7 +64,7 @@ Les numéros sont ceux de la grille de `docs/qualite/eco-conception.md` (RGESN 2
 | 4.5 | L'utilisateur décide d'activer un service tiers | conforme (bouton « Afficher la carte ») |
 | 5.1, 5.2 | Format et compression des images | **à corriger** : les images envoyées pour un réseau sont gardées telles quelles (prévu dans l'ADR 0008) |
 | 6.1, 6.2 | Poids et nombre de requêtes maximum par écran | conforme (250 Ko, 30 requêtes, contrôlé en CI) |
-| 7.3, 7.4 | Durée de conservation des données, suppression après expiration | conforme en code (le journal garde 12 mois et se purge chaque jour ; sessions 8 h et 7 jours) ; **la grille de `eco-conception.md` n'est pas encore mise à jour** (elle dit « jamais purgé ») : à corriger |
+| 7.3, 7.4 | Durée de conservation des données, suppression après expiration | 7.4 conforme (journal purgé chaque jour après 12 mois, sessions 8 h et 7 jours) ; 7.3 **à compléter par le CIVAM** : durée des comptes inactifs et des sauvegardes (#409) |
 | 8.x | Hébergement | **à décider** avec le choix de l'hébergement (#134) |
 
 ## 4. Le jeu d'essai, pour relecture par Sabine

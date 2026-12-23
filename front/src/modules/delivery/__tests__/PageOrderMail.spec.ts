@@ -68,6 +68,13 @@ describe('PageOrderMail', () => {
     await flushPromises()
     expect(wrapper.find('[role=alert]').text()).toBe('Acheteurs : cochez au moins une personne.')
     expect(orderMailApi.send).not.toHaveBeenCalled()
+    const group = wrapper.find('fieldset')
+    expect(wrapper.find(`#${group.attributes('aria-describedby')}`).text()).toContain('cochez')
+    vi.mocked(orderMailApi.send).mockRejectedValue(axiosError(500))
+    await wrapper.find('#acheteur-7').setValue(true)
+    await wrapper.find('form').trigger('submit')
+    await flushPromises()
+    expect(group.attributes('aria-describedby')).toBeUndefined()
   })
 
   it.each([
@@ -84,6 +91,17 @@ describe('PageOrderMail', () => {
     await flushPromises()
     expect(wrapper.find('[role=alert]').text()).toContain(text)
     expect(wrapper.find('textarea').element.value).toBe(preview.body)
+  })
+
+  it.each([
+    ['No chosen buyer has an active account', 'désactivés'],
+    ['userIds must be 1 to 1000 buyers with a purchase in this delivery', 'rechargez la page'],
+  ])('explains « %s »', async (message, text) => {
+    vi.mocked(orderMailApi.send).mockRejectedValue(axiosError(400, [message]))
+    const wrapper = await open()
+    await wrapper.find('form').trigger('submit')
+    await flushPromises()
+    expect(wrapper.find('[role=alert]').text()).toContain(text)
   })
 
   it('has no form for an order not frozen or without purchase', async () => {

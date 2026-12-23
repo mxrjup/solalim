@@ -10,6 +10,7 @@ import { WriteRightsGuard } from '../auth/write-rights.guard';
 import { Prisma } from '../../generated/prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { noStore } from '../auth/no-store.middleware';
+import { ImagePurgeService } from '../minio/image-purge.service';
 import { UserController } from './user.controller';
 import { UserModule } from './user.module';
 import { UserService } from './user.service';
@@ -80,9 +81,12 @@ describe('User routes (HTTP, real guards)', () => {
       create: jest.fn(),
     },
     session: { deleteMany: jest.fn() },
+    producerProfile: { findUnique: jest.fn() },
     $transaction: jest.fn(),
     $executeRaw: jest.fn(),
   };
+
+  const images = { removeIfOrphan: jest.fn() };
 
   beforeAll(async () => {
     const module = await Test.createTestingModule({
@@ -91,6 +95,7 @@ describe('User routes (HTTP, real guards)', () => {
         UserService,
         PermissionService,
         { provide: PrismaService, useValue: prisma },
+        { provide: ImagePurgeService, useValue: images },
         {
           // Stands for the session guard: no header = no session.
           provide: APP_GUARD,
@@ -965,6 +970,24 @@ describe('User routes (HTTP, real guards)', () => {
         JSON.stringify(prisma.journalEntry.create.mock.calls),
       ).not.toContain(body.temporaryPassword);
       expect(journaled()).toEqual(['USER_PASSWORD_RESET']);
+    });
+
+    it('removes the image of the producer profile of an erased account (RGPD)', async () => {
+      prisma.producerProfile.findUnique.mockResolvedValue({
+        imageKey: 'k.png',
+      });
+      await del('NATIONAL_ADMIN').expect(204);
+      expect(images.removeIfOrphan).toHaveBeenCalledWith('k.png');
+      expect(prisma.user.delete).toHaveBeenCalled();
+    });
+
+    it('does not touch the storage when the erasure fails', async () => {
+      prisma.producerProfile.findUnique.mockResolvedValue({
+        imageKey: 'k.png',
+      });
+      prisma.user.findFirst.mockResolvedValue(null);
+      await del('NATIONAL_ADMIN').expect(404);
+      expect(images.removeIfOrphan).not.toHaveBeenCalled();
     });
 
     it('deletes for good, national admin only, and erases the details of the journal about the account', async () => {

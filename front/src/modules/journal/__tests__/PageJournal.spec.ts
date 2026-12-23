@@ -73,6 +73,45 @@ describe('PageJournal', () => {
     ])
   })
 
+  it('says what was downloaded or written, with a link to the order or to the producer', async () => {
+    vi.mocked(journalApi.latest).mockResolvedValue([
+      entry(3, '2026-12-19T14:30:00Z', {
+        action: 'EXPORT_DOWNLOADED',
+        targetType: 'Delivery',
+        targetId: 5,
+        details: { file: 'summary.xlsx' },
+      }),
+      entry(2, '2026-12-19T14:20:00Z', {
+        action: 'EXPORT_DOWNLOADED',
+        targetType: 'Network',
+        targetId: 2,
+        details: { file: 'crosstab.pdf' },
+      }),
+      entry(1, '2026-12-19T14:10:00Z', {
+        action: 'PRODUCER_PROFILE_UPDATED',
+        targetType: 'User',
+        targetId: 9,
+        details: { changed: ['description', 'position'] },
+      }),
+    ])
+    const wrapper = await mountPage()
+    const items = wrapper.findAll('li').map((li) => li.text().replace(/\s+/g, ' '))
+    expect(items).toEqual([
+      '15:30, Fichier téléchargé : commande n° 5 (récapitulatif Excel). Auteur : Ana Martin.',
+      '15:20, Fichier téléchargé : réseau n° 2 (tableau croisé PDF). Auteur : Ana Martin.',
+      "15:10, Fiche d'un producteur modifiée : producteur n° 9 (texte, position). Auteur : Ana Martin.",
+    ])
+    const links = wrapper.findAll('li a').map((a) => a.attributes('href'))
+    expect(links).toEqual([
+      '/commandes/5',
+      '/comptes/7',
+      '/network/2',
+      '/comptes/7',
+      '/producteurs/9',
+      '/comptes/7',
+    ])
+  })
+
   it('says when the log is empty', async () => {
     vi.mocked(journalApi.latest).mockResolvedValue([])
     const wrapper = await mountPage()

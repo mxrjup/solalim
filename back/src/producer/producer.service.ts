@@ -89,14 +89,32 @@ export class ProducerService {
     dto: ProducerProfileRequestDto,
   ): Promise<ProducerDto> {
     await this.assertCanEdit(user, id);
-    const data = {
-      description: dto.description,
-      ...this.position(dto),
-    };
-    await this.prisma.producerProfile.upsert({
+    const position = this.position(dto);
+    const data = { description: dto.description, ...position };
+    const before = await this.prisma.producerProfile.findUnique({
       where: { userId: id },
-      create: { userId: id, ...data },
-      update: data,
+      select: { description: true, latitude: true, longitude: true },
+    });
+    // What really changes, not what the form sends: the page always sends the text.
+    const changed = [
+      ...(dto.description !== undefined &&
+      dto.description !== (before?.description ?? '')
+        ? ['description']
+        : []),
+      // `position` holds undefined values when the request says nothing about it.
+      ...(position.latitude !== undefined &&
+      (position.latitude !== (before?.latitude ?? null) ||
+        position.longitude !== (before?.longitude ?? null))
+        ? ['position']
+        : []),
+    ];
+    await this.prisma.$transaction(async (tx) => {
+      await tx.producerProfile.upsert({
+        where: { userId: id },
+        create: { userId: id, ...data },
+        update: data,
+      });
+      await this.log(tx, user, id, changed);
     });
     return this.get(id, user);
   }
@@ -116,18 +134,43 @@ export class ProducerService {
     )?.imageKey;
     const imageKey = await this.minio.uploadImage(file);
     try {
-      await this.prisma.producerProfile.upsert({
-        where: { userId: id },
-        create: { userId: id, imageKey },
-        update: { imageKey },
+      await this.prisma.$transaction(async (tx) => {
+        await tx.producerProfile.upsert({
+          where: { userId: id },
+          create: { userId: id, imageKey },
+          update: { imageKey },
+        });
+        await this.log(tx, user, id, ['image']);
       });
     } catch (error) {
       await this.removeImage(imageKey);
       throw error;
     }
-    // shortcut: two uploads at once read the same old key; one new object can stay orphan (a purge job comes later).
+    // Two uploads at once read the same old key; one new object can stay orphan (the daily purge removes it after 24 h, ImagePurgeService).
     if (old) await this.removeImage(old);
     return this.get(id, user);
+  }
+
+  /**
+   * One line in the action log for each write of a profile (ADR 0008, section 11): who, which producer, and the
+   * names of the fields only. A position is often a home address: the log tells who wrote it.
+   */
+  private async log(
+    tx: Prisma.TransactionClient,
+    user: AuthUser,
+    producerId: number,
+    changed: string[],
+  ): Promise<void> {
+    if (!changed.length) return;
+    await tx.journalEntry.create({
+      data: {
+        action: 'PRODUCER_PROFILE_UPDATED',
+        authorId: user.id,
+        targetType: 'User',
+        targetId: producerId,
+        details: { changed },
+      },
+    });
   }
 
   /** 404 for an account that is no producer, an inactive one, or one the caller may not edit; the caller itself, or whoever may edit one of its networks, passes. */
@@ -235,7 +278,7 @@ export class ProducerService {
 
   /** Removes the object unless a product, a network or another profile still points at it. */
   private async removeImage(key: string) {
-    // shortcut: a cleanup that fails leaves an orphan object, not an error for the caller (the write is done); a purge job comes later.
+    // A cleanup that fails leaves an orphan object, not an error for the caller (the write is done); the daily purge removes it (ImagePurgeService).
     try {
       const [products, networks, profiles] = await Promise.all([
         this.prisma.product.count({ where: { imageKey: key } }),
