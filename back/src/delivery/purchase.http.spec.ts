@@ -88,7 +88,12 @@ describe('Purchase routes (HTTP, real guards)', () => {
               const req = context.switchToHttp().getRequest();
               const role = req.headers['x-role'] as AuthUser['globalRole'];
               if (!role) return false;
-              req.user = { id: 7, globalRole: role } as AuthUser;
+              const admin = req.headers['x-impersonated-by'];
+              req.user = {
+                id: 7,
+                globalRole: role,
+                ...(admin ? { impersonatedBy: { id: Number(admin) } } : {}),
+              } as AuthUser;
               return true;
             },
           },
@@ -787,7 +792,23 @@ describe('Purchase routes (HTTP, real guards)', () => {
         expect((res.body as Buffer).subarray(0, head.length).toString()).toBe(
           head,
         );
+        // T3: each download is in the action log, with the file name and no name of a person.
+        expect(prisma.journalEntry.create).toHaveBeenLastCalledWith({
+          data: {
+            action: 'EXPORT_DOWNLOADED',
+            authorId: 7,
+            targetType: 'Delivery',
+            targetId: 5,
+            details: { file },
+          },
+        });
       }
+      expect(prisma.journalEntry.create).toHaveBeenCalledTimes(3);
+    });
+
+    it('writes no log line for a refused download (T3)', async () => {
+      await call('get', '/delivery/5/purchase/summary.xlsx').expect(403);
+      expect(prisma.journalEntry.create).not.toHaveBeenCalled();
     });
 
     it('says that a file is partial for a regulator, and checks the empty option (G11)', async () => {
@@ -872,6 +893,33 @@ describe('Purchase routes (HTTP, real guards)', () => {
         .expect(200);
       expect(pdf.headers['content-type']).toContain('application/pdf');
       expect((pdf.body as Buffer).subarray(0, 4).toString()).toBe('%PDF');
+      // T3: only the file is logged, not the table on the screen.
+      expect(prisma.journalEntry.create).toHaveBeenCalledTimes(1);
+      expect(prisma.journalEntry.create).toHaveBeenCalledWith({
+        data: {
+          action: 'EXPORT_DOWNLOADED',
+          authorId: 7,
+          targetType: 'Network',
+          targetId: 2,
+          details: { file: 'crosstab.pdf' },
+        },
+      });
+    });
+
+    it('logs the admin, not the member, for a download in a support session', async () => {
+      prisma.delivery.findMany.mockResolvedValue([]);
+      prisma.delivery.count.mockResolvedValue(0);
+      await request(app.getHttpServer())
+        .get('/network/2/crosstab/pdf')
+        .set('x-role', 'NONE')
+        .set('x-impersonated-by', '3')
+        .expect(200);
+      expect(prisma.journalEntry.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({
+          action: 'EXPORT_DOWNLOADED',
+          authorId: 3,
+        }) as unknown,
+      });
     });
 
     it('answers 400 for an unknown state', async () => {
