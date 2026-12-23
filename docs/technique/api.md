@@ -80,7 +80,7 @@ Pour vérifier cette liste : `grep -rn "@Get\|@Post\|@Put\|@Patch\|@Delete\|@Par
 | 403 | Origine refusée, droit absent, changement de mot de passe obligatoire, désinscription d'un admin (`ADMIN_ACCOUNT`), écriture pendant une session de support (`IMPERSONATION_READ_ONLY`) |
 | 404 | Ressource inconnue, **ou hors périmètre** (on ne révèle pas ce qui existe), **ou route de parité avec `FEATURE_PARITE` éteint** |
 | 409 | Conflit, avec un champ `code` (voir aussi la liste de parité plus bas) : `EMAIL_TAKEN`, `SELF_ACTION`, `LAST_NATIONAL_ADMIN`, `CONCURRENT_CHANGE`, `ACCOUNT_DISABLED`, `PASSWORD_CHANGE_PENDING`, `NOT_IMPERSONATING` |
-| 429 | Trop d'essais de connexion, d'inscription ou de mot de passe oublié |
+| 429 | Trop d'essais de connexion, d'inscription ou de mot de passe oublié ; plus de 300 lectures par minute d'une même route publique depuis une même adresse. En-tête `Retry-After` |
 
 ### Codes ajoutés par les routes de parité
 
