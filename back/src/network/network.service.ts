@@ -283,7 +283,7 @@ export class NetworkService {
     return network;
   }
 
-  // shortcut: a failed removal leaves an orphan object in the bucket (logged); the daily purge removes it (ImagePurgeService).
+  // A failed removal leaves an orphan object in the bucket (logged); the daily purge removes it (ImagePurgeService).
   private async removeImage(key: string): Promise<void> {
     try {
       await this.minio.remove(key);

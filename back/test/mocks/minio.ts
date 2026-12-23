@@ -6,4 +6,5 @@ export class Client {
   setBucketPolicy = jest.fn();
   putObject = jest.fn();
   removeObject = jest.fn();
+  listObjectsV2 = jest.fn();
 }

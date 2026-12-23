@@ -1,10 +1,20 @@
 import { Test } from '@nestjs/testing';
 import { PrismaService } from '../prisma/prisma.service';
-import { ImagePurgeService, MIN_AGE_MS } from './image-purge.service';
+import {
+  ImagePurgeService,
+  MAX_PER_RUN,
+  MIN_AGE_MS,
+} from './image-purge.service';
 import { MinioService } from './minio.service';
 
 const NOW = new Date('2026-12-22T12:00:00Z');
 const ago = (ms: number) => new Date(NOW.getTime() - ms);
+/** The three keys the database cites in these tests, as the bucket holds them. */
+const citedObjects = () =>
+  ['seed-placeholder.png', 'product.png', 'profile.png'].map((key) => ({
+    key,
+    lastModified: ago(MIN_AGE_MS * 10),
+  }));
 
 describe('ImagePurgeService', () => {
   const prisma = {
@@ -52,6 +62,7 @@ describe('ImagePurgeService', () => {
 
   it('never removes an image younger than 24 hours (an upload can be in progress)', async () => {
     minio.list.mockResolvedValue([
+      ...citedObjects(),
       { key: 'new.png', lastModified: ago(MIN_AGE_MS - 1000) },
     ]);
     expect(await service.purge(NOW)).toBe(0);
@@ -61,6 +72,7 @@ describe('ImagePurgeService', () => {
   it('goes on after a failed removal and counts only the removed ones', async () => {
     const old = ago(MIN_AGE_MS + 1000);
     minio.list.mockResolvedValue([
+      ...citedObjects(),
       { key: 'a.png', lastModified: old },
       { key: 'b.png', lastModified: old },
     ]);
@@ -88,21 +100,35 @@ describe('ImagePurgeService', () => {
     expect(minio.remove).not.toHaveBeenCalled();
   });
 
-  it('refuses a run that would remove most of a large bucket', async () => {
+  it('refuses a small bucket when the database is a fresh seed (it cites keys the bucket does not hold)', async () => {
+    // The seed cites seed-placeholder.png, product.png and profile.png; the bucket holds 3 real images.
     const old = ago(MIN_AGE_MS * 10);
-    minio.list.mockResolvedValue([
-      { key: 'product.png', lastModified: old },
-      ...Array.from({ length: 30 }, (_, i) => ({
-        key: `o${i}.png`,
-        lastModified: old,
-      })),
-    ]);
+    minio.list.mockResolvedValue(
+      ['a.png', 'b.png', 'c.png'].map((key) => ({ key, lastModified: old })),
+    );
     expect(await service.purge(NOW)).toBe(0);
     expect(minio.remove).not.toHaveBeenCalled();
   });
 
+  it('removes at most MAX_PER_RUN images a day, whatever the number of orphans (an old backup)', async () => {
+    const old = ago(MIN_AGE_MS * 10);
+    minio.list.mockResolvedValue([
+      { key: 'seed-placeholder.png', lastModified: old },
+      { key: 'product.png', lastModified: old },
+      { key: 'profile.png', lastModified: old },
+      ...Array.from({ length: 12 }, (_, i) => ({
+        key: `o${i}.png`,
+        lastModified: old,
+      })),
+    ]);
+    expect(await service.purge(NOW)).toBe(MAX_PER_RUN);
+    expect(minio.remove).toHaveBeenCalledTimes(MAX_PER_RUN);
+    expect(minio.remove).not.toHaveBeenCalledWith('product.png');
+  });
+
   it('keeps an image that became cited after the first read (a copied product)', async () => {
     minio.list.mockResolvedValue([
+      ...citedObjects(),
       { key: 'copied.png', lastModified: ago(MIN_AGE_MS * 2) },
     ]);
     prisma.product.count.mockResolvedValue(1);

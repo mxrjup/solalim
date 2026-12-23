@@ -12,8 +12,12 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 export const MIN_AGE_MS = DAY_MS;
 /** The first run waits, so that a restart loop does not list the bucket each time. */
 const FIRST_RUN_MS = 10 * 60 * 1000;
-/** Safety ceiling: a run that would remove more than half of the bucket (and more than this many objects) is refused. */
-const CEILING = 20;
+/**
+ * A run removes at most this many objects, however many are orphans: a wrong database or an old backup
+ * can make real images look orphan, and a small loss each day leaves time to see the error in the logs.
+ * A real backlog is cleared over several days.
+ */
+export const MAX_PER_RUN = 5;
 
 /**
  * Removes the images that no network, product or producer profile cites (ADR 0008, section 11).
@@ -81,22 +85,26 @@ export class ImagePurgeService implements OnModuleInit, OnModuleDestroy {
       // The database is read first: an object uploaded after this read is younger than 24 h.
       const cited = await this.cited();
       const objects = await this.minio.list();
-      // An empty database (wrong DATABASE_URL, reset, old backup) must never empty the bucket.
-      if (objects.length && cited.size === 0) {
-        this.logger.error('No image is cited by the database: purge refused');
+      // The database must match the bucket: a wrong DATABASE_URL, a reset or a fresh seed cites keys the
+      // bucket does not hold (or cites nothing). If under half of the cited keys exist there, nothing is removed.
+      const keys = new Set(objects.map((object) => object.key));
+      const present = [...cited].filter((key) => keys.has(key)).length;
+      if (objects.length && (cited.size === 0 || present * 2 < cited.size)) {
+        this.logger.error(
+          `Only ${present} of the ${cited.size} cited images exist in the bucket: purge refused, check the database and the bucket`,
+        );
         return 0;
       }
-      const old = objects.filter(
+      const orphans = objects.filter(
         (object) =>
           !cited.has(object.key) &&
           now.getTime() - object.lastModified.getTime() >= MIN_AGE_MS,
       );
-      if (old.length > CEILING && old.length > objects.length / 2) {
-        this.logger.error(
-          `The purge would remove ${old.length} of ${objects.length} images: refused, check the database and the bucket`,
+      const old = orphans.slice(0, MAX_PER_RUN);
+      if (orphans.length > old.length)
+        this.logger.warn(
+          `${orphans.length} orphan images: removing ${old.length} only, the rest on the next runs. If this is not expected, check the database and the bucket`,
         );
-        return 0;
-      }
       let removed = 0;
       for (const object of old) {
         try {

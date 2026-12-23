@@ -1,3 +1,4 @@
+import { Readable } from 'node:stream';
 import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -17,7 +18,11 @@ const env: Record<string, unknown> = {
 };
 
 type FakeClient = Record<
-  'bucketExists' | 'makeBucket' | 'setBucketPolicy' | 'putObject',
+  | 'bucketExists'
+  | 'makeBucket'
+  | 'setBucketPolicy'
+  | 'putObject'
+  | 'listObjectsV2',
   jest.Mock
 >;
 
@@ -79,6 +84,35 @@ describe('MinioService', () => {
       service.uploadImage(imageFile(Buffer.from('<html>'))),
     ).rejects.toThrow();
     expect(client.putObject).not.toHaveBeenCalled();
+  });
+
+  it('lists the objects of the bucket with their dates, and skips an entry without a name', async () => {
+    const { service, client } = createService();
+    const date = new Date('2026-12-01T10:00:00Z');
+    client.listObjectsV2.mockReturnValue(
+      Readable.from([
+        { name: 'a b é.png', lastModified: date },
+        { prefix: 'folder/' },
+      ]),
+    );
+
+    expect(await service.list()).toEqual([
+      { key: 'a b é.png', lastModified: date },
+    ]);
+    expect(client.listObjectsV2).toHaveBeenCalledWith('network', '', true);
+  });
+
+  it('lets the error of the listing out, so that the purge writes it in the logs', async () => {
+    const { service, client } = createService();
+    client.listObjectsV2.mockReturnValue(
+      new Readable({
+        read() {
+          this.destroy(new Error('storage down'));
+        },
+      }),
+    );
+
+    await expect(service.list()).rejects.toThrow('storage down');
   });
 
   it('builds the public URL from the configured base', () => {
