@@ -3,6 +3,7 @@ import { APP_GUARD } from '@nestjs/core';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import { App } from 'supertest/types';
+import { Prisma } from '../../generated/prisma/client';
 import { png } from 'test/images';
 import { setupApp } from '../app.setup';
 import type { AuthRequest, AuthUser } from '../auth/auth.types';
@@ -36,6 +37,8 @@ describe('Network write rights (HTTP, real guards)', () => {
     },
     commune: { count: jest.fn(), findUnique: jest.fn() },
     networkMembership: { count: jest.fn() },
+    journalEntry: { create: jest.fn() },
+    $transaction: jest.fn(),
   };
   const minio = {
     uploadImage: jest.fn().mockResolvedValue('new.png'),
@@ -90,6 +93,9 @@ describe('Network write rights (HTTP, real guards)', () => {
       longitude: 3.9,
     });
     prisma.networkMembership.count.mockResolvedValue(0);
+    prisma.$transaction.mockImplementation((fn: (tx: unknown) => unknown) =>
+      fn(prisma),
+    );
   });
 
   const http = () => request(app.getHttpServer());
@@ -160,6 +166,53 @@ describe('Network write rights (HTTP, real guards)', () => {
     await put('REGIONAL_ADMIN').field('active', 'false').expect(403);
     await put('REGIONAL_ADMIN').field('visible', 'false').expect(200);
     await put('NATIONAL_ADMIN').field('active', 'false').expect(200);
+  });
+
+  it('writes the action log for an allowed write and nothing for a refused one', async () => {
+    const actions = () =>
+      prisma.journalEntry.create.mock.calls.map(
+        (call: unknown[]) =>
+          (call[0] as { data: { action: string } }).data.action,
+      );
+    await post('NATIONAL_ADMIN').expect(201);
+    await http()
+      .put('/network/3')
+      .set('x-role', 'NATIONAL_ADMIN')
+      .field('name', 'Autre nom')
+      .expect(200);
+    await del('NATIONAL_ADMIN').expect(204);
+    expect(actions()).toEqual([
+      'NETWORK_CREATED',
+      'NETWORK_UPDATED',
+      'NETWORK_DELETED',
+    ]);
+
+    // Only the names of the changed fields, and no line when nothing changes.
+    expect(prisma.journalEntry.create.mock.calls[1]).toMatchObject([
+      { data: { details: { changed: ['name'] } } },
+    ]);
+    prisma.journalEntry.create.mockClear();
+    await put('NATIONAL_ADMIN').expect(200); // same name as the row
+    expect(prisma.journalEntry.create).not.toHaveBeenCalled();
+    await post('NONE').expect(403);
+    await put('NONE').expect(403);
+    await del('NONE').expect(403);
+    prisma.network.findFirst.mockResolvedValue(null);
+    await put('NATIONAL_ADMIN').expect(404);
+    await del('NATIONAL_ADMIN').expect(404);
+    prisma.network.findFirst.mockResolvedValue(row);
+    prisma.network.update.mockRejectedValue(
+      new Prisma.PrismaClientKnownRequestError('taken', {
+        code: 'P2002',
+        clientVersion: 'test',
+      }),
+    );
+    await http()
+      .put('/network/3')
+      .set('x-role', 'NATIONAL_ADMIN')
+      .field('name', 'Pris')
+      .expect(409);
+    expect(prisma.journalEntry.create).not.toHaveBeenCalled();
   });
 
   it('lets a regional admin create a network in a commune of their regions only', async () => {
