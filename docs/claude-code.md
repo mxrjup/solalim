@@ -67,6 +67,7 @@ Les sessions cloud n'ont pas de démon Docker. La CI lance les tests Playwright 
 ```bash
 cd front && npm ci && npx playwright install chromium   # une fois
 npm run e2e:local                                       # Node 24 ; environ 15 secondes
+E2E_PARITY=false npm run e2e:local                      # pile construite drapeau de parité éteint (le MVP livré)
 ```
 
 Le script `front/e2e/local.mjs` : démarre un PostgreSQL jetable (binaires `initdb` et `pg_ctl`, version 16 ou plus ; `PG_BIN` donne leur dossier si besoin ; en `root` il utilise l'utilisateur `postgres`), construit et lance le back avec migrations, communes et seed, construit le front, le sert avec un petit proxy (le rôle de nginx), lance Playwright, puis arrête tout. On peut passer des options à Playwright : `npm run e2e:local -- --grep "carte"`.

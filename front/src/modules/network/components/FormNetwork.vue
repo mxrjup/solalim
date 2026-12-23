@@ -27,7 +27,7 @@
   const commune = ref<CommuneDto | null>(props.network?.commune ?? null)
   const file = ref<File | null>(null)
 
-  // A referent edits their network but does not move it: only admins choose the commune.
+  // A referent edits their network but does not move it or switch it off: only admins choose the commune and `active`.
   const canMove = computed(() => can(auth.user, 'createNetwork'))
   // A regional admin is offered the communes of their regions only (the back refuses the others).
   const regionCodes = computed(() =>
@@ -90,7 +90,7 @@
           <input v-model="form.visible" type="checkbox" />
           Visible : le réseau est dans la liste publique et sur la carte
         </label>
-        <label>
+        <label v-if="canMove">
           <input v-model="form.active" type="checkbox" />
           Actif : le réseau fonctionne en ce moment
         </label>

@@ -68,7 +68,7 @@
     font-size: 1.17em;
   }
 
-.sub {
+  .sub {
     font-size: 1em;
   }
 

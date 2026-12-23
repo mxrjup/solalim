@@ -33,6 +33,30 @@ describe('App', () => {
     expect(wrapper.find('a[href="/connexion"]').text()).toBe('Connexion')
   })
 
+  it('starts with a skip link that moves the focus to the main content (RGAA 12.7)', async () => {
+    const router = createRouter()
+    await router.push('/privacy')
+    await router.isReady()
+    const wrapper = mount(App, {
+      global: { plugins: [router, createPinia()] },
+      attachTo: document.body,
+    })
+    await flushPromises()
+
+    // First focusable element of the page, and it leads to <main>.
+    const first = wrapper.find('a, button, input, select, textarea, [tabindex="0"]')
+    expect(first.text()).toBe('Aller au contenu')
+    expect(first.attributes('href')).toBe('#contenu')
+    const main = wrapper.get('main')
+    expect(main.attributes('id')).toBe('contenu')
+
+    await first.trigger('click')
+    expect(document.activeElement).toBe(main.element)
+    // The router stays where it was.
+    expect(router.currentRoute.value.path).toBe('/privacy')
+    wrapper.unmount()
+  })
+
   it('shows the password link and the logout button to a logged-in account', async () => {
     vi.mocked(authApi.me).mockResolvedValue(user())
     const pinia = createPinia()

@@ -40,3 +40,17 @@ test('the admin pages have no serious accessibility error', async ({ page }) => 
   const id = await firstNetworkId(page)
   for (const path of [...ADMIN_PAGES, `/network/${id}/edit`]) await check(page, path)
 })
+
+// RGAA 12.7: the first stop of the keyboard is the skip link, which moves the focus to <main>.
+test('the skip link is the first tab stop and moves the focus to the main content', async ({
+  page,
+}) => {
+  await page.goto('/privacy')
+  await expect(page.locator('h1')).toBeVisible()
+  await page.keyboard.press('Tab')
+  const link = page.getByRole('link', { name: 'Aller au contenu' })
+  await expect(link).toBeFocused()
+  await expect(link).toBeInViewport()
+  await page.keyboard.press('Enter')
+  await expect(page.locator('main#contenu')).toBeFocused()
+})

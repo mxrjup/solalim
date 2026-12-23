@@ -80,8 +80,12 @@ describe('Home page of a visitor: the networks to join (V1)', () => {
     await button('Suivant').trigger('click')
     await flushPromises()
     expect(wrapper.get('.visitor-networks [role=alert]').text()).toContain('Impossible de charger')
+    // The list and the selector stay: the focus is not lost (RGAA 12.8).
+    expect(wrapper.find('li').text()).toContain('Réseau 1')
+    expect(button('Suivant')).toBeDefined()
 
     await button('Réessayer').trigger('click')
+    expect(document.activeElement).toBe(wrapper.get('#rejoindre-titre').element)
     await flushPromises()
     expect(networkApi.getPage).toHaveBeenLastCalledWith(2)
     expect(wrapper.find('[role=alert]').exists()).toBe(false)

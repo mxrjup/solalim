@@ -39,6 +39,10 @@
     <section id="decouvrir" aria-labelledby="decouvrir-titre">
       <h2 id="decouvrir-titre">Découvrir l'application</h2>
       <p>Suivez ces étapes à votre rythme. Vous pouvez arrêter à tout moment.</p>
+      <p>
+        Au clavier : à l'ouverture d'une page, la première touche Tab montre le lien « Aller au contenu ».
+        Appuyez sur Entrée pour passer le menu et aller droit au contenu de la page.
+      </p>
       <ol>
         <li>
           Ouvrez la page <RouterLink to="/network">Réseaux</RouterLink> avec le bouton « Réseaux »
@@ -280,7 +284,8 @@
         <li>
           Cochez ou décochez « Visible » et « Actif ». Un réseau non visible n'est pas dans la liste
           publique ni sur la carte. Seuls les admins et ses référents le voient, avec la mention «
-          Masqué ». Un réseau non actif porte la mention « Inactif ».
+          Masqué ». Un réseau non actif porte la mention « Inactif ». Seuls les admins voient la case
+          « Actif » : un référent peut rendre son réseau visible ou masqué, pas l'arrêter.
         </li>
         <li>L'image doit être un fichier JPEG, PNG ou WebP de 5 Mo au plus.</li>
         <li>Cliquez sur « Enregistrer ».</li>
@@ -712,6 +717,11 @@
           Le tableau montre le nom, l'adresse e-mail, le rôle, les régions ou les réseaux et l'état
           de chaque compte, 10 par page.
         </li>
+        <li v-if="parityEnabled">
+          Pour retrouver quelqu'un, écrivez son prénom, son nom ou son adresse e-mail dans « Rechercher un
+          compte », puis cliquez sur « Rechercher ». Les accents et les majuscules ne comptent pas.
+          Laissez le champ vide pour revoir tous les comptes.
+        </li>
       </ol>
 
       <h3>Créer un compte</h3>
@@ -738,7 +748,12 @@
       <h3>Modifier un compte</h3>
       <ol>
         <li>Dans la liste des comptes, cliquez sur le nom de la personne.</li>
-        <li>Changez les champs, puis cliquez sur « Enregistrer ».</li>
+        <li>
+          Changez les champs, puis cliquez sur « Enregistrer ».
+          <template v-if="parityEnabled">
+            Le téléphone est facultatif : videz le champ pour l'effacer.
+          </template>
+        </li>
         <li>Un message confirme : « Modifications enregistrées ».</li>
       </ol>
       <p>
@@ -841,8 +856,8 @@
         </li>
         <li>
           <strong>Référent de réseau</strong> : modifie les réseaux dont il s'occupe (nom,
-          descriptions, image, visible, actif). Il ne crée pas et ne supprime pas de réseau, et ne
-          change pas sa commune.
+          descriptions, image, visible). Il ne crée pas et ne supprime pas de réseau, ne change pas
+          sa commune et ne le rend pas inactif.
         </li>
         <li><strong>Visiteur</strong> : voit la liste et la présentation des réseaux.</li>
       </ul>

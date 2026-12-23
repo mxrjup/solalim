@@ -28,18 +28,7 @@ export class PermissionService {
     action: NetworkAction,
     network: { id?: number; communeId: number | null },
   ): Promise<void> {
-    if (user.globalRole === 'NATIONAL_ADMIN') return;
-    if (
-      network.communeId != null &&
-      user.globalRole === 'REGIONAL_ADMIN' &&
-      (await this.prisma.commune.count({
-        where: {
-          id: network.communeId,
-          region: { admins: { some: { userId: user.id } } },
-        },
-      })) > 0
-    )
-      return;
+    if (await this.isNetworkAdmin(user, network.communeId)) return;
     if (
       action === 'edit' &&
       network.id !== undefined &&
@@ -54,6 +43,24 @@ export class PermissionService {
     )
       return;
     throw forbidden();
+  }
+
+  /** True for a national admin, or a regional admin of the region of the commune (not for a referent). */
+  async isNetworkAdmin(
+    user: AuthUser,
+    communeId: number | null,
+  ): Promise<boolean> {
+    if (user.globalRole === 'NATIONAL_ADMIN') return true;
+    return (
+      communeId != null &&
+      user.globalRole === 'REGIONAL_ADMIN' &&
+      (await this.prisma.commune.count({
+        where: {
+          id: communeId,
+          region: { admins: { some: { userId: user.id } } },
+        },
+      })) > 0
+    );
   }
 
   /**

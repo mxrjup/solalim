@@ -1,0 +1,7 @@
+# Written at start by the nginx image (envsubst, /etc/nginx/templates) from TRUSTED_PROXY.
+# Only a request that comes from TRUSTED_PROXY may tell nginx the address of the visitor (ADR 0005, section 4).
+# Default 127.0.0.1: nothing outside the container connects from there, so the feature is off.
+set_real_ip_from ${TRUSTED_PROXY};
+real_ip_header X-Forwarded-For;
+# From the right: the first address that is not a trusted proxy. What a visitor wrote on the left is never used.
+real_ip_recursive on;
