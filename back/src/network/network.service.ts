@@ -23,7 +23,7 @@ import {
 export const PAGE_SIZE = 10;
 
 /** Lower case, no accents: "Hérault" and "herault" are the same word (T5). */
-const fold = (text: string) =>
+export const fold = (text: string) =>
   text
     .normalize('NFD')
     .replace(/\p{M}/gu, '')
@@ -210,6 +210,13 @@ export class NetworkService {
   ): Promise<NetworkResponseDto> {
     const current = await this.findOrFail(id, user);
     await this.permissions.assertNetwork(user, 'edit', current);
+    // `active` belongs to the admins (inventory A3); a referent may send the current value back.
+    if (
+      dto.active !== undefined &&
+      dto.active !== current.active &&
+      !(await this.permissions.isNetworkAdmin(user, current.communeId))
+    )
+      throw coded(403, 'Field not allowed', 'Forbidden', 'FIELD_NOT_ALLOWED');
     const found = await this.findCommune(dto.communeCode);
     // A new commune is checked like a creation: an admin of its region or a national admin.
     // A referent cannot move their network, and nobody moves one out of their regions.

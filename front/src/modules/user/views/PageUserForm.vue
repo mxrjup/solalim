@@ -6,6 +6,7 @@
   import CustomButton from '@/modules/basic/CustomButton.vue'
   import { apiErrorMessage, isNotFound } from '@/config/axios'
   import { useAuthStore } from '@/modules/auth/store'
+  import { parityEnabled } from '@/config/features'
   import type { GlobalRole, RegionDto } from '@/modules/auth/types/AuthMeDto'
   import NetworkPicker from '../components/NetworkPicker.vue'
   import TemporaryPassword from '../components/TemporaryPassword.vue'
@@ -27,6 +28,7 @@
     firstName: '',
     lastName: '',
     email: '',
+    phone: '',
     globalRole: 'NONE' as GlobalRole,
   })
   const regionIds = ref<number[]>([])
@@ -45,6 +47,7 @@
       firstName: u.firstName,
       lastName: u.lastName,
       email: u.email,
+      phone: u.phone ?? '',
       globalRole: u.globalRole,
     })
     regionIds.value = u.regions.map((r) => r.id)
@@ -93,7 +96,13 @@
     try {
       if (id === null) created.value = await userApi.create(dto)
       else {
-        fill(await userApi.update(id, dto))
+        // The phone is changed here only (the creation does not take it). Empty = remove it (A4).
+        fill(
+          await userApi.update(id, {
+            ...dto,
+            ...(parityEnabled && { phone: form.phone.trim() || null }),
+          }),
+        )
         saved.value = 'Modifications enregistrées.'
         return
       }
@@ -143,6 +152,12 @@
           type="email"
           v-model="form.email"
           :obligatory="true"
+          autocomplete="off"
+        />
+        <ElementForm
+          v-if="parityEnabled && id !== null"
+          title="Téléphone (par exemple 06 12 34 56 78)"
+          v-model="form.phone"
           autocomplete="off"
         />
         <div v-if="national && !self" class="field">

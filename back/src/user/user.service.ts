@@ -13,7 +13,7 @@ import {
   temporaryPasswordExpiry,
 } from '../auth/temporary-password';
 import { coded } from '../common/coded-error';
-import { PAGE_SIZE } from '../network/network.service';
+import { fold, PAGE_SIZE } from '../network/network.service';
 import { ImagePurgeService } from '../minio/image-purge.service';
 import { PrismaService } from '../prisma/prisma.service';
 import type { CreateUserDto } from './dto/create-user.dto';
@@ -38,6 +38,7 @@ const toUserDto = (u: UserRow): UserDto => ({
   email: u.email,
   firstName: u.firstName,
   lastName: u.lastName,
+  phone: u.phone,
   globalRole: u.globalRole,
   mustChangePassword: u.mustChangePassword,
   regions: u.regions.map(({ region }) => toRegionDto(region)),
@@ -57,8 +58,13 @@ export class UserService {
     private readonly images: ImagePurgeService,
   ) {}
 
-  async list(caller: AuthUser, page: number): Promise<UserPageDto> {
+  /** `q`: every word must appear in the first name, last name or e-mail. */
+  async list(caller: AuthUser, page: number, q?: string): Promise<UserPageDto> {
     const where = this.permissions.userScope(caller);
+    const words = fold(q ?? '')
+      .split(/\s+/)
+      .filter(Boolean);
+    if (words.length) return this.search(caller, page, where, words);
     const [users, total] = await Promise.all([
       this.prisma.user.findMany({
         where,
@@ -70,6 +76,39 @@ export class UserService {
       this.prisma.user.count({ where }),
     ]);
     return { items: users.map(toUserDto), total, pageSize: PAGE_SIZE };
+  }
+
+  /** shortcut: reads the names of the whole perimeter and filters in memory (accents ignored without a database extension), a few thousand accounts at most; move to a stored search column beyond that. */
+  private async search(
+    caller: AuthUser,
+    page: number,
+    where: Prisma.UserWhereInput,
+    words: string[],
+  ): Promise<UserPageDto> {
+    const names = await this.prisma.user.findMany({
+      where,
+      select: { id: true, firstName: true, lastName: true, email: true },
+      orderBy: { id: 'asc' },
+    });
+    const ids = names
+      .filter((u) => {
+        const text = fold(`${u.firstName} ${u.lastName} ${u.email}`);
+        return words.every((word) => text.includes(word));
+      })
+      .map((u) => u.id);
+    const shown = ids.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+    const users = shown.length
+      ? await this.prisma.user.findMany({
+          where: { AND: [{ id: { in: shown } }, where] },
+          include: include(this.permissions.managedNetworks(caller)),
+          orderBy: { id: 'asc' },
+        })
+      : [];
+    return {
+      items: users.map(toUserDto),
+      total: ids.length,
+      pageSize: PAGE_SIZE,
+    };
   }
 
   /** 404 for an unknown account and for one outside the perimeter: the answer does not tell which. */
@@ -210,6 +249,7 @@ export class UserService {
               email: dto.email,
               firstName: dto.firstName,
               lastName: dto.lastName,
+              phone: dto.phone,
               // Written only when it changes: an older value never undoes a promotion made meanwhile.
               globalRole: roleChanged ? globalRole : undefined,
             },
@@ -253,6 +293,7 @@ export class UserService {
           dto.lastName !== undefined &&
             dto.lastName !== target.lastName &&
             'lastName',
+          dto.phone !== undefined && dto.phone !== target.phone && 'phone',
           roleChanged && 'globalRole',
           regionsChanged && 'regions',
           networkIds && 'referentNetworks',

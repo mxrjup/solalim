@@ -5,6 +5,8 @@ import { userApi } from '../services/user.api'
 import PageUsers from '../views/PageUsers.vue'
 import { user } from '@/modules/auth/__tests__/fixtures'
 
+const flags = vi.hoisted(() => ({ parityEnabled: true }))
+vi.mock('@/config/features', () => flags)
 vi.mock('../services/user.api', () => ({ userApi: { getPage: vi.fn() } }))
 
 const account = (id: number, extra = {}) => ({
@@ -54,7 +56,7 @@ describe('PageUsers', () => {
       .find((b) => b.text() === 'Suivant')!
       .trigger('click')
     await flushPromises()
-    expect(userApi.getPage).toHaveBeenLastCalledWith(2)
+    expect(userApi.getPage).toHaveBeenLastCalledWith(2, undefined)
     expect(wrapper.findAll('tbody tr')).toHaveLength(1)
   })
 
@@ -69,5 +71,68 @@ describe('PageUsers', () => {
     })
     await flushPromises()
     expect(wrapper.find('[role=alert]').text()).toBe('Erreur lors du chargement des comptes.')
+  })
+
+  it('searches from page 1, keeps the search on the next page and reads out the count', async () => {
+    vi.mocked(userApi.getPage).mockResolvedValue({
+      items: [account(1)],
+      total: 12,
+      pageSize: 10,
+    })
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: [{ path: '/:p(.*)', component: { template: '<p/>' } }],
+    })
+    const wrapper = mount(PageUsers, { global: { plugins: [router] } })
+    await flushPromises()
+    expect(wrapper.get('label[for="user-search"]').text()).toBe('Rechercher un compte')
+
+    await wrapper.get('input[type="search"]').setValue(' zoé ')
+    await wrapper.get('form[role="search"]').trigger('submit')
+    await flushPromises()
+    expect(userApi.getPage).toHaveBeenLastCalledWith(1, 'zoé')
+    expect(wrapper.get('[role=status]').text()).toBe('12 comptes trouvés')
+
+    await wrapper
+      .findAll('button')
+      .find((b) => b.text() === 'Suivant')!
+      .trigger('click')
+    await flushPromises()
+    expect(userApi.getPage).toHaveBeenLastCalledWith(2, 'zoé')
+  })
+
+  it('says when no account matches, and a blank search lists everything again', async () => {
+    vi.mocked(userApi.getPage).mockResolvedValue({ items: [], total: 0, pageSize: 10 })
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: [{ path: '/:p(.*)', component: { template: '<p/>' } }],
+    })
+    const wrapper = mount(PageUsers, { global: { plugins: [router] } })
+    await flushPromises()
+    await wrapper.get('input[type="search"]').setValue('zzz')
+    await wrapper.get('form[role="search"]').trigger('submit')
+    await flushPromises()
+    expect(wrapper.text()).toContain('Aucun compte ne correspond à la recherche.')
+
+    await wrapper.get('input[type="search"]').setValue('   ')
+    await wrapper.get('form[role="search"]').trigger('submit')
+    await flushPromises()
+    expect(userApi.getPage).toHaveBeenLastCalledWith(1, undefined)
+    expect(wrapper.text()).toContain('Aucun compte dans votre périmètre.')
+  })
+
+  it('has no search until the parity release', async () => {
+    flags.parityEnabled = false
+    vi.mocked(userApi.getPage).mockResolvedValue({ items: [], total: 0, pageSize: 10 })
+    const wrapper = mount(PageUsers, {
+      global: {
+        plugins: [
+          createRouter({ history: createMemoryHistory(), routes: [{ path: '/', component: {} }] }),
+        ],
+      },
+    })
+    await flushPromises()
+    expect(wrapper.find('form[role="search"]').exists()).toBe(false)
+    flags.parityEnabled = true
   })
 })

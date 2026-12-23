@@ -2,6 +2,7 @@ import type { AuthMeDto } from '../../auth/auth.types';
 
 /** An account as the admin screens see it. Built field by field: never the hash. */
 export interface UserDto extends AuthMeDto {
+  phone: string | null;
   active: boolean;
   createdAt: string;
   lastLoginAt: string | null;

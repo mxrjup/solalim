@@ -38,6 +38,9 @@ type Listed = {
 };
 /** The first argument of the first call of a mock. */
 const arg = <T>(fn: jest.Mock): T => (fn.mock.calls as unknown[][])[0][0] as T;
+/** The first argument of the n-th call of a mock. */
+const nth = <T>(fn: jest.Mock, n: number): T =>
+  (fn.mock.calls as unknown[][])[n][0] as T;
 
 describe('User routes (HTTP, real guards)', () => {
   let app: INestApplication<App>;
@@ -46,6 +49,7 @@ describe('User routes (HTTP, real guards)', () => {
     email: 'ref@example.org',
     firstName: 'Réf',
     lastName: 'Érent',
+    phone: '06 12 34 56 78',
     globalRole: 'NONE',
     active: true,
     mustChangePassword: true,
@@ -164,11 +168,101 @@ describe('User routes (HTTP, real guards)', () => {
     const body = res.body as Body;
     expect(arg<Listed>(prisma.user.findMany).where).toEqual({});
     expect(body).toEqual({
-      items: [expect.objectContaining({ id: 12, active: true })],
+      items: [
+        expect.objectContaining({
+          id: 12,
+          active: true,
+          phone: '06 12 34 56 78',
+        }),
+      ],
       total: 1,
       pageSize: 10,
     });
     expect(JSON.stringify(body)).not.toMatch(/scrypt|passwordHash/);
+  });
+
+  describe('search (?q=)', () => {
+    const names = (...rows: [number, string, string, string][]) =>
+      rows.map(([id, firstName, lastName, email]) => ({
+        id,
+        firstName,
+        lastName,
+        email,
+      }));
+
+    it('finds every word in the names and the address, ignoring case and accents, and counts the matches', async () => {
+      prisma.user.findMany
+        .mockResolvedValueOnce(
+          names(
+            [1, 'Zoé', 'Martin', 'zoe@example.org'],
+            [2, 'Éric', 'Durand', 'eric@example.org'],
+            [3, 'Zoé', 'Durand', 'zd@example.org'],
+          ),
+        )
+        .mockResolvedValueOnce([{ ...row, id: 3 }]);
+      const res = await get(
+        '/user/page/1?q=%20ZOE%20durand%20',
+        'REGIONAL_ADMIN',
+      ).expect(200);
+      expect(res.body).toEqual({
+        items: [expect.objectContaining({ id: 3 })],
+        total: 1,
+        pageSize: 10,
+      });
+      // The names are read in the perimeter of the caller, the page is read there again.
+      const list = nth<{ where: { globalRole: string } }>(
+        prisma.user.findMany,
+        0,
+      );
+      const page = nth<{
+        where: { AND: [{ id: { in: number[] } }, { globalRole: string }] };
+      }>(prisma.user.findMany, 1);
+      expect(list.where.globalRole).toBe('NONE');
+      expect(page.where.AND[0]).toEqual({ id: { in: [3] } });
+      expect(page.where.AND[1].globalRole).toBe('NONE');
+    });
+
+    it('pages the matches and reads nothing more when none matches', async () => {
+      const many = names(
+        ...Array.from(
+          { length: 12 },
+          (_, i): [number, string, string, string] => [
+            i + 1,
+            'Zoé',
+            `N${i}`,
+            `z${i}@example.org`,
+          ],
+        ),
+      );
+      prisma.user.findMany
+        .mockResolvedValueOnce(many)
+        .mockResolvedValueOnce([row]);
+      const res = await get('/user/page/2?q=zoe', 'NATIONAL_ADMIN').expect(200);
+      expect((res.body as { total: number }).total).toBe(12);
+      expect(
+        nth<{ where: object }>(prisma.user.findMany, 1).where,
+      ).toMatchObject({
+        AND: [{ id: { in: [11, 12] } }, {}],
+      });
+
+      jest.clearAllMocks();
+      prisma.user.findMany.mockResolvedValueOnce(many);
+      const none = await get('/user/page/1?q=inconnu', 'NATIONAL_ADMIN').expect(
+        200,
+      );
+      expect(none.body).toEqual({ items: [], total: 0, pageSize: 10 });
+      expect(prisma.user.findMany).toHaveBeenCalledTimes(1);
+    });
+
+    it('treats a blank search as no search and refuses a text over 100 characters', async () => {
+      await get('/user/page/1?q=%20%20', 'NATIONAL_ADMIN').expect(200);
+      expect(prisma.user.findMany).toHaveBeenCalledTimes(1);
+      const { skip } = arg<{ skip: number }>(prisma.user.findMany);
+      expect(skip).toBe(0);
+      await get(`/user/page/1?q=${'x'.repeat(101)}`, 'NATIONAL_ADMIN').expect(
+        400,
+      );
+    });
   });
 
   it('limits a regional admin to the referents of their regions', async () => {
@@ -372,6 +466,37 @@ describe('User routes (HTTP, real guards)', () => {
           details: { changed: ['firstName'] },
         },
       });
+    });
+
+    it('reads and changes the phone like PATCH /account, and journals only the field name', async () => {
+      await put('REGIONAL_ADMIN', { phone: ' 04 67 00 00 00 ' }).expect(200);
+      expect(
+        arg<{ data: { phone: string } }>(prisma.user.update).data.phone,
+      ).toBe('04 67 00 00 00');
+      expect(prisma.journalEntry.create).toHaveBeenCalledWith({
+        data: {
+          action: 'USER_UPDATED',
+          authorId: 7,
+          targetType: 'User',
+          targetId: 12,
+          details: { changed: ['phone'] },
+        },
+      });
+      // The same number: no line. null and "" remove it.
+      jest.clearAllMocks();
+      await put('REGIONAL_ADMIN', { phone: '06 12 34 56 78' }).expect(200);
+      expect(prisma.journalEntry.create).not.toHaveBeenCalled();
+      for (const phone of [null, '']) {
+        jest.clearAllMocks();
+        await put('NATIONAL_ADMIN', { phone }).expect(200);
+        expect(
+          arg<{ data: { phone: null } }>(prisma.user.update).data.phone,
+        ).toBeNull();
+      }
+      jest.clearAllMocks();
+      await put('NATIONAL_ADMIN', { phone: 'abc' }).expect(400);
+      await put('NATIONAL_ADMIN', { phone: '1'.repeat(21) }).expect(400);
+      expect(prisma.user.update).not.toHaveBeenCalled();
     });
 
     it('writes no journal line for an update that changes nothing', async () => {
