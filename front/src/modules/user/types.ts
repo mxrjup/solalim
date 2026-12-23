@@ -2,6 +2,7 @@
 import type { AuthMeDto, GlobalRole } from '@/modules/auth/types/AuthMeDto'
 
 export interface UserDto extends AuthMeDto {
+  phone?: string | null
   active: boolean
   createdAt: string
   lastLoginAt: string | null

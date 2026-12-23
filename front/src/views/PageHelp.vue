@@ -707,6 +707,11 @@
           Le tableau montre le nom, l'adresse e-mail, le rôle, les régions ou les réseaux et l'état
           de chaque compte, 10 par page.
         </li>
+        <li v-if="parityEnabled">
+          Pour retrouver quelqu'un, écrivez son prénom, son nom ou son adresse e-mail dans « Rechercher un
+          compte », puis cliquez sur « Rechercher ». Les accents et les majuscules ne comptent pas.
+          Laissez le champ vide pour revoir tous les comptes.
+        </li>
       </ol>
 
       <h3>Créer un compte</h3>
@@ -733,7 +738,12 @@
       <h3>Modifier un compte</h3>
       <ol>
         <li>Dans la liste des comptes, cliquez sur le nom de la personne.</li>
-        <li>Changez les champs, puis cliquez sur « Enregistrer ».</li>
+        <li>
+          Changez les champs, puis cliquez sur « Enregistrer ».
+          <template v-if="parityEnabled">
+            Le téléphone est facultatif : videz le champ pour l'effacer.
+          </template>
+        </li>
         <li>Un message confirme : « Modifications enregistrées ».</li>
       </ol>
       <p>
