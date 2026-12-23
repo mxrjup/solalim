@@ -25,8 +25,7 @@ Ce document dit ce qu'un agent peut vérifier. L'audit à la main (T51b, #145) c
 | Aide `/aide` | visiteur | 0 |
 | Vie privée `/privacy` | visiteur | 0 |
 
-Pas encore contrôlées par axe : carte `/carte` (PR #262) et création de compte `/comptes/nouveau` (PR #261).
-Leurs PR ont eu une revue `accessibility-tester`. Le parcours national (T41, T42) n'existe pas encore.
+Mise à jour du 23 décembre : la CI contrôle maintenant ces pages avec axe à chaque PR (`front/e2e/accessibility.e2e.ts`), plus la carte `/carte` et la création de compte `/comptes/nouveau`. Elle est rouge pour une violation « serious » ou « critical ». Le parcours national n'existe pas encore.
 
 ## Non-conformités trouvées et corrigées dans cette PR
 | Critère RGAA | Constat | Correction |
@@ -34,14 +33,15 @@ Leurs PR ont eu une revue `accessibility-tester`. Le parcours national (T41, T42
 | 9.1 (titres) | Liste des réseaux : le `h1` est suivi de `h3` (nom du réseau), sans `h2`. | `NetworkElement.vue` : `h2` et `h3`, même taille qu'avant. |
 | 12.6 (zones de regroupement) | Deux `nav` sans nom : menu de l'en-tête et lien du pied de page. | `aria-label` « Menu principal » et « Pied de page ». |
 
-## Non-conformités connues, non corrigées ici
+## Non-conformités connues, non corrigées dans ce premier passage
 | Critère RGAA | Constat | Suite |
 | --- | --- | --- |
-| 11.10 (contrôle de saisie) | `BaseForm` affiche l'erreur du back dans une alerte générale. Elle n'est pas liée au champ (exemple : « adresse e-mail déjà utilisée »). | Composant partagé : à traiter dans T51c (#146). |
-| 9.1 (titres) | `BaseForm` : le titre du formulaire est un `<p>`. | T51c (#146). |
-| 7.3 (focus géré par le script) | `PageSelector` : à la dernière page, « Suivant » devient inactif et le focus se perd. | T51c (#146). |
+| 11.10 (contrôle de saisie) | `BaseForm` affiche l'erreur du back dans une alerte générale. Elle n'est pas liée au champ (exemple : « adresse e-mail déjà utilisée »). | Corrigé dans le code : erreur reliée au champ (`fieldErrors.ts`, `ElementForm.vue`). À confirmer avec un lecteur d'écran (#145). |
+| 9.1 (titres) | `BaseForm` : le titre du formulaire est un `<p>`. | Corrigé : `h2` dans `BaseForm.vue`. |
+| 7.3 (focus géré par le script) | `PageSelector` : à la dernière page, « Suivant » devient inactif et le focus se perd. | Corrigé : le focus passe à l'autre bouton (`PageSelector.vue`). |
+| 12.7 (lien d'évitement) | Aucun lien « Aller au contenu » (trouvé le 22 décembre, #407). | Corrigé : #420. |
 
-Aucune de ces trois non-conformités ne bloque l'usage : le message reste lu (rôle `alert`) et la page reste utilisable au clavier.
+Il reste à l'audit à la main (#145) à confirmer ces corrections.
 
 ## Ce qu'un agent vérifie bien
 - Champs sans étiquette (11.1), boutons et liens sans nom (6.1, 11.9 en partie).
@@ -64,4 +64,4 @@ Aucune de ces trois non-conformités ne bloque l'usage : le message reste lu (r�
 ## Refaire ce contrôle
 1. `cd front && npm run build && npx vite preview --port 5198`.
 2. Pour chaque page, ouvrir la page avec Playwright, injecter `axe.min.js`, lancer `axe.run()`.
-3. Garder la liste des pages ci-dessus. Ajouter la carte, la création de compte et le parcours national dès leur fusion.
+3. Garder la liste des pages ci-dessus. Ajouter le parcours national dès sa fusion.
