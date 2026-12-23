@@ -34,3 +34,23 @@
     </CustomButton>
   </nav>
 </template>
+
+<style scoped>
+  .page-selector {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  .page-selector span {
+    white-space: nowrap;
+  }
+
+  /* The wide buttons do not fit side by side on a phone. "nav" wins over the padding set by some pages. */
+  @media (max-width: 768px) {
+    nav.page-selector .custom-button {
+      padding-inline: 0.75rem;
+    }
+  }
+</style>
