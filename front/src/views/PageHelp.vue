@@ -189,7 +189,7 @@
           <li>Écrivez l'adresse e-mail de votre compte, puis cliquez sur « Recevoir un lien ».</li>
           <li>Ouvrez le lien de l'e-mail dans l'heure. Il marche une seule fois.</li>
           <li>Écrivez deux fois votre nouveau mot de passe, puis cliquez sur « Enregistrer ».</li>
-          <li>Connectez-vous. Vos autres appareils sont déconnectés.</li>
+          <li>Connectez-vous. Vous êtes déconnecté partout.</li>
         </ol>
         <p>
           Pas d'e-mail ? Regardez dans les messages indésirables, ou demandez un nouveau mot de
