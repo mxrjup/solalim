@@ -132,9 +132,11 @@ describe('Logged-in home page (C1)', () => {
   ])('keeps the text (parity %s, logged in %s)', async (parity, logged) => {
     flags.parityEnabled = parity
     if (logged) useAuthStore().user = user('NONE', [{ networkId: 1, roles: ['BUYER'] }])
+    vi.mocked(networkApi.getPage).mockResolvedValue(open(0))
     const wrapper = await openHome()
     expect(wrapper.find('h2').text()).toBe('Bienvenue !')
     expect(wrapper.find('.waiting').exists()).toBe(false)
-    expect(networkApi.getPage).not.toHaveBeenCalled()
+    // Only a visitor with the parity flag reads the list (the networks to join, V1).
+    expect(networkApi.getPage).toHaveBeenCalledTimes(parity && !logged ? 1 : 0)
   })
 })

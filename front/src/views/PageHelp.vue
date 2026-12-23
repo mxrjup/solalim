@@ -60,7 +60,9 @@
       <template v-if="parityEnabled">
         <h3>Lire la page d'accueil</h3>
         <p>
-          Sans connexion, l'accueil présente le site. Une fois connecté, il montre vos réseaux et le
+          Sans connexion, l'accueil présente le site, puis la liste des réseaux, 10 par page. Cliquez
+          sur « Rejoindre » : on vous propose de vous connecter ou de créer un compte, puis vous
+          revenez au réseau choisi. Une fois connecté, il montre vos réseaux et le
           nombre de commandes ouvertes dans chacun. Cliquez sur « Voir les commandes en cours » pour
           commander. Les réseaux que vous n'avez pas rejoints sont dessous : cliquez sur un nom pour
           voir le réseau et le rejoindre.
