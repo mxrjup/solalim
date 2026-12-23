@@ -3,6 +3,7 @@
   import { useRouter } from 'vue-router'
   import BaseForm from '@/modules/form/BaseForm.vue'
   import ElementForm from '@/modules/form/ElementForm.vue'
+  import RichTextEditor from '@/modules/form/RichTextEditor.vue'
   import { useAuthStore } from '@/modules/auth/store'
   import { can } from '@/modules/auth/permissions'
   import { useNetworkStore } from '../store'
@@ -83,7 +84,7 @@
         title="Description courte (300 caractères au plus)"
         v-model="form.shortDescription"
       />
-      <ElementForm title="Description" v-model="form.description" />
+      <RichTextEditor v-model="form.description" title="Description" />
       <div class="switches">
         <label>
           <input v-model="form.visible" type="checkbox" />
