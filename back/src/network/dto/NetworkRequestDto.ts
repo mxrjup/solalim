@@ -78,6 +78,19 @@ export class NetworkRequestDto {
   @IsLongitude()
   longitude?: number;
 
+  /** Position as a full Plus Code of 8 or 10 digits (T6), instead of `latitude` and `longitude` (#384). */
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @MaxLength(20)
+  plusCode?: string;
+
+  /** `true`: the position goes back to the centre of the commune (a multipart body cannot send null). */
+  @IsOptional()
+  @Transform(toBoolean)
+  @IsBoolean()
+  resetPosition?: boolean;
+
   /** Left out: true on creation, unchanged on update. */
   @IsOptional()
   @Transform(toBoolean)

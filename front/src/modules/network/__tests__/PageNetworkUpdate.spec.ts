@@ -39,7 +39,8 @@ describe('PageNetworkUpdate', () => {
     const values = wrapper
       .findAll('input:not([type=file]):not([type=checkbox]):not([type=search])')
       .map((i) => (i.element as HTMLInputElement).value)
-    expect(values).toEqual(['Réseau 2', 'Court 2'])
+    // The last one is the position, empty here: the network has none.
+    expect(values).toEqual(['Réseau 2', 'Court 2', ''])
     expect(wrapper.find('.rich-text-input').text()).toBe('Description 2')
     const checked = wrapper
       .findAll('input[type=checkbox]')

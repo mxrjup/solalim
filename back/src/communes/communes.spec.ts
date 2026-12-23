@@ -4,6 +4,7 @@ import {
   EtalabCommune,
   fetchCentres,
   RawExecutor,
+  placeNetworks,
   toRows,
   upsertCommunes,
 } from './communes';
@@ -120,5 +121,25 @@ describe('upsertCommunes', () => {
     const execute = jest.fn();
     await upsertCommunes({ $executeRaw: execute }, []);
     expect(execute).not.toHaveBeenCalled();
+  });
+});
+
+describe('placeNetworks', () => {
+  it('only fills a missing position, from a commune that has a centre', async () => {
+    const queries: string[] = [];
+    const db: RawExecutor = {
+      $executeRaw: (query) => {
+        queries.push(query.join('?'));
+        return Promise.resolve(3);
+      },
+    };
+
+    expect(await placeNetworks(db)).toBe(3);
+
+    const sql = queries[0];
+    expect(sql).toContain('UPDATE "Network"');
+    // A coordinate that is written is never overwritten, even half of a position, a commune without centre gives nothing.
+    expect(sql).toContain('n."latitude" IS NULL AND n."longitude" IS NULL');
+    expect(sql).toContain('c."latitude" IS NOT NULL');
   });
 });

@@ -152,6 +152,73 @@ describe('FormNetwork', () => {
     expect(data).toMatchObject({ visible: 'false', active: 'true' })
   })
 
+  describe('position (#384)', () => {
+    const positionField = (wrapper: Awaited<ReturnType<typeof mountForm>>['wrapper']) =>
+      wrapper
+        .findAll('.form-element')
+        .find((e) => e.find('label').exists() && e.find('label').text().startsWith('Position'))!
+        .find('input')
+    const typePosition = async (
+      wrapper: Awaited<ReturnType<typeof mountForm>>['wrapper'],
+      text: string,
+    ) => {
+      await positionField(wrapper).setValue(text)
+      await wrapper.find('form').trigger('submit')
+      await flushPromises()
+    }
+    const shown = (latitude: number | null) => ({
+      ...network(3),
+      commune: montpellier,
+      latitude,
+      longitude: latitude === null ? null : 3.87,
+    })
+    const updated = () => sent(vi.mocked(networkApi.update).mock.calls[0]![1])
+
+    it('shows the saved position, and sends nothing about it when it is not touched', async () => {
+      vi.mocked(networkApi.update).mockResolvedValue(network(3))
+      const { wrapper } = await mountForm(user('NATIONAL_ADMIN'), shown(43.61))
+      expect(positionField(wrapper).element.value).toBe('43.61, 3.87')
+      await wrapper.find('form').trigger('submit')
+      await flushPromises()
+      expect(updated()).not.toHaveProperty('latitude')
+      expect(updated()).not.toHaveProperty('plusCode')
+      expect(updated()).not.toHaveProperty('resetPosition')
+    })
+
+    it('sends a Plus Code or two numbers, and resets when the field is emptied', async () => {
+      vi.mocked(networkApi.update).mockResolvedValue(network(3))
+      const first = await mountForm(user('NATIONAL_ADMIN'), shown(null))
+      await typePosition(first.wrapper, '8FW4V75V+8Q')
+      expect(updated()).toMatchObject({ plusCode: '8FW4V75V+8Q' })
+
+      vi.mocked(networkApi.update).mockClear()
+      const second = await mountForm(user('NATIONAL_ADMIN'), shown(null))
+      await typePosition(second.wrapper, '43.6119, 3.8772')
+      expect(updated()).toMatchObject({ latitude: '43.6119', longitude: '3.8772' })
+
+      vi.mocked(networkApi.update).mockClear()
+      const third = await mountForm(user('NATIONAL_ADMIN'), shown(43.61))
+      await typePosition(third.wrapper, '')
+      expect(updated()).toMatchObject({ resetPosition: 'true' })
+      expect(updated()).not.toHaveProperty('latitude')
+    })
+
+    it('asks for the centre of the commune when the field stays empty on a network without position', async () => {
+      vi.mocked(networkApi.update).mockResolvedValue(network(3))
+      const { wrapper } = await mountForm(user('NATIONAL_ADMIN'), shown(null))
+      await wrapper.find('form').trigger('submit')
+      await flushPromises()
+      expect(updated()).toMatchObject({ resetPosition: 'true' })
+    })
+
+    it('refuses a position that is neither, and sends nothing', async () => {
+      const { wrapper } = await mountForm(user('NATIONAL_ADMIN'), shown(null))
+      await typePosition(wrapper, 'près de la mairie')
+      expect(wrapper.find('[role=alert]').text()).toContain('Position')
+      expect(networkApi.update).not.toHaveBeenCalled()
+    })
+  })
+
   it('offers « Actif » to an admin', async () => {
     const { wrapper } = await mountForm(user('NATIONAL_ADMIN'))
     expect(wrapper.find('.switches').text()).toContain('Actif')

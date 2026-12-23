@@ -278,6 +278,12 @@
           régions.
         </li>
         <li>
+          La position est facultative. Elle place le réseau sur la carte : écrivez un code Plus
+          complet (8FW4V75V+8Q) ou deux nombres GPS (43.6119, 3.8772). Laissez le champ vide pour
+          placer le réseau au centre de sa commune. Pour revenir au centre de la commune plus tard,
+          videz le champ et enregistrez.
+        </li>
+        <li>
           La description courte (300 caractères au plus) et la description sont facultatives. La
           description a une barre d'outils : gras, italique, titres, listes et liens.
         </li>

@@ -94,7 +94,7 @@ Les commandes s'exécutent dans le conteneur du back, une fois, dans cet ordre.
    ```bash
    docker compose exec solalim-back npm run import-communes
    ```
-   On peut relancer la commande sans créer de doublon. Si le serveur n'a pas accès à `geo.api.gouv.fr`, les communes sont chargées sans position.
+   On peut relancer la commande sans créer de doublon. Si le serveur n'a pas accès à `geo.api.gouv.fr`, les communes sont chargées sans position. À chaque lancement, la commande donne aussi le centre de sa commune à chaque réseau qui n'a pas de position ; une coordonnée déjà écrite n'est jamais changée. Un réseau peut aussi être placé à la main dans son formulaire (champ « Position »).
 
 2. **Premier admin national.**
    ```bash

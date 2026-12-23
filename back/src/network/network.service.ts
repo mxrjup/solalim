@@ -12,6 +12,7 @@ import { PermissionService } from '../auth/permission.service';
 import { coded } from '../common/coded-error';
 import { MinioService } from '../minio/minio.service';
 import { PrismaService } from '../prisma/prisma.service';
+import { decodePlusCode } from '../producer/plus-code';
 import { NetworkRequestDto } from './dto/NetworkRequestDto';
 import {
   NetworkMapPointDto,
@@ -188,11 +189,12 @@ export class NetworkService {
     await this.permissions.assertNetwork(user, 'create', {
       communeId: commune?.id ?? null,
     });
+    const position = await this.position(dto, commune, null);
     const imageKey = await this.minio.uploadImage(file);
     try {
       const network = await this.prisma.$transaction(async (tx) => {
         const created = await tx.network.create({
-          data: { ...fields(dto, commune), imageKey },
+          data: { ...fields(dto, commune, position), imageKey },
           include: withCommune,
         });
         await this.log(tx, 'NETWORK_CREATED', user, created.id);
@@ -229,10 +231,11 @@ export class NetworkService {
       await this.permissions.assertNetwork(user, 'create', {
         communeId: commune.id,
       });
+    const position = await this.position(dto, commune, current.communeId);
     // Written only with a new file, so a concurrent image change is never undone.
     const imageKey = file ? await this.minio.uploadImage(file) : undefined;
 
-    const data = { ...fields(dto, commune), imageKey };
+    const data = { ...fields(dto, commune, position), imageKey };
     // Only the names of the fields that really change (ADR 0005, section 8): no line if none does.
     const changed = Object.entries(data)
       .filter(
@@ -290,6 +293,55 @@ export class NetworkService {
       throw toHttpError(error);
     }
     await this.removeImage(network.imageKey);
+  }
+
+  /**
+   * The columns of the position (#384): a Plus Code, two numbers, or `resetPosition` (the centre
+   * of the commune, even if it is the current one). Nothing given: a new commune gives its centre,
+   * otherwise the position stays as it is. Only one way at a time: 400.
+   */
+  private async position(
+    dto: NetworkRequestDto,
+    commune: CommuneRef | null,
+    currentCommuneId: number | null,
+  ): Promise<{ latitude?: number | null; longitude?: number | null }> {
+    const ways = [
+      dto.plusCode != null,
+      dto.latitude != null,
+      dto.resetPosition === true,
+    ].filter(Boolean);
+    if (ways.length > 1)
+      throw new BadRequestException([
+        'give a plusCode, or a latitude with a longitude, or resetPosition: only one',
+      ]);
+    // `!= null`: a JSON body can carry null, which @IsOptional lets through.
+    if (dto.plusCode != null) {
+      const point = decodePlusCode(dto.plusCode);
+      if (!point)
+        throw new BadRequestException([
+          'plusCode must be a full Plus Code of 8 or 10 digits, like 8FW4V75V+8Q',
+        ]);
+      return point;
+    }
+    if (dto.latitude != null)
+      return { latitude: dto.latitude, longitude: dto.longitude };
+    if (dto.resetPosition) {
+      const centre =
+        commune ??
+        (currentCommuneId === null
+          ? null
+          : await this.prisma.commune.findUnique({
+              where: { id: currentCommuneId },
+              select: { latitude: true, longitude: true },
+            }));
+      return {
+        latitude: centre?.latitude ?? null,
+        longitude: centre?.longitude ?? null,
+      };
+    }
+    return commune
+      ? { latitude: commune.latitude, longitude: commune.longitude }
+      : {};
   }
 
   /** One action log line, in the transaction of the change (ADR 0005, section 8). `details` holds field names only. */
@@ -353,13 +405,11 @@ const text = (value?: string) =>
  * A field left out stays as it is on update (undefined), an empty text clears it. `commune` is
  * given only when it is new: then the position defaults to its centre.
  */
-function fields(dto: NetworkRequestDto, commune: CommuneRef | null) {
-  const position =
-    dto.latitude !== undefined
-      ? { latitude: dto.latitude, longitude: dto.longitude }
-      : commune
-        ? { latitude: commune.latitude, longitude: commune.longitude }
-        : {};
+function fields(
+  dto: NetworkRequestDto,
+  commune: CommuneRef | null,
+  position: { latitude?: number | null; longitude?: number | null },
+) {
   return {
     name: dto.name,
     description: text(dto.description),
