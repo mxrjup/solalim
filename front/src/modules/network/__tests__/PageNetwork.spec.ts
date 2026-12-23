@@ -54,6 +54,18 @@ describe('PageNetwork search (P30)', () => {
     expect(wrapper.get('[role="status"]').text()).toBe('0 réseau trouvé')
   })
 
+  it('shows the text of a long description on the card, never its tags', async () => {
+    getPage.mockResolvedValue({
+      items: [{ ...network(1), shortDescription: null, description: '<h2>Titre</h2><p>Paniers &amp; <b>bio</b></p><p>Frais</p>' }],
+      total: 1,
+      pageSize: 10,
+    })
+    const wrapper = await mountPage()
+    const card = wrapper.get('.description')
+    expect(card.text()).toContain('Titre Paniers & bio Frais')
+    expect(card.find('h2, b').exists()).toBe(false)
+  })
+
   it('labels the search field', async () => {
     getPage.mockResolvedValue({ items: [], total: 0, pageSize: 10 })
     const wrapper = await mountPage()

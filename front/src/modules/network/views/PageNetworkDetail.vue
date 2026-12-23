@@ -3,6 +3,7 @@
   import { useRoute, useRouter } from 'vue-router'
   import { storeToRefs } from 'pinia'
   import CustomButton from '@/modules/basic/CustomButton.vue'
+  import RichText from '@/modules/basic/RichText.vue'
   import NetworkMembership from '../components/NetworkMembership.vue'
   import { useNetworkStore } from '../store'
   import { useAuthStore } from '@/modules/auth/store'
@@ -16,6 +17,10 @@
   const auth = useAuthStore()
   const { currentNetwork, isLoading, error } = storeToRefs(store)
   const id = Number(useRoute().params.id)
+  // The page has an h2 « Description » already: the titles of the text come one level below it (RGAA 9.1).
+  const description = computed(() =>
+    currentNetwork.value?.description?.replace(/<(\/?)h2>/g, '<$1h3>'),
+  )
   // Directory (P23): managers, and members with a role other than candidate. The back checks it again.
   const seesDirectory = computed(
     () =>
@@ -77,9 +82,9 @@
         {{ currentNetwork.shortDescription }}
       </p>
 
-      <section class="section">
+      <section v-if="description" class="section">
         <h2>Description</h2>
-        <p class="description">{{ currentNetwork.description }}</p>
+        <RichText class="description" :html="description" />
       </section>
 
       <section class="date">
@@ -216,7 +221,6 @@
   }
 
   .description {
-    white-space: pre-wrap;
     margin-top: 0.5rem;
     color: #222;
   }

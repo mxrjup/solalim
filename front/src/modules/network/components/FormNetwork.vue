@@ -3,6 +3,7 @@
   import { useRouter } from 'vue-router'
   import BaseForm from '@/modules/form/BaseForm.vue'
   import ElementForm from '@/modules/form/ElementForm.vue'
+  import RichTextEditor from '@/modules/form/RichTextEditor.vue'
   import { useAuthStore } from '@/modules/auth/store'
   import { can } from '@/modules/auth/permissions'
   import { useNetworkStore } from '../store'
@@ -26,7 +27,7 @@
   const commune = ref<CommuneDto | null>(props.network?.commune ?? null)
   const file = ref<File | null>(null)
 
-  // A referent edits their network but does not move it: only admins choose the commune.
+  // A referent edits their network but does not move it or switch it off: only admins choose the commune and `active`.
   const canMove = computed(() => can(auth.user, 'createNetwork'))
   // A regional admin is offered the communes of their regions only (the back refuses the others).
   const regionCodes = computed(() =>
@@ -83,13 +84,13 @@
         title="Description courte (300 caractères au plus)"
         v-model="form.shortDescription"
       />
-      <ElementForm title="Description" v-model="form.description" />
+      <RichTextEditor v-model="form.description" title="Description" />
       <div class="switches">
         <label>
           <input v-model="form.visible" type="checkbox" />
           Visible : le réseau est dans la liste publique et sur la carte
         </label>
-        <label>
+        <label v-if="canMove">
           <input v-model="form.active" type="checkbox" />
           Actif : le réseau fonctionne en ce moment
         </label>

@@ -4,6 +4,7 @@ import { createPinia, setActivePinia } from 'pinia'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import { networkApi } from '../services/network.api'
 import FormNetwork from '../components/FormNetwork.vue'
+import RichTextEditor from '@/modules/form/RichTextEditor.vue'
 import { montpellier, network } from './fixtures'
 import { user } from '@/modules/auth/__tests__/fixtures'
 import { useAuthStore } from '@/modules/auth/store'
@@ -93,6 +94,20 @@ describe('FormNetwork', () => {
     expect(router.currentRoute.value.path).toBe('/network')
   })
 
+  it('sends the long description as the HTML of the rich text editor', async () => {
+    vi.mocked(networkApi.update).mockResolvedValue(network(3))
+    const { wrapper } = await mountForm(user('NATIONAL_ADMIN'), {
+      ...network(3),
+      commune: montpellier,
+    })
+    wrapper.findComponent(RichTextEditor).vm.$emit('update:modelValue', '<p>Nos <em>paniers</em></p>')
+    await wrapper.find('form').trigger('submit')
+    await flushPromises()
+    expect(sent(vi.mocked(networkApi.update).mock.calls[0]![1]).description).toBe(
+      '<p>Nos <em>paniers</em></p>',
+    )
+  })
+
   it('refuses a creation without commune', async () => {
     const { wrapper } = await mountForm(user('NATIONAL_ADMIN'))
     await wrapper.find('form').trigger('submit')
@@ -125,6 +140,9 @@ describe('FormNetwork', () => {
     )
     expect(wrapper.find('input[type=search]').exists()).toBe(false)
     expect(wrapper.find('.commune').text()).toContain('Montpellier (34172), Occitanie')
+    // A referent may hide the network but not switch it off (A3): only « Visible » is offered.
+    expect(wrapper.find('.switches').text()).toContain('Visible')
+    expect(wrapper.find('.switches').text()).not.toContain('Actif')
 
     await wrapper.find('form').trigger('submit')
     await flushPromises()
@@ -132,6 +150,11 @@ describe('FormNetwork', () => {
     const data = sent(vi.mocked(networkApi.update).mock.calls[0]![1])
     expect(data).not.toHaveProperty('communeCode')
     expect(data).toMatchObject({ visible: 'false', active: 'true' })
+  })
+
+  it('offers « Actif » to an admin', async () => {
+    const { wrapper } = await mountForm(user('NATIONAL_ADMIN'))
+    expect(wrapper.find('.switches').text()).toContain('Actif')
   })
 
   it('searches on Enter instead of sending the form', async () => {
