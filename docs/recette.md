@@ -8,7 +8,7 @@ But : mettre une version de Solalim sur le serveur de recette et vérifier qu'el
 - [ ] Le nom de domaine pointe vers le serveur.
 - [ ] HTTPS marche devant nginx (`installation.md`, section 2), et `TRUSTED_PROXY` dans `.env` vaut l'adresse du proxy vue par nginx.
 - [ ] Le dépôt est cloné sur le serveur.
-- [ ] `.env` est rempli à partir de `.env.example` (`installation.md`, section 3). `APP_ORIGIN` vaut l'adresse exacte, en `https`. `COOKIE_SECURE=true` (la ligne est en commentaire dans le modèle : l'activer). `FEATURE_PARITE=false` et `VITE_FEATURE_PARITE=false` avant la version 1.0.0. `SEED_PASSWORD` est absent.
+- [ ] `.env` est rempli à partir de `.env.example` (`installation.md`, section 3). `APP_ORIGIN` vaut l'adresse exacte, en `https`. `COOKIE_SECURE` n'est pas à changer : `docker-compose.yml` ne le transmet pas, et la valeur par défaut est déjà bonne en production (cookie `Secure` avec préfixe `__Host-`). Le back refuse `COOKIE_SECURE=false` en production. `FEATURE_PARITE=false` et `VITE_FEATURE_PARITE=false` avant la version 1.0.0. `SEED_PASSWORD` est absent.
 - [ ] Les mots de passe de `.env` sont longs et uniques. `.env` n'est lisible que par son propriétaire (`chmod 600 .env`).
 - [ ] La sauvegarde de nuit est planifiée (`make backup` dans `cron`) et `backups/` est copié hors du serveur.
 

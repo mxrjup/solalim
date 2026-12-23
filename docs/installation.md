@@ -53,6 +53,19 @@ Changer au moins ces variables dans `.env` :
 | `MINIO_PUBLIC_URL` | `/image` (nginx sert les images). |
 | `FEATURE_PARITE`, `VITE_FEATURE_PARITE` | `false` avant la version 1.0.0. |
 
+### E-mails (facultatif avant la parité)
+
+Le back envoie des e-mails seulement si `SMTP_HOST` est rempli (mot de passe oublié, réponse à une candidature, récapitulatif d'une commande, ADR 0009). Sans lui, rien ne part : le back écrit seulement qu'il n'a pas envoyé. Avec le drapeau de parité éteint (le MVP), aucune de ces fonctions n'est ouverte : on peut laisser ces lignes vides.
+
+| Variable | Valeur |
+| --- | --- |
+| `SMTP_HOST` | Serveur d'envoi (par exemple `smtp.exemple.fr`). Vide : aucun e-mail. |
+| `SMTP_PORT` | `587` par défaut. |
+| `SMTP_SECURE` | `false` par défaut (STARTTLS sur le port 587). `true` pour TLS direct (port 465). En production avec `false`, le back exige STARTTLS : un serveur sans TLS est refusé. |
+| `SMTP_USER`, `SMTP_PASSWORD` | Compte d'envoi, si le serveur en demande un. Les deux vont ensemble : l'un sans l'autre, le back refuse de démarrer. |
+| `SMTP_FROM` | Adresse d'envoi sur une seule ligne, par exemple `"Solalim <noreply@solalim.exemple.fr>"`. **Obligatoire** si `SMTP_HOST` est rempli : le back refuse de démarrer sans elle. |
+| `MAIL_SUBJECT_PREFIX` | Début du sujet de chaque e-mail (60 caractères au plus). Par défaut : `[Circuits Courts Civam]`. |
+
 Ne pas définir `SEED_PASSWORD` dans `.env` (voir le seed, section 5). Ne jamais committer `.env`. Le back vérifie chaque variable au démarrage et refuse de démarrer si l'une manque.
 
 Si vous changez `VITE_API_BASE_URL` ou `VITE_FEATURE_PARITE`, reconstruire les images (`make build-prod`).
