@@ -23,7 +23,15 @@ solalim.exemple.fr {
 
 Avec cet exemple, mettre `HTTP_PORT=8080` dans `.env`. Ne jamais publier d'autre port que celui de nginx : le back (3001), la base (5432) et MinIO (9000) restent dans le réseau Docker.
 
-Point ouvert : avec un proxy devant nginx, le back voit l'adresse du proxy pour tous les visiteurs. La limite d'essais de connexion est alors partagée par tous. Le réglage (module `real_ip` de nginx) est suivi dans la tâche de déploiement en recette (#136). Voir l'ADR 0005, section « IP réelle ».
+Avec un proxy devant nginx, il faut dire à nginx quel proxy il peut croire, sinon le back voit l'adresse du proxy pour tous les visiteurs et la limite d'essais de connexion (30 en 15 minutes) est partagée par tout le site.
+
+1. Trouver l'adresse que nginx voit pour le proxy. Pour un proxy installé sur le serveur (comme Caddy ci-dessus), c'est la passerelle du réseau Docker : `docker network inspect <dossier>_app-network --format '{{(index .IPAM.Config 0).Gateway}}'` (par exemple `172.18.0.1`). Pour un proxy dans un autre conteneur ou sur une autre machine, c'est son adresse.
+2. Mettre cette adresse (ou le réseau du proxy seulement, `172.18.0.0/16`) dans `.env` : `TRUSTED_PROXY=172.18.0.1`. Une seule valeur. Jamais `0.0.0.0/0` ni un réseau qui contient des visiteurs : ils seraient crus sur leur `X-Forwarded-For`.
+3. `make deploy REF=...` (ou `make build-prod start-prod`). nginx lit alors `X-Forwarded-For` **seulement** pour une requête qui vient de cette adresse, et prend l'adresse la plus à droite qui n'est pas celle du proxy. Une valeur écrite par un visiteur n'est jamais utilisée.
+4. Fermer le port `HTTP_PORT` au pare-feu pour tout le monde sauf le proxy. Avec un proxy sur le même serveur, Docker peut montrer à nginx la passerelle comme source d'une connexion venue de l'extérieur (par exemple en IPv6) : un visiteur qui atteint ce port sans passer par le proxy serait alors cru sur son `X-Forwarded-For`.
+5. Vérifier (`docs/recette.md`, section 3) : deux personnes sur deux réseaux n'ont pas la même limite.
+
+Sans proxy devant nginx, laisser `TRUSTED_PROXY` absent : la valeur par défaut (`127.0.0.1`) ne correspond à aucune requête venue de l'extérieur. Voir l'ADR 0005, section « IP réelle ».
 
 ## 3. Fichier `.env`
 
@@ -120,7 +128,7 @@ Le détail des cas d'échec est dans `README.md`, section « Sauvegarde et resta
 | Les images ne s'affichent pas | MinIO arrêté, ou volume d'une ancienne image MinIO | `docker compose logs minIO`. Pour un ancien volume, voir l'ADR 0004. |
 | Les communes n'ont pas de position | `geo.api.gouv.fr` n'était pas joignable pendant l'import | Relancer `npm run import-communes` quand le serveur a Internet. |
 | Une page blanche après une mise à jour | Le navigateur garde l'ancienne version | Recharger sans cache. nginx marque `index.html` en `no-cache`. |
-| 429 à la connexion | Trop d'essais depuis la même adresse | Attendre. Si cela touche tout le monde, voir « Point ouvert » (section 2). |
+| 429 à la connexion | Trop d'essais depuis la même adresse | Attendre. Si cela touche tout le monde, vérifier `TRUSTED_PROXY` (section 2). |
 | `docker compose ps` montre un service « unhealthy » | Base ou MinIO ne répond pas | `docker compose logs <service>`, puis `make start-prod`. |
 
 Pour voir les journaux en continu : `make logs`. Pour tout arrêter sans perdre les données : `make stop-prod` (ne jamais ajouter `-v` : il efface les volumes).

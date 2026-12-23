@@ -8,7 +8,7 @@ Source : ADR 0005 et `SECURITY.md`. Résumé de ce qui est en place.
 | Garde global | Lit le cookie, relit rôle, régions et adhésions en base à chaque requête (un changement de droits agit tout de suite). Refus par défaut (`@Public()` pour ouvrir). |
 | CSRF | Cookie `SameSite=Lax` et contrôle de l'en-tête `Origin` sur toute écriture. |
 | Mots de passe | `scrypt` de Node. Mot de passe temporaire de 16 caractères, valable 7 jours, à changer à la première connexion. |
-| Connexion | Limite d'essais (`@nestjs/throttler`), en mémoire (une seule instance). Compter sur `trust proxy` à un seul saut : voir `docs/installation.md`, section « HTTPS ». |
+| Connexion | Limite d'essais (`@nestjs/throttler`), en mémoire (une seule instance). Le back fait confiance à un seul saut (`trust proxy`, celui de nginx). Derrière un proxy HTTPS, nginx lit l'adresse réelle du visiteur dans `X-Forwarded-For` seulement si la requête vient de `TRUSTED_PROXY` : voir `docs/installation.md`, section 2. |
 | Droits | `PermissionService` : une matrice rôle × action × région (ADR 0005, section 7). Hors périmètre, un compte ou un réseau caché répond 404. |
 | Comptes | Pas d'auto-action dangereuse (`SELF_ACTION`), jamais de dernier admin national perdu (`LAST_NATIONAL_ADMIN`), écritures gardées par l'état lu (`CONCURRENT_CHANGE`). |
 | Journal | `JournalEntry` : qui, quoi, sur quoi. Aucune donnée personnelle dans `details`. L'effacement d'un compte vide aussi les détails des lignes qui le concernent. |
