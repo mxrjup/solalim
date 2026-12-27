@@ -87,6 +87,7 @@ describe('Editing links (A9)', () => {
 
     expect(list.find('a[href="/nouvelle-page"]').exists()).toBe(seen)
     expect(list.find('a[href="/pages/accueil/modifier"]').exists()).toBe(seen)
+    expect(list.find('a[href="/pages/mentions-legales/modifier"]').exists()).toBe(seen)
     expect(missing.find('a[href="/pages/mentions-legales/modifier"]').exists()).toBe(seen)
   })
 })
@@ -107,6 +108,13 @@ describe('PageContentList', () => {
 
     expect(pageApi.list).toHaveBeenLastCalledWith('civam')
     expect(wrapper.find('[role=status]').text()).toBe('Aucune page')
+  })
+
+  it('sends someone signed in to the home text itself: their home page shows networks (#440)', async () => {
+    useAuthStore().user = user()
+    vi.mocked(pageApi.list).mockResolvedValue([page('accueil', 'Bienvenue')])
+    const wrapper = await open(PageContentList, '/pages')
+    expect(wrapper.find('li a').attributes('href')).toBe('/pages/accueil')
   })
 
   it('drops the answer of an older search', async () => {

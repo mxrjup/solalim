@@ -796,8 +796,9 @@
         <li>En bas de l'écran, cliquez sur « Pages d'information ».</li>
         <li>
           Pour ajouter une page, cliquez sur « Créer une page ». Pour changer le texte de l'accueil,
-          cliquez sur « Modifier le texte d'accueil ». Pour changer une autre page, ouvrez-la, puis
-          cliquez sur « Modifier cette page ».
+          cliquez sur « Modifier le texte d'accueil ». Pour les mentions légales, cliquez sur «
+          Modifier les mentions légales ». Pour changer une autre page, ouvrez-la, puis cliquez sur
+          « Modifier cette page ».
         </li>
         <li>
           Écrivez le titre et le texte. Pour mettre en forme, sélectionnez du texte, puis cliquez
