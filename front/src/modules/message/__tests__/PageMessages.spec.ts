@@ -170,6 +170,33 @@ describe('PageMessages', () => {
     expect(wrapper.findAll('h3').map((h) => h.text())).toEqual(['Corrigé', 'Titre 2'])
   })
 
+  it('gives the draft of a new message back after « Annuler » and after a change (#441)', async () => {
+    vi.mocked(messageApi.list).mockResolvedValue([message(1), message(2)])
+    vi.mocked(messageApi.update).mockResolvedValue(message(2, { title: 'Corrigé' }))
+    const { wrapper, button, write } = await open('/network/2/messages', user('NATIONAL_ADMIN'))
+    const values = () => [
+      wrapper.find<HTMLInputElement>('form input').element.value,
+      wrapper.find<HTMLTextAreaElement>('form textarea').element.value,
+    ]
+    await wrapper.find('form input').setValue('Brouillon')
+    await wrapper.find('form textarea').setValue('À finir')
+    await wrapper.find('#modifier-1').trigger('click')
+    // From one message to another: the draft is still the new message.
+    await wrapper.find('#modifier-2').trigger('click')
+    expect(values()[0]).toBe('Titre 2')
+    await button('Annuler').trigger('click')
+    expect(values()).toEqual(['Brouillon', 'À finir'])
+
+    await wrapper.find('#modifier-2').trigger('click')
+    await write('Corrigé', 'Retrait jeudi')
+    expect(values()).toEqual(['Brouillon', 'À finir'])
+
+    // Published: nothing comes back.
+    vi.mocked(messageApi.create).mockResolvedValue(message(3))
+    await write('Brouillon', 'Fini')
+    expect(values()).toEqual(['', ''])
+  })
+
   it('keeps the form of a call in progress, so that its error shows', async () => {
     vi.mocked(messageApi.list).mockResolvedValue([message(1), message(2)])
     let fail!: (e: unknown) => void

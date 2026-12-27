@@ -241,10 +241,16 @@ describe('PageUserForm, edit', () => {
         .findAll('input')
         .find((i) => (i.element as HTMLInputElement).value === '06 12 34 56 78')!
       expect(wrapper.get(`label[for="${field.attributes('id')}"]`).text()).toContain('Téléphone')
+      // Not touched, not sent: an old number would undo the one the member just wrote (#442).
+      vi.mocked(userApi.update).mockResolvedValueOnce(other)
+      await wrapper.find('form').trigger('submit')
+      await flushPromises()
+      expect(vi.mocked(userApi.update).mock.calls[0]![1]).not.toHaveProperty('phone')
+
       await field.setValue('  ')
       await wrapper.find('form').trigger('submit')
       await flushPromises()
-      expect(vi.mocked(userApi.update).mock.calls[0]![1]).toMatchObject({ phone: null })
+      expect(vi.mocked(userApi.update).mock.calls[1]![1]).toMatchObject({ phone: null })
 
       // A creation never sends it: the back refuses unknown fields.
       const creation = await mountPage(user('NATIONAL_ADMIN'), '/comptes/nouveau')
