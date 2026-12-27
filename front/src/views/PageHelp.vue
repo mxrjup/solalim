@@ -338,7 +338,8 @@
         <li>
           Pour chaque réseau, la page montre les commandes en cours : état, dates, producteur, et la
           mention « Sans achat » si personne n'a encore commandé. Un producteur voit seulement ses
-          propres commandes.
+          propres commandes. S'il y a plus de 10 commandes en cours, utilisez « Suivant » et
+          « Précédent » sous la liste du réseau.
         </li>
         <li>Un référent ou un admin voit aussi le nombre de candidatures en attente.</li>
         <li>Cliquez sur le nom d'une commande pour la modifier ou changer son état.</li>
@@ -507,7 +508,8 @@
           pour chaque acheteur, par exemple par la liste de ses achats.
         </li>
         <li>
-          Cliquez sur « Envoyer ». La page montre le texte envoyé. Pour la même commande, attendez
+          Cliquez sur « Envoyer ». La page montre le texte envoyé. Elle dit aussi combien de
+          personnes ne reçoivent rien, car leur compte est désactivé. Pour la même commande, attendez
           une heure avant un nouvel envoi.
         </li>
       </ol>
@@ -593,8 +595,8 @@
         </li>
         <li>
           Cliquez sur « Accepter » : la personne devient acheteur du réseau. Cliquez sur « Refuser »
-          : la candidature est fermée. La personne peut refaire une candidature. L'application
-          n'envoie pas encore d'e-mail : prévenez la personne.
+          : la candidature est fermée. La personne peut refaire une candidature. Elle reçoit votre
+          réponse par e-mail si l'envoi d'e-mails est réglé sur le site. Sinon, prévenez-la.
         </li>
         <li>Vous ne pouvez pas répondre à votre propre candidature.</li>
         <li>

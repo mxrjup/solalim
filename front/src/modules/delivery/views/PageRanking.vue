@@ -90,11 +90,11 @@
       <p v-else-if="!failure && ranking.total">Il n'y a plus d'acheteur sur cette page.</p>
       <!-- Also on an empty last page (an account deactivated meanwhile): the way back stays. -->
       <PageSelector
-        v-if="page > 1 || ranking.total > ranking.pageSize"
-        :page="page"
-        :has-next="page * ranking.pageSize < ranking.total"
-        @prev="load(page - 1)"
-        @next="load(page + 1)"
+        v-if="wantedPage > 1 || ranking.total > ranking.pageSize"
+        :page="wantedPage"
+        :has-next="wantedPage * ranking.pageSize < ranking.total"
+        @prev="load(wantedPage - 1)"
+        @next="load(wantedPage + 1)"
       />
     </template>
   </div>

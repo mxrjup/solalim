@@ -129,6 +129,7 @@ describe('PageRanking (A8)', () => {
     await flushPromises()
     expect(wrapper.find('[role=alert]').exists()).toBe(true)
     expect(wrapper.find('table').exists()).toBe(false)
+    expect(button('Précédent').attributes('disabled')).toBeUndefined()
     await button('Réessayer').trigger('click')
     await flushPromises()
     expect(historyApi.ranking).toHaveBeenLastCalledWith(2)

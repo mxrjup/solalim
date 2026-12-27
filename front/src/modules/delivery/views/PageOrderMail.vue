@@ -24,13 +24,20 @@
   const recipients = ref<OrderMailPreviewDto['recipients']>([])
   const form = reactive({ subject: '', body: '', userIds: [] as number[] })
   /** What was sent; the page then shows it instead of the form. */
-  const sent = ref<{ subject: string; body: string; count: number } | null>(null)
+  const sent = ref<{ subject: string; body: string; count: number; missed: number } | null>(null)
   const failure = ref('')
   const buyersError = ref('')
   const title = ref<HTMLElement>()
   const result = ref<HTMLElement>()
 
   const count = (n: number) => `${n} acheteur${n > 1 ? 's' : ''}`
+  // The back leaves out the accounts that are not active.
+  const missedText = (n: number) =>
+    n > 1
+      ? ` ${n} acheteurs ne reçoivent rien : leurs comptes sont désactivés.`
+      : n === 1
+        ? ' 1 acheteur ne reçoit rien : son compte est désactivé.'
+        : ''
 
   async function load() {
     failure.value = ''
@@ -65,7 +72,12 @@
     const { subject, body, userIds } = form
     try {
       const answer = await orderMailApi.send(id, { subject, body, userIds })
-      sent.value = { subject, body, count: answer.recipients }
+      sent.value = {
+        subject,
+        body,
+        count: answer.recipients,
+        missed: userIds.length - answer.recipients,
+      }
     } catch (e) {
       throw new Error(
         apiErrorMessage(e, "L'e-mail n'a pas pu partir. Réessayez.", {
@@ -102,7 +114,9 @@
       </p>
       <!-- Always in the page, so that screen readers announce the change of its text. -->
       <p ref="result" role="status" tabindex="-1" class="done">
-        {{ sent ? `E-mail en cours d'envoi à ${count(sent.count)}.` : '' }}
+        {{
+          sent ? `E-mail en cours d'envoi à ${count(sent.count)}.${missedText(sent.missed)}` : ''
+        }}
       </p>
 
       <section v-if="sent" aria-labelledby="envoye">

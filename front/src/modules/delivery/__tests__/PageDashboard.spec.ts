@@ -159,7 +159,45 @@ describe('PageDashboard', () => {
     ])
     const [first, second] = wrapper.findAll('section')
     expect(first!.text()).toContain("Vous n'avez aucune commande en cours.")
-    expect(second!.text()).toMatch(/Vos 1 commandes les plus\s+récentes, sur 12\./)
+    expect(second!.text()).toMatch(/Vos 12 commandes en cours, la plus récente\s+d'abord\./)
+  })
+
+  it('reaches the running deliveries after the tenth (#437)', async () => {
+    vi.mocked(networkApi.getManaged).mockResolvedValue(networks(2))
+    const ten = Array.from({ length: 10 }, (_, i) => delivery({ id: i + 1 }))
+    vi.mocked(deliveryApi.list)
+      .mockResolvedValueOnce({ items: ten, total: 12, pageSize: 10 })
+      .mockRejectedValueOnce(axiosError(500))
+      .mockResolvedValue({
+        items: [delivery({ id: 11, name: 'Ancienne' }), delivery({ id: 12 })],
+        total: 12,
+        pageSize: 10,
+      })
+    const wrapper = await open()
+    const pages = wrapper.find('nav[aria-label="Pages des commandes de Réseau 2"]')
+    const [previous, next] = pages.findAll('button')
+    await next!.trigger('click')
+    await flushPromises()
+    // The page failed: it can be asked again, and the way back stays.
+    expect(wrapper.find('[role=alert]').exists()).toBe(true)
+    expect(previous!.attributes('disabled')).toBeUndefined()
+    await wrapper.find('[aria-label^="Réessayer"]').trigger('click')
+    await flushPromises()
+    expect(vi.mocked(deliveryApi.list).mock.calls.map((c) => c[2])).toEqual([1, 2, 2])
+    expect(wrapper.find('a[href="/commandes/11"]').text()).toBe('Ancienne')
+    expect(next!.attributes('disabled')).toBeDefined()
+  })
+
+  it('goes back to the first page when the last one is empty', async () => {
+    vi.mocked(networkApi.getManaged).mockResolvedValue(networks(2))
+    vi.mocked(deliveryApi.list)
+      .mockResolvedValueOnce({ items: [delivery()], total: 11, pageSize: 10 })
+      .mockResolvedValueOnce({ items: [], total: 10, pageSize: 10 })
+      .mockResolvedValueOnce({ items: [delivery({ id: 9 })], total: 10, pageSize: 10 })
+    const wrapper = await open()
+    await wrapper.find('nav[aria-label^="Pages des"] button:last-child').trigger('click')
+    await flushPromises()
+    expect(wrapper.find('a[href="/commandes/9"]').exists()).toBe(true)
   })
 
   it('keeps the other networks when the deliveries of one fail', async () => {
