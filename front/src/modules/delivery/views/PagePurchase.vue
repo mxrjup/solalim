@@ -156,7 +156,7 @@
             }"
             @status="status = $event"
           />
-          <LeaveDialog v-if="canOrder" :has-changes="() => !!form?.hasChanges()">
+          <LeaveDialog v-if="canOrder" :form="form">
             Les quantités saisies ne sont pas enregistrées. Elles seront perdues.
           </LeaveDialog>
         </template>

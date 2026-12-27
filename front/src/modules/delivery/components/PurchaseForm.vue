@@ -51,8 +51,9 @@
 
   const isChanged = (p: ProductDto) =>
     toThousandths(wanted[p.id] || '0') !== toThousandths(savedOf(p.id))
-  /** For the page: true while something typed is not saved. */
-  defineExpose({ hasChanges: () => props.products.some(isChanged) })
+  let saving: Promise<void> | undefined
+  /** For the page: true while something typed is not saved, and the end of the save in progress. */
+  defineExpose({ hasChanges: () => props.products.some(isChanged), saved: () => saving })
 
   /** The error of what is typed for a product; empty when it is right. */
   function check(p: ProductDto): string {
@@ -63,8 +64,11 @@
     return ''
   }
 
+  function submit() {
+    if (!isSaving.value) saving = save()
+  }
+
   async function save() {
-    if (isSaving.value) return
     emit('status', '')
     failure.value = ''
     for (const p of props.products) errors[p.id] = check(p)
@@ -101,7 +105,7 @@
 </script>
 
 <template>
-  <component :is="preview ? 'div' : 'form'" :novalidate="!preview" @submit.prevent="save">
+  <component :is="preview ? 'div' : 'form'" :novalidate="!preview" @submit.prevent="submit">
     <ul class="products">
       <li v-for="p in products" :key="p.id" class="product">
         <img v-if="p.imageUrl" :src="p.imageUrl" alt="" width="96" height="96" loading="lazy" />

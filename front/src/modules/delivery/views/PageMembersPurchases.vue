@@ -108,12 +108,16 @@
     if (userId !== editedId.value) {
       // The members order meanwhile: an old quantity shown here would replace theirs (#439).
       isOpening = true
+      // The form of another member goes now: what is typed in it meanwhile would be lost.
+      editedId.value = null
+      status.value = 'Lecture des achats actuels...'
       try {
         grid.value = await purchaseApi.grid(id)
       } catch (e) {
         failure.value = apiErrorMessage(e, 'Impossible de lire les achats actuels. Réessayez.')
         return
       } finally {
+        status.value = ''
         isOpening = false
       }
       editedId.value = userId
@@ -263,7 +267,7 @@
           @click="leaveForm('fermer-achats', close)"
           >Fermer</CustomButton
         >
-        <LeaveDialog ref="leaveDialog" :has-changes="() => !!form?.hasChanges()">
+        <LeaveDialog ref="leaveDialog" :form="form">
           Les achats saisis pour {{ fullName(edited) }} ne sont pas enregistrés. Ils seront perdus.
         </LeaveDialog>
       </section>

@@ -168,9 +168,11 @@ describe('PageMembersPurchases', () => {
     expect(await leave()).toBe(true)
     await wrapper.find('#quantite-1').setValue('4')
     const stay = leave()
+    await flushPromises()
     await wrapper.findAll('dialog button')[0]!.trigger('click')
     expect(await stay).toBe(false)
     const go = leave()
+    await flushPromises()
     await wrapper.findAll('dialog button')[1]!.trigger('click')
     expect(await go).toBe(true)
   })
@@ -184,6 +186,17 @@ describe('PageMembersPurchases', () => {
     await flushPromises()
     expect((wrapper.find('#quantite-1').element as HTMLInputElement).value).toBe('4')
     expect(wrapper.findAll('tbody tr')[1]!.text()).toContain('10,00 €')
+  })
+
+  it('takes the old form away while the quantities of another member are read', async () => {
+    const wrapper = await open()
+    await wrapper.find('#modifier-7').trigger('click')
+    await flushPromises()
+    vi.mocked(purchaseApi.grid).mockReturnValue(new Promise(() => {}))
+    await wrapper.find('#modifier-8').trigger('click')
+    await flushPromises()
+    expect(wrapper.find('form').exists()).toBe(false)
+    expect(wrapper.find('.done').text()).toBe('Lecture des achats actuels...')
   })
 
   it('opens no form when the quantities cannot be read, or when the person is gone', async () => {

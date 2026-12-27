@@ -151,11 +151,30 @@ describe('PagePurchase', () => {
     await wrapper.find('#quantite-1').setValue('2')
     expect(reload()).toBe(true)
     const stay = leave()
+    await flushPromises()
     await wrapper.findAll('dialog button')[0]!.trigger('click')
     expect(await stay).toBe(false)
     const go = leave()
+    await flushPromises()
     await wrapper.findAll('dialog button')[1]!.trigger('click')
     expect(await go).toBe(true)
+
+    // Two « back » in a row: one question, the same answer.
+    const both = [leave(), leave()]
+    await flushPromises()
+    await wrapper.findAll('dialog button')[1]!.trigger('click')
+    expect(await Promise.all(both)).toEqual([true, true])
+
+    // During a save, the page waits for its end: no question when it works.
+    vi.mocked(HTMLDialogElement.prototype.showModal).mockClear()
+    let end!: (saved: MyPurchaseDto[]) => void
+    vi.mocked(purchaseApi.saveMine).mockReturnValue(new Promise((done) => (end = done)))
+    await wrapper.find('form').trigger('submit')
+    const waiting = leave()
+    end([bought(1, '2.000')])
+    expect(await waiting).toBe(true)
+    expect(HTMLDialogElement.prototype.showModal).not.toHaveBeenCalled()
+    await wrapper.find('#quantite-1').setValue('3')
 
     // Signed out meanwhile: nothing can be saved, no question.
     useAuthStore().user = null
