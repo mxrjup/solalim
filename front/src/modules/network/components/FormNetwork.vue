@@ -31,18 +31,26 @@
     !n || n.latitude === null || n.longitude === null ? '' : `${n.latitude}, ${n.longitude}`
   const savedPosition = positionOf(props.network)
   const position = ref(savedPosition)
-  const positionNote = ref('')
+  const moved = computed(
+    () => !!commune.value && commune.value.code !== props.network?.commune?.code,
+  )
   // The saved position is the one of the old commune: it goes, and the page says it (#431). The API
   // does not tell an exact position from the centre of the commune, so nothing is kept in silence.
-  watch(commune, (chosen) => {
-    if (!savedPosition) return
-    if (chosen?.code === props.network?.commune?.code) {
-      if (!position.value.trim()) position.value = savedPosition
-    } else if (position.value === savedPosition || !position.value.trim()) {
+  let emptied = false
+  watch(moved, (isMoved) => {
+    if (isMoved && savedPosition && position.value === savedPosition) {
       position.value = ''
-      positionNote.value = `Position vidée : le réseau sera au centre de ${chosen?.name}. Pour garder l'ancienne position, écrivez ${savedPosition}.`
+      emptied = true
+    } else if (!isMoved && emptied) {
+      if (!position.value.trim()) position.value = savedPosition
+      emptied = false
     }
   })
+  const positionNote = computed(() =>
+    moved.value && savedPosition && !position.value.trim()
+      ? `Position vidée : le réseau sera au centre de ${commune.value!.name}. Pour garder l'ancienne position, écrivez ${savedPosition}.`
+      : '',
+  )
   const file = ref<File | null>(null)
 
   // A referent edits their network but does not move it: only admins choose the commune.
@@ -66,9 +74,8 @@
   async function save() {
     if (!props.network && !commune.value)
       throw new Error('Commune : champ obligatoire. Choisissez-la dans la liste.')
-    const moved = !!commune.value && commune.value.code !== props.network?.commune?.code
     // A position is sent when it changed, or when the commune did: alone, a new commune gives its centre.
-    const changed = moved || position.value !== savedPosition
+    const changed = moved.value || position.value !== savedPosition
     const place = changed ? readPosition(position.value) : undefined
     if (changed && !place)
       throw new Error(
@@ -81,7 +88,7 @@
     data.append('visible', String(form.visible))
     // Not shown, not sent: an old value would refuse the whole form after an admin changed it.
     if (canSwitchOff.value) data.append('active', String(form.active))
-    if (moved) data.append('communeCode', commune.value!.code)
+    if (moved.value) data.append('communeCode', commune.value!.code)
     if (place && 'plusCode' in place) data.append('plusCode', place.plusCode)
     else if (place && place.latitude !== null) {
       data.append('latitude', String(place.latitude))
@@ -132,7 +139,7 @@
         v-model="position"
         title="Position (facultatif, code Plus 8FW4V75V+8Q ou GPS 43.6119, 3.8772 ; vide : centre de la commune)"
       />
-      <p aria-live="polite" class="position-note">{{ position.trim() ? '' : positionNote }}</p>
+      <p aria-live="polite" class="position-note">{{ positionNote }}</p>
       <div class="switches">
         <label>
           <input v-model="form.visible" type="checkbox" />

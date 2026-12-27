@@ -234,6 +234,13 @@ describe('FormNetwork', () => {
       expect(positionField(wrapper).element.value).toBe('43.61, 3.87')
       expect(note()).toBe('')
 
+      // Emptied by hand: it stays empty, also after another commune.
+      await positionField(wrapper).setValue('')
+      await choose(1)
+      expect(note()).toContain('au centre de Paris')
+      await choose(0)
+      expect(positionField(wrapper).element.value).toBe('')
+
       await choose(1)
       await wrapper.find('form').trigger('submit')
       await flushPromises()
