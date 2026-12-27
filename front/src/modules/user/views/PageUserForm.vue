@@ -41,8 +41,12 @@
   const created = ref<CreatedUserDto | null>(null)
   const resultTitle = ref<HTMLElement>()
 
+  /** The account the fields were filled with. `user` can be newer: an account action reads it again. */
+  let filled: UserDto | null = null
+
   function fill(u: UserDto) {
     user.value = u
+    filled = u
     Object.assign(form, {
       firstName: u.firstName,
       lastName: u.lastName,
@@ -87,7 +91,7 @@
       email: form.email.trim(),
       // Sent only when it changes: an old value would undo a promotion made meanwhile. Never one's own (SELF_ACTION).
       globalRole:
-        national.value && !self.value && form.globalRole !== user.value?.globalRole
+        national.value && !self.value && form.globalRole !== filled?.globalRole
           ? form.globalRole
           : undefined,
       regionIds: regional && !self.value ? regionIds.value : undefined,
@@ -102,7 +106,7 @@
         fill(
           await userApi.update(id, {
             ...dto,
-            ...(parityEnabled && phone !== (user.value?.phone ?? '') && { phone: phone || null }),
+            ...(parityEnabled && phone !== (filled?.phone ?? '') && { phone: phone || null }),
           }),
         )
         saved.value = 'Modifications enregistrées.'
