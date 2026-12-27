@@ -14,7 +14,11 @@ import type { DeliveryDetailDto, DeliveryState, ProductDto } from '../types'
 import PageMyOrders from '../views/PageMyOrders.vue'
 import PagePurchase from '../views/PagePurchase.vue'
 
-vi.mock('vue-router', () => ({ useRoute: () => ({ params: { id: '5' } }) }))
+const { leaveRoute } = vi.hoisted(() => ({ leaveRoute: vi.fn() }))
+vi.mock('vue-router', () => ({
+  useRoute: () => ({ params: { id: '5' } }),
+  onBeforeRouteLeave: leaveRoute,
+}))
 vi.mock('@/modules/message/services/message.api', () => ({ messageApi: { list: vi.fn() } }))
 vi.mock('../services/delivery.api', () => ({ deliveryApi: { get: vi.fn(), list: vi.fn() } }))
 vi.mock('../services/purchase.api', () => ({ purchaseApi: { mine: vi.fn(), saveMine: vi.fn() } }))
@@ -126,6 +130,38 @@ describe('PagePurchase', () => {
     await wrapper.find('form').trigger('submit')
     expect(purchaseApi.saveMine).toHaveBeenCalledOnce()
     expect(wrapper.find('.done').text()).toBe('Aucun changement à enregistrer.')
+  })
+
+  it('asks before the page is left or reloaded with something typed (#438)', async () => {
+    HTMLDialogElement.prototype.showModal = vi.fn()
+    HTMLDialogElement.prototype.close = vi.fn(function (this: HTMLDialogElement) {
+      this.dispatchEvent(new Event('close'))
+    })
+    as('BUYER')
+    const wrapper = await open(delivery([product(1)]))
+    const leave = leaveRoute.mock.lastCall![0] as () => boolean | Promise<boolean>
+    const reload = () => {
+      const event = new Event('beforeunload', { cancelable: true })
+      window.dispatchEvent(event)
+      return event.defaultPrevented
+    }
+    expect(await leave()).toBe(true)
+    expect(reload()).toBe(false)
+
+    await wrapper.find('#quantite-1').setValue('2')
+    expect(reload()).toBe(true)
+    const stay = leave()
+    await wrapper.findAll('dialog button')[0]!.trigger('click')
+    expect(await stay).toBe(false)
+    const go = leave()
+    await wrapper.findAll('dialog button')[1]!.trigger('click')
+    expect(await go).toBe(true)
+
+    // Signed out meanwhile: nothing can be saved, no question.
+    useAuthStore().user = null
+    expect(await leave()).toBe(true)
+    wrapper.unmount()
+    expect(reload()).toBe(false)
   })
 
   it('says which quantity is kept when the quota is short', async () => {

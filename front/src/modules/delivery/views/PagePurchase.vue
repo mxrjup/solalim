@@ -17,6 +17,7 @@
     type MyPurchaseDto,
     type PurchaseItem,
   } from '../purchase'
+  import LeaveDialog from '../components/LeaveDialog.vue'
   import PurchaseForm from '../components/PurchaseForm.vue'
   import { deliveryApi } from '../services/delivery.api'
   import { purchaseApi } from '../services/purchase.api'
@@ -38,6 +39,7 @@
   const missing = ref(false)
   const status = ref('')
   const title = ref<HTMLElement>()
+  const form = ref<InstanceType<typeof PurchaseForm>>()
 
   const canOrder = computed(
     () => delivery.value?.state === 'OPEN' && buysIn(auth.user, delivery.value.networkId),
@@ -142,6 +144,7 @@
             Écrivez une quantité par produit. Pour annuler un achat, effacez sa quantité.
           </p>
           <PurchaseForm
+            ref="form"
             :products="delivery.products"
             :purchases="isPreview ? [] : purchases"
             :preview="isPreview"
@@ -153,6 +156,9 @@
             }"
             @status="status = $event"
           />
+          <LeaveDialog v-if="canOrder" :has-changes="() => !!form?.hasChanges()">
+            Les quantités saisies ne sont pas enregistrées. Elles seront perdues.
+          </LeaveDialog>
         </template>
       </template>
 

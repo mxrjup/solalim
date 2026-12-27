@@ -379,6 +379,9 @@
           Vous pouvez changer vos quantités tant que la commande est ouverte. Pour annuler un achat,
           effacez sa quantité, puis enregistrez.
         </li>
+        <li>
+          Si vous quittez la page avant d'enregistrer, l'application vous demande de confirmer.
+        </li>
       </ol>
       <h3>Revoir ses achats</h3>
       <p>
@@ -477,8 +480,8 @@
           sous le tableau, puis enregistrez. Une quantité effacée retire l'achat.
         </li>
         <li>
-          Si vous fermez la saisie ou changez de membre avant d'enregistrer, l'application vous
-          demande de confirmer.
+          Si vous fermez la saisie, changez de membre ou quittez la page avant d'enregistrer,
+          l'application vous demande de confirmer.
         </li>
         <li>Les quotas s'appliquent. Une commande gelée ou terminée ne se modifie plus.</li>
       </ol>
