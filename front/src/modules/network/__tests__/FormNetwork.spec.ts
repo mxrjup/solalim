@@ -100,7 +100,9 @@ describe('FormNetwork', () => {
       ...network(3),
       commune: montpellier,
     })
-    wrapper.findComponent(RichTextEditor).vm.$emit('update:modelValue', '<p>Nos <em>paniers</em></p>')
+    wrapper
+      .findComponent(RichTextEditor)
+      .vm.$emit('update:modelValue', '<p>Nos <em>paniers</em></p>')
     await wrapper.find('form').trigger('submit')
     await flushPromises()
     expect(sent(vi.mocked(networkApi.update).mock.calls[0]![1]).description).toBe(
@@ -149,7 +151,9 @@ describe('FormNetwork', () => {
 
     const data = sent(vi.mocked(networkApi.update).mock.calls[0]![1])
     expect(data).not.toHaveProperty('communeCode')
-    expect(data).toMatchObject({ visible: 'false', active: 'true' })
+    // Not shown, not sent: an admin may have changed it meanwhile (#432).
+    expect(data).not.toHaveProperty('active')
+    expect(data).toMatchObject({ visible: 'false' })
   })
 
   describe('position (#384)', () => {
@@ -211,6 +215,45 @@ describe('FormNetwork', () => {
       expect(updated()).toMatchObject({ resetPosition: 'true' })
     })
 
+    it('saves what the field shows after a change of commune (#431)', async () => {
+      vi.mocked(networkApi.searchCommunes).mockResolvedValue([montpellier, paris])
+      vi.mocked(networkApi.update).mockResolvedValue(network(3))
+      const { wrapper } = await mountForm(user('NATIONAL_ADMIN'), shown(43.61))
+      const choose = async (index: number) => {
+        await search(wrapper, 'commune')
+        await wrapper.findAll('.commune-search ul button')[index]!.trigger('click')
+      }
+      const note = () => wrapper.find('.position-note').text()
+      await choose(1)
+      expect(positionField(wrapper).element.value).toBe('')
+      expect(note()).toContain('au centre de Paris')
+      expect(note()).toContain('43.61, 3.87')
+
+      // The commune of before: its position comes back.
+      await choose(0)
+      expect(positionField(wrapper).element.value).toBe('43.61, 3.87')
+      expect(note()).toBe('')
+
+      await choose(1)
+      await wrapper.find('form').trigger('submit')
+      await flushPromises()
+      expect(updated()).toMatchObject({ communeCode: '75056', resetPosition: 'true' })
+    })
+
+    it('keeps the old position in the new commune when it is typed again (#431)', async () => {
+      vi.mocked(networkApi.searchCommunes).mockResolvedValue([paris])
+      vi.mocked(networkApi.update).mockResolvedValue(network(3))
+      const { wrapper } = await mountForm(user('NATIONAL_ADMIN'), shown(43.61))
+      await search(wrapper, 'paris')
+      await wrapper.find('.commune-search ul button').trigger('click')
+      await typePosition(wrapper, '43.61, 3.87')
+      expect(updated()).toMatchObject({
+        communeCode: '75056',
+        latitude: '43.61',
+        longitude: '3.87',
+      })
+    })
+
     it('refuses a position that is neither, and sends nothing', async () => {
       const { wrapper } = await mountForm(user('NATIONAL_ADMIN'), shown(null))
       await typePosition(wrapper, 'près de la mairie')
@@ -219,9 +262,27 @@ describe('FormNetwork', () => {
     })
   })
 
-  it('offers « Actif » to an admin', async () => {
+  it('offers « Actif » to an admin of the region of the network only (#432)', async () => {
     const { wrapper } = await mountForm(user('NATIONAL_ADMIN'))
     expect(wrapper.find('.switches').text()).toContain('Actif')
+
+    vi.mocked(networkApi.update).mockResolvedValue(network(3))
+    const regional = {
+      ...user('REGIONAL_ADMIN', [{ networkId: 3, roles: ['REFERENT'] }]),
+      regions: [{ id: 1, code: '76', name: 'Occitanie', open: true, openedAt: null }],
+    }
+    const outside = await mountForm(regional, { ...network(3), commune: paris })
+    expect(outside.wrapper.find('.switches').text()).not.toContain('Actif')
+    await outside.wrapper.find('form').trigger('submit')
+    await flushPromises()
+    expect(sent(vi.mocked(networkApi.update).mock.calls[0]![1])).not.toHaveProperty('active')
+
+    const inside = await mountForm(regional, { ...network(3), commune: montpellier })
+    expect(inside.wrapper.find('.switches').text()).toContain('Actif')
+    await inside.wrapper.findAll('.switches input')[1]!.setValue(false)
+    await inside.wrapper.find('form').trigger('submit')
+    await flushPromises()
+    expect(sent(vi.mocked(networkApi.update).mock.calls[1]![1])).toMatchObject({ active: 'false' })
   })
 
   it('searches on Enter instead of sending the form', async () => {

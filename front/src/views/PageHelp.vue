@@ -305,6 +305,11 @@
           choisissez pas une autre.
         </li>
         <li>Un référent ne peut pas changer la commune de son réseau : il demande à un admin.</li>
+        <li>
+          Si un admin change la commune, la position est vidée : le réseau va au centre de la
+          nouvelle commune. Pour garder l'ancienne position, écrivez-la de nouveau. La page la
+          rappelle.
+        </li>
       </ol>
 
       <h3>Supprimer un réseau</h3>
@@ -314,6 +319,10 @@
         <li>
           Cliquez sur « Supprimer définitivement » pour confirmer, ou sur « Annuler » pour garder le
           réseau.
+        </li>
+        <li v-if="parityEnabled">
+          Un réseau qui a des commandes ne peut pas être supprimé. Pour le fermer, un admin le
+          modifie et décoche « Actif ».
         </li>
       </ol>
       <p>Attention : un réseau supprimé ne revient pas.</p>

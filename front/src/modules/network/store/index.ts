@@ -93,6 +93,8 @@ export const useNetworkStore = defineStore('network', () => {
       throw new Error(
         apiErrorMessage(e, 'Impossible de supprimer le réseau.', {
           404: 'Ce réseau n’existe plus.',
+          NETWORK_NOT_EMPTY:
+            'Ce réseau a des commandes : il ne peut pas être supprimé. Pour le fermer, modifiez-le et décochez « Actif ».',
         }),
       )
     }
