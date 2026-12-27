@@ -132,7 +132,7 @@
         v-model="position"
         title="Position (facultatif, code Plus 8FW4V75V+8Q ou GPS 43.6119, 3.8772 ; vide : centre de la commune)"
       />
-      <p role="status" class="position-note">{{ position.trim() ? '' : positionNote }}</p>
+      <p aria-live="polite" class="position-note">{{ position.trim() ? '' : positionNote }}</p>
       <div class="switches">
         <label>
           <input v-model="form.visible" type="checkbox" />
