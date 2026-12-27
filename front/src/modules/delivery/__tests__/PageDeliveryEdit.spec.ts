@@ -257,7 +257,7 @@ describe('PageDeliveryEdit', () => {
     await wrapper.find('#etat').setValue('OPEN')
     await wrapper.find('.state').trigger('submit')
     await flushPromises()
-    expect(wrapper.find('.card [role=status]').text()).toContain(warning)
+    expect(wrapper.find('.freeze-warning').text()).toContain(warning)
     await wrapper.find('input[type=date]').setValue('2999-01-10')
     await wrapper.find('.base-form').trigger('submit')
     await flushPromises()

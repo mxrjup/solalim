@@ -283,7 +283,8 @@
         <h2 id="etat-titre" ref="stateTitle" tabindex="-1">
           État : {{ STATE_LABELS[delivery.state] }}
         </h2>
-        <p role="status" class="done">{{ freezeWarning }}</p>
+        <!-- Not role="status": the page keeps one such element, its own. -->
+        <p aria-live="polite" class="done freeze-warning">{{ freezeWarning }}</p>
         <p v-if="isEditable(delivery.state)">
           Changer l'état enregistre aussi vos changements dans les informations.
         </p>
