@@ -13,6 +13,7 @@
   import type { NetworkResponseDto } from '@/modules/network/types/NetworkResponseDto'
   import { producerApi } from '@/modules/producer/services/producer.api'
   import CopyDelivery from '../components/CopyDelivery.vue'
+  import { countdown } from '../purchase'
   import { managesNetwork, mayChangeDelivery } from '../rights'
   import { deliveryApi } from '../services/delivery.api'
   import {
@@ -53,6 +54,7 @@
   const confirmDialog = ref<HTMLDialogElement>()
   // A new key makes the editor read the text again.
   const editorKey = ref(0)
+  const infos = ref<{ $el: HTMLFormElement }>()
   const stateTitle = ref<HTMLElement>()
   const deleteButton = ref<{ $el: HTMLElement }>()
 
@@ -66,6 +68,15 @@
   )
   const next = computed(() => delivery.value && PRODUCER_NEXT[delivery.value.state])
 
+  // The back freezes every open order with a past date, each night and at its start.
+  const freezeWarning = computed(() =>
+    delivery.value?.state === 'OPEN' &&
+    delivery.value.freezeDate &&
+    !countdown(delivery.value.freezeDate)
+      ? 'La date de gel est passée. Changez-la et enregistrez, sinon la commande sera gelée cette nuit.'
+      : '',
+  )
+
   const CHANGED = {
     DELIVERY_STATE: 'La commande a changé entre-temps. Rechargez la page, puis réessayez.',
     NETWORK_INACTIVE: 'Ce réseau est inactif : la commande ne peut pas être ouverte.',
@@ -73,8 +84,10 @@
   }
 
   function show(found: DeliveryDto) {
+    // A state chosen but not applied yet stays chosen: a save must not put the old one back.
+    if (!delivery.value || wantedState.value === delivery.value.state)
+      wantedState.value = found.state
     delivery.value = found
-    wantedState.value = found.state
   }
 
   function fill(found: DeliveryDto) {
@@ -185,6 +198,12 @@
     }
     done.value = ''
     failure.value = ''
+    // A half-typed date reads as empty: the browser tells it, else the date would be erased (#435).
+    if (isEditable(delivery.value!.state) && !infos.value!.$el.reportValidity()) {
+      failure.value =
+        "L'état n'a pas changé. Un champ des informations est vide ou incomplet : corrigez-le, puis réessayez."
+      return
+    }
     isBusy = true
     try {
       // The new state may close the form: what was typed is saved first, or nothing changes.
@@ -264,6 +283,7 @@
         <h2 id="etat-titre" ref="stateTitle" tabindex="-1">
           État : {{ STATE_LABELS[delivery.state] }}
         </h2>
+        <p role="status" class="done">{{ freezeWarning }}</p>
         <p v-if="isEditable(delivery.state)">
           Changer l'état enregistre aussi vos changements dans les informations.
         </p>
@@ -290,6 +310,7 @@
 
       <BaseForm
         v-if="isEditable(delivery.state)"
+        ref="infos"
         title="Informations"
         submit-label="Enregistrer"
         :action="save"

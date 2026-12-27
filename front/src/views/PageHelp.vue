@@ -529,6 +529,10 @@
           revenir à un état d'avant.
         </li>
         <li>
+          Si vous rouvrez une commande et que sa date de gel est passée, changez cette date et
+          enregistrez. Sinon, la commande est gelée de nouveau la nuit suivante.
+        </li>
+        <li>
           Un producteur avance d'un état à la fois : ouverte, gelée, terminée. Il ne peut pas
           revenir en arrière. En cas d'erreur, il demande au référent du réseau.
         </li>

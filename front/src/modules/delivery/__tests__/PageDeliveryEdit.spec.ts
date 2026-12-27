@@ -214,6 +214,56 @@ describe('PageDeliveryEdit', () => {
     expect((wrapper.find('input[type=text]').element as HTMLInputElement).value).toBe('Paniers')
   })
 
+  it('stops at a half-typed date instead of erasing it (#435)', async () => {
+    const { wrapper } = await open()
+    // jsdom has no half-typed date: like the browser, the field is empty and invalid.
+    const date = wrapper.find<HTMLInputElement>('input[type=date]')
+    await date.setValue('')
+    date.element.setCustomValidity('Date incomplète')
+    await wrapper.find('#etat').setValue('FROZEN')
+    await wrapper.find('.state').trigger('submit')
+    await flushPromises()
+    expect(deliveryApi.update).not.toHaveBeenCalled()
+    expect(deliveryApi.changeState).not.toHaveBeenCalled()
+    expect(wrapper.find('[role=alert]').text()).toContain("L'état n'a pas changé.")
+  })
+
+  it('keeps the chosen state when the change fails after the save (#435)', async () => {
+    vi.mocked(deliveryApi.get).mockResolvedValue(delivery({ state: 'PREPARATION' }))
+    vi.mocked(deliveryApi.update).mockResolvedValue(delivery({ state: 'PREPARATION' }))
+    vi.mocked(deliveryApi.changeState)
+      .mockRejectedValueOnce(axiosError(502))
+      .mockResolvedValue(delivery())
+    const { wrapper } = await open()
+    await wrapper.find('input[type=text]').setValue('Paniers')
+    await wrapper.find('#etat').setValue('OPEN')
+    await wrapper.find('.state').trigger('submit')
+    await flushPromises()
+    expect(wrapper.find<HTMLSelectElement>('#etat').element.value).toBe('OPEN')
+    await wrapper.find('.state').trigger('submit')
+    await flushPromises()
+    expect(deliveryApi.changeState).toHaveBeenLastCalledWith(5, 'OPEN')
+    expect(wrapper.find('#etat-titre').text()).toBe('État : Ouverte')
+  })
+
+  it('warns when an order is reopened with a past freeze date, until the date is changed (#436)', async () => {
+    const past = { freezeDate: '2020-01-10' }
+    vi.mocked(deliveryApi.get).mockResolvedValue(delivery({ ...past, state: 'FROZEN' }))
+    vi.mocked(deliveryApi.changeState).mockResolvedValue(delivery(past))
+    vi.mocked(deliveryApi.update).mockResolvedValue(delivery({ freezeDate: '2999-01-10' }))
+    const { wrapper } = await open()
+    const warning = 'La date de gel est passée.'
+    expect(wrapper.text()).not.toContain(warning)
+    await wrapper.find('#etat').setValue('OPEN')
+    await wrapper.find('.state').trigger('submit')
+    await flushPromises()
+    expect(wrapper.find('.card [role=status]').text()).toContain(warning)
+    await wrapper.find('input[type=date]').setValue('2999-01-10')
+    await wrapper.find('.base-form').trigger('submit')
+    await flushPromises()
+    expect(wrapper.text()).not.toContain(warning)
+  })
+
   it('refuses a second action while a save runs, and says so', async () => {
     vi.mocked(deliveryApi.update).mockReturnValue(new Promise(() => {}))
     const { wrapper } = await open()
