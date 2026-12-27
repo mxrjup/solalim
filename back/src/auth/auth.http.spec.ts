@@ -218,6 +218,8 @@ function fakePrisma() {
     },
     regionAdmin: { findMany: () => Promise.resolve(db.admins) },
     networkMembership: { findMany: () => Promise.resolve(db.memberships) },
+    // The locks: only a real database has them.
+    $queryRaw: () => Promise.resolve([]),
     // A list of calls or a function that gets the same tables.
     $transaction: (work: Promise<unknown>[] | ((tx: unknown) => unknown)) =>
       Array.isArray(work) ? Promise.all(work) : work(prisma),
@@ -409,6 +411,31 @@ describe('Authentication (HTTP)', () => {
         { action: 'LOGIN_FAILED', targetType: 'User', targetId: 2 },
       ]);
       expect(prisma.db.sessions).toEqual([]);
+    });
+
+    it('refuses when the password, the address or the account changes during the check (#444)', async () => {
+      for (const change of [
+        { passwordHash: 'scrypt$other' },
+        { email: 'new@example.fr' },
+        { active: false },
+      ]) {
+        prisma.db.users = [user()];
+        prisma.db.journal = [];
+        const read = prisma.user.findUnique;
+        // The account is read, then someone changes it: the write finds another account.
+        prisma.user.findUnique = async (a) => {
+          const found = { ...(await read(a))! };
+          Object.assign(prisma.db.users[0], change);
+          return found;
+        };
+        const res = await post('/auth/login')
+          .send({ email: 'ada@example.fr', password: PASSWORD })
+          .expect(401);
+        prisma.user.findUnique = read;
+        expect(res.headers['set-cookie']).toBeUndefined();
+        expect(prisma.db.sessions).toEqual([]);
+        expect(prisma.db.journal).toMatchObject([{ action: 'LOGIN_FAILED' }]);
+      }
     });
 
     it('writes at most 100 refused logins a day for one account', async () => {
@@ -1182,6 +1209,45 @@ describe('Authentication (HTTP)', () => {
         impersonatedBy: { id: 1, firstName: 'Ada', lastName: 'Lovelace' },
       });
     });
+
+    // What another request commits while this one waits for the lock.
+    const duringTheLock = (change: () => void) => {
+      prisma.$queryRaw = () => {
+        change();
+        return Promise.resolve([]);
+      };
+    };
+
+    it.each([
+      ['/auth/impersonate/2', 401],
+      ['/auth/impersonate/stop', 409],
+    ])(
+      'opens nothing when the session ends during %s (#444)',
+      async (url, status) => {
+        prisma.db.users.push(admin(), target());
+        const mine = url.endsWith('stop') ? support() : session();
+        duringTheLock(() => (prisma.db.sessions = []));
+        await post(url, mine).expect(status);
+        expect(prisma.db.sessions).toEqual([]);
+        expect(prisma.db.journal).toEqual([]);
+      },
+    );
+
+    it.each([
+      [{ active: false }, 409],
+      [{ mustChangePassword: true }, 409],
+      [{ globalRole: 'NATIONAL_ADMIN' }, 403],
+    ])(
+      'checks the account as it is after the lock: %j (#444)',
+      async (change, status) => {
+        prisma.db.users.push(admin(), target());
+        const mine = session();
+        duringTheLock(() => Object.assign(prisma.db.users[1], change));
+        await post('/auth/impersonate/2', mine).expect(status);
+        // The admin keeps their own session.
+        expect(prisma.db.sessions).toMatchObject([{ userId: 1 }]);
+      },
+    );
 
     it('gives the admin a normal session back, without a password', async () => {
       prisma.db.users.push(admin(), target());

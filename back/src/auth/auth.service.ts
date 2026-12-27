@@ -76,24 +76,37 @@ export class AuthService {
       );
     }
     const token = randomBytes(32).toString('base64url');
-    await this.prisma.$transaction([
-      this.prisma.session.deleteMany({ where: { expiresAt: { lte: now } } }),
+    const opened = await this.prisma.$transaction(async (tx) => {
+      // First, so that the row is locked: the password, the address or the account may have changed
+      // during the (slow) check, and that change has already closed the sessions (#444).
+      const { count } = await tx.user.updateMany({
+        where: {
+          id: user.id,
+          active: true,
+          email,
+          passwordHash: user.passwordHash,
+        },
+        data: { lastLoginAt: now },
+      });
+      if (!count) return false;
+      await tx.session.deleteMany({ where: { expiresAt: { lte: now } } });
       // The session of a cookie sent before the login ends here.
-      this.prisma.session.deleteMany({
+      await tx.session.deleteMany({
         where: { id: previousToken ? sha256(previousToken) : '' },
-      }),
-      this.prisma.session.create({
+      });
+      await tx.session.create({
         data: {
           id: sha256(token),
           userId: user.id,
           expiresAt: new Date(now.getTime() + IDLE_MS),
         },
-      }),
-      this.prisma.user.update({
-        where: { id: user.id },
-        data: { lastLoginAt: now },
-      }),
-    ]);
+      });
+      return true;
+    });
+    if (!opened) {
+      await this.journalFailure(user.id);
+      throw new UnauthorizedException('Invalid credentials');
+    }
     await this.journal.write('LOGIN_OK', { authorId: user.id });
     return { token, me: await this.me(user) };
   }
@@ -161,41 +174,48 @@ export class AuthService {
     if (targetId === admin.id) {
       throw coded(409, 'Cannot act as yourself', 'Conflict', 'SELF_ACTION');
     }
-    const target = await this.prisma.user.findUnique({
-      where: { id: targetId },
-    });
-    if (!target) throw new NotFoundException('Account not found');
-    // Another national admin: no support needed, and no way to widen one's own view.
-    if (target.globalRole === 'NATIONAL_ADMIN') throw forbidden();
-    if (!target.active) {
-      throw coded(
-        409,
-        'The account is disabled',
-        'Conflict',
-        'ACCOUNT_DISABLED',
-      );
-    }
-    if (target.mustChangePassword) {
-      throw coded(
-        409,
-        'The account must change its password first',
-        'Conflict',
-        'PASSWORD_CHANGE_PENDING',
-      );
-    }
     const token = randomBytes(32).toString('base64url');
     const now = new Date();
-    await this.prisma.$transaction([
-      this.prisma.session.deleteMany({ where: { id: sessionId } }),
-      this.prisma.session.create({
+    const target = await this.prisma.$transaction(async (tx) => {
+      await this.lockUsers(tx, admin.id, targetId);
+      const target = await tx.user.findUnique({
+        where: { id: targetId },
+      });
+      if (!target) throw new NotFoundException('Account not found');
+      // Another national admin: no support needed, and no way to widen one's own view.
+      if (target.globalRole === 'NATIONAL_ADMIN') throw forbidden();
+      if (!target.active) {
+        throw coded(
+          409,
+          'The account is disabled',
+          'Conflict',
+          'ACCOUNT_DISABLED',
+        );
+      }
+      if (target.mustChangePassword) {
+        throw coded(
+          409,
+          'The account must change its password first',
+          'Conflict',
+          'PASSWORD_CHANGE_PENDING',
+        );
+      }
+      // The admin's session ended meanwhile (password reset, logout): no support session, which
+      // `stopImpersonation` would turn into an admin session without a password (#444).
+      const { count } = await tx.session.deleteMany({
+        where: { id: sessionId },
+      });
+      if (!count) throw new UnauthorizedException();
+      await tx.session.create({
         data: {
           id: sha256(token),
           userId: target.id,
           impersonatorId: admin.id,
           expiresAt: new Date(now.getTime() + IMPERSONATION_MS),
         },
-      }),
-    ]);
+      });
+      return target;
+    });
     await this.journal.write('IMPERSONATION_STARTED', {
       authorId: admin.id,
       targetType: 'User',
@@ -225,6 +245,7 @@ export class AuthService {
     const token = randomBytes(32).toString('base64url');
     const now = new Date();
     await this.prisma.$transaction(async (tx) => {
+      await this.lockUsers(tx, admin.id);
       // Two `stop` at once: only the one that really ends the session gets an admin session.
       const { count } = await tx.session.deleteMany({
         where: { id: sessionId },
@@ -245,6 +266,14 @@ export class AuthService {
       targetId: user.id,
     });
     return { token, me: await this.me(this.toAuthUser(row)) };
+  }
+
+  /**
+   * Waits for a change of these accounts in progress (password, stop, address), and makes a later one wait: each of
+   * them writes the account, then closes its sessions. Without it, a session created meanwhile stays open (#444).
+   */
+  private async lockUsers(tx: Prisma.TransactionClient, ...ids: number[]) {
+    await tx.$queryRaw`SELECT id FROM "User" WHERE id IN (${Prisma.join(ids)}) ORDER BY id FOR SHARE`;
   }
 
   async logout(token: string | undefined): Promise<void> {
