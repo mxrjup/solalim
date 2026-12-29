@@ -84,6 +84,7 @@ describe('User routes (HTTP, real guards)', () => {
     producerProfile: { findUnique: jest.fn() },
     $transaction: jest.fn(),
     $executeRaw: jest.fn(),
+    $queryRaw: jest.fn(),
   };
 
   const images = { removeIfOrphan: jest.fn() };
@@ -125,6 +126,8 @@ describe('User routes (HTTP, real guards)', () => {
     prisma.$transaction.mockImplementation((work: (tx: unknown) => unknown) =>
       work(prisma),
     );
+    // The address under the lock: the one of the account.
+    prisma.$queryRaw.mockResolvedValue([{ email: row.email }]);
     prisma.user.findMany.mockResolvedValue([row]);
     prisma.user.findFirst.mockResolvedValue(row);
     prisma.user.count.mockResolvedValue(1);
@@ -781,6 +784,15 @@ describe('User routes (HTTP, real guards)', () => {
         email: 'taken@example.org',
       }).expect(409);
       expect((res.body as Body).code).toBe('EMAIL_TAKEN');
+    });
+
+    it('ends the sessions when the address changed and came back during the update (#455)', async () => {
+      // Read as « ref » before, « other » under the lock: the update writes « ref » again, so it is a change.
+      prisma.$queryRaw.mockResolvedValueOnce([{ email: 'other@example.org' }]);
+      await put('REGIONAL_ADMIN', { email: 'ref@example.org' }).expect(200);
+      expect(prisma.session.deleteMany).toHaveBeenCalledWith({
+        where: { OR: [{ userId: 12 }, { impersonatorId: 12 }] },
+      });
     });
   });
 
