@@ -786,6 +786,12 @@ describe('User routes (HTTP, real guards)', () => {
       expect((res.body as Body).code).toBe('EMAIL_TAKEN');
     });
 
+    it('does not lock the account when no address is sent (#455)', async () => {
+      await put('REGIONAL_ADMIN', { firstName: 'Ada' }).expect(200);
+      expect(prisma.$queryRaw).not.toHaveBeenCalled();
+      expect(prisma.session.deleteMany).not.toHaveBeenCalled();
+    });
+
     it('ends the sessions when the address changed and came back during the update (#455)', async () => {
       // Read as « ref » before, « other » under the lock: the update writes « ref » again, so it is a change.
       prisma.$queryRaw.mockResolvedValueOnce([{ email: 'other@example.org' }]);

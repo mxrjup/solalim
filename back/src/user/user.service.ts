@@ -242,13 +242,14 @@ export class UserService {
       .$transaction(async (tx) => {
         if (roleChanged && globalRole !== 'NATIONAL_ADMIN')
           await this.assertNotLastNational(tx, target);
-        // The address is read again under a row lock: `target` was read before, and the address may have changed
+        // The address is read again under a row lock (`NO KEY UPDATE`: an insert that points at the account, like a journal
+        // line, does not wait for it): `target` was read before, and the address may have changed
         // meanwhile (even to come back to this one). The sessions end if the address really changes (#455).
         const [stored] =
           dto.email === undefined
             ? []
             : await tx.$queryRaw<{ email: string }[]>`
-                SELECT email FROM "User" WHERE id = ${id} FOR UPDATE`;
+                SELECT email FROM "User" WHERE id = ${id} FOR NO KEY UPDATE`;
         const emailChanged =
           dto.email !== undefined &&
           dto.email !== (stored?.email ?? target.email);
