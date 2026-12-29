@@ -242,6 +242,17 @@ export class UserService {
       .$transaction(async (tx) => {
         if (roleChanged && globalRole !== 'NATIONAL_ADMIN')
           await this.assertNotLastNational(tx, target);
+        // The address is read again under a row lock (`NO KEY UPDATE`: an insert that points at the account, like a journal
+        // line, does not wait for it): `target` was read before, and the address may have changed
+        // meanwhile (even to come back to this one). The sessions end if the address really changes (#455).
+        const [stored] =
+          dto.email === undefined
+            ? []
+            : await tx.$queryRaw<{ email: string }[]>`
+                SELECT email FROM "User" WHERE id = ${id} FOR NO KEY UPDATE`;
+        const emailChanged =
+          dto.email !== undefined &&
+          dto.email !== (stored?.email ?? target.email);
         await tx.user
           .update({
             where: { id },
@@ -280,13 +291,13 @@ export class UserService {
             },
           );
         // A new address ends the sessions: the old one may not be the owner's any more.
-        if (dto.email !== undefined && dto.email !== target.email)
+        if (emailChanged)
           await tx.session.deleteMany({
             where: { OR: [{ userId: id }, { impersonatorId: id }] },
           });
         // Only the names of the fields that changed, never their values. Nothing changed: no line.
         const changed = [
-          dto.email !== undefined && dto.email !== target.email && 'email',
+          emailChanged && 'email',
           dto.firstName !== undefined &&
             dto.firstName !== target.firstName &&
             'firstName',
