@@ -450,7 +450,7 @@ describe('User routes (HTTP, real guards)', () => {
     it('changes the names, journals it, and leaves roles and regions alone', async () => {
       await put('REGIONAL_ADMIN', { firstName: ' Zoé ' }).expect(200);
       expect(prisma.user.update).toHaveBeenCalledWith({
-        where: { id: 12 },
+        where: { id: 12, globalRole: 'NONE' },
         data: {
           email: undefined,
           firstName: 'Zoé',
@@ -545,7 +545,27 @@ describe('User routes (HTTP, real guards)', () => {
           clientVersion: 'test',
         }),
       );
+      prisma.user.count.mockResolvedValueOnce(0);
       await put('REGIONAL_ADMIN', { firstName: 'Zoé' }).expect(404);
+    });
+
+    it('answers 409 and writes nothing when the role changed meanwhile (#460)', async () => {
+      // No row with the role that was read, but the account is still there.
+      prisma.user.update.mockRejectedValueOnce(
+        new Prisma.PrismaClientKnownRequestError('not found', {
+          code: 'P2025',
+          clientVersion: 'test',
+        }),
+      );
+      const res = await put('REGIONAL_ADMIN', {
+        email: 'mine@example.org',
+      }).expect(409);
+      expect((res.body as Body).code).toBe('CONCURRENT_CHANGE');
+      expect(prisma.user.update).toHaveBeenCalledWith(
+        expect.objectContaining({ where: { id: 12, globalRole: 'NONE' } }),
+      );
+      expect(prisma.session.deleteMany).not.toHaveBeenCalled();
+      expect(prisma.journalEntry.create).not.toHaveBeenCalled();
     });
 
     it('keeps the role and the regions to a national admin: 403, and 200 for an unchanged value', async () => {
