@@ -101,7 +101,12 @@ export const useAuthStore = defineStore('auth', () => {
     try {
       await authApi.changePassword(currentPassword, newPassword)
     } catch (e) {
-      throw new Error(apiErrorMessage(e, 'Impossible de changer le mot de passe.'))
+      throw new Error(
+        apiErrorMessage(e, 'Impossible de changer le mot de passe.', {
+          CONCURRENT_CHANGE:
+            'Votre mot de passe a été changé entre-temps, par vous ou par un admin. Reconnectez-vous avec le nouveau.',
+        }),
+      )
     }
     if (user.value) user.value.mustChangePassword = false
   }
