@@ -93,24 +93,22 @@
 
   const decimal = (value: string | null) => (value === null ? '' : frenchDecimal(value))
 
+  /** A product as the form shows it. */
+  const formOf = (product: ProductDto): typeof EMPTY => ({
+    name: product.name,
+    price: priceText(product.priceCents),
+    unit: product.unit,
+    packageQuantity: decimal(product.packageQuantity),
+    quota: decimal(product.quota),
+    quantum: decimal(product.quantum),
+    unitWeight: decimal(product.unitWeight),
+    description: product.description,
+  })
+
   function openForm(product: ProductDto | null) {
     edited.value = product
     picture.value = null
-    Object.assign(
-      form,
-      product
-        ? {
-            name: product.name,
-            price: priceText(product.priceCents),
-            unit: product.unit,
-            packageQuantity: decimal(product.packageQuantity),
-            quota: decimal(product.quota),
-            quantum: decimal(product.quantum),
-            unitWeight: decimal(product.unitWeight),
-            description: product.description,
-          }
-        : EMPTY,
-    )
+    Object.assign(form, product ? formOf(product) : EMPTY)
     formKey.value++
   }
 
@@ -160,19 +158,22 @@
       const image = picture.value && (await squareImage(picture.value).catch(() => null))
       if (picture.value && !image)
         throw new Error("Image : ce fichier n'est pas une image lisible. Choisissez-en une autre.")
+      const shown = edited.value && formOf(edited.value)
+      const changed = (field: keyof typeof EMPTY) => !shown || form[field].trim() !== shown[field]
+      // Only what changed: an old quota sent again would cut purchases made since (#434), a unit sent
+      // again would replace a weight typed by hand, and an old weight would hide the one of a new unit.
       const body = {
-        name: form.name,
-        priceCents,
-        packageQuantity: form.packageQuantity.trim() || null,
-        quota: form.quota.trim() || null,
-        quantum: form.quantum.trim() || '1',
-        // Only what changed: a unit sent again would replace a weight typed by hand, and an old
-        // weight sent again would hide the one of a new unit (« 0,5 kg » gives 0.5).
-        ...(form.unit !== edited.value?.unit && { unit: form.unit }),
-        ...(form.unitWeight.trim() !== decimal(edited.value?.unitWeight ?? null) && {
+        ...(changed('name') && { name: form.name }),
+        ...(changed('price') && { priceCents }),
+        ...(changed('packageQuantity') && { packageQuantity: form.packageQuantity.trim() || null }),
+        ...(changed('quota') && { quota: form.quota.trim() || null }),
+        ...(changed('quantum') && { quantum: form.quantum.trim() || '1' }),
+        ...(changed('unit') && { unit: form.unit }),
+        // A new product without weight: the back reads it in the unit.
+        ...((shown ? changed('unitWeight') : form.unitWeight.trim()) && {
           unitWeight: form.unitWeight.trim() || null,
         }),
-        description: form.description,
+        ...(changed('description') && { description: form.description }),
       }
       const isNew = !edited.value
       let saved: ProductDto
@@ -198,9 +199,8 @@
         } catch (e) {
           // The product exists: sending the form again must change it, not create a second one.
           edited.value = saved
-          // As the back wrote them: else the next « Enregistrer » would see a change and erase the weight.
-          form.unit = saved.unit
-          form.unitWeight = decimal(saved.unitWeight)
+          // As the back wrote it: else the next « Enregistrer » would see a change and erase the weight.
+          Object.assign(form, formOf(saved))
           throw new Error(
             `Le produit est enregistré, mais pas son image. ${apiErrorMessage(e, 'Réessayez.', ERRORS)}`,
           )

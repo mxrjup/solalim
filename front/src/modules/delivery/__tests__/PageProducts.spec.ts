@@ -184,9 +184,7 @@ describe('PageProducts', () => {
     await submit()
     expect(productApi.create).toHaveBeenCalledTimes(1)
     // The weight the back read in the unit is not erased.
-    const sent = vi.mocked(productApi.update).mock.calls[0]!
-    expect(sent[0]).toBe(4)
-    expect(Object.keys(sent[1])).not.toContain('unitWeight')
+    expect(productApi.update).toHaveBeenCalledWith(4, {})
     expect(names()).toHaveLength(4)
   })
 
@@ -205,7 +203,7 @@ describe('PageProducts', () => {
     expect(productApi.create).not.toHaveBeenCalled()
   })
 
-  it('changes a product: the unit and the weight are sent only when they changed', async () => {
+  it('changes a product: only what changed is sent', async () => {
     vi.mocked(productApi.update).mockResolvedValue(product(2, { name: 'Noix' }))
     const { field, submit, click, names } = await open()
     await click('Modifier Produit 2')
@@ -214,16 +212,31 @@ describe('PageProducts', () => {
     expect(field('Poids').element.value).toBe('0,5')
     await field('Nom').setValue('Noix')
     await submit()
-    const sent = vi.mocked(productApi.update).mock.calls[0]!
-    expect(sent[0]).toBe(2)
-    expect(Object.keys(sent[1])).not.toContain('unit')
-    expect(Object.keys(sent[1])).not.toContain('unitWeight')
+    // An old quota sent again would cut the purchases made since (#434).
+    expect(productApi.update).toHaveBeenCalledWith(2, { name: 'Noix' })
     expect(names()).toEqual(['Produit 1', 'Noix', 'Produit 3'])
 
     await click('Modifier Noix')
     await field('Poids').setValue('')
     await submit()
-    expect(vi.mocked(productApi.update).mock.calls[1]![1]).toMatchObject({ unitWeight: null })
+    expect(vi.mocked(productApi.update).mock.calls[1]![1]).toEqual({ unitWeight: null })
+  })
+
+  it('sends a quota that changed, and null when it is emptied', async () => {
+    const limited = product(1, { quota: '10.000', quantum: '0.500', packageQuantity: '6.000' })
+    deliver([limited])
+    vi.mocked(productApi.update).mockResolvedValue({ ...limited, quota: '20.000' })
+    const { field, submit, click } = await open()
+    await click('Modifier Produit 1')
+    expect(field('Quota').element.value).toBe('10')
+    await field('Quota').setValue('20')
+    await field('Prix').setValue('3')
+    await submit()
+    expect(productApi.update).toHaveBeenLastCalledWith(1, { quota: '20', priceCents: 300 })
+    await click('Modifier Produit 1')
+    await field('Quota').setValue('')
+    await submit()
+    expect(productApi.update).toHaveBeenLastCalledWith(1, { quota: null })
   })
 
   it('shows the errors of the API under their fields', async () => {

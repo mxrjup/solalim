@@ -43,15 +43,15 @@ export interface ProductDto {
  * missing field keeps its value.
  */
 export interface ProductRequestDto {
-  name: string
-  priceCents: number
+  name?: string
+  priceCents?: number
   unit?: string
-  packageQuantity: string | null
-  quota: string | null
-  quantum: string
+  packageQuantity?: string | null
+  quota?: string | null
+  quantum?: string
   /** Left out: read by the back in the unit, « 0,5 kg ». */
   unitWeight?: string | null
-  description: string
+  description?: string
 }
 
 /** Body of PUT /delivery/:id: a missing field keeps its value, `null` clears it. */
