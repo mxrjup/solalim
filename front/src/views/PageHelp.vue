@@ -290,8 +290,9 @@
         <li>
           Cochez ou décochez « Visible » et « Actif ». Un réseau non visible n'est pas dans la liste
           publique ni sur la carte. Seuls les admins et ses référents le voient, avec la mention «
-          Masqué ». Un réseau non actif porte la mention « Inactif ». Seuls les admins voient la case
-          « Actif » : un référent peut rendre son réseau visible ou masqué, pas l'arrêter.
+          Masqué ». Un réseau non actif porte la mention « Inactif ». Seul un admin de la
+          région du réseau, ou un admin national, voit la case « Actif ». Un référent peut rendre son
+          réseau visible ou masqué, pas l'arrêter.
         </li>
         <li>L'image doit être un fichier JPEG, PNG ou WebP de 5 Mo au plus.</li>
         <li>Cliquez sur « Enregistrer ».</li>

@@ -207,7 +207,7 @@ describe('PageUserForm, edit', () => {
     ],
   })
 
-  it('preloads the account and its referent networks, then saves the changes', async () => {
+  it('preloads the account and its referent networks, then sends only the changed name (#454)', async () => {
     vi.mocked(userApi.get).mockResolvedValue(referent())
     vi.mocked(userApi.update).mockResolvedValue({ ...referent(), firstName: 'Léna' })
     const wrapper = await mountPage(user('REGIONAL_ADMIN'), '/comptes/7')
@@ -219,15 +219,40 @@ describe('PageUserForm, edit', () => {
     await wrapper.find('form').trigger('submit')
     await flushPromises()
 
-    expect(userApi.update).toHaveBeenCalledWith(7, {
-      firstName: 'Léna',
-      lastName: 'Roux',
-      email: 'a@example.org',
-      globalRole: undefined,
-      regionIds: undefined,
-      referentNetworkIds: [3],
-    })
+    // Undefined keys do not leave the browser (JSON).
+    expect(userApi.update).toHaveBeenCalledWith(7, { firstName: 'Léna' })
     expect(wrapper.find('.saved').text()).toBe('Modifications enregistrées.')
+  })
+
+  it('sends the new list when a referent network is removed (#454)', async () => {
+    const two = referent()
+    two.memberships.push({ ...two.memberships[0]!, networkId: 4, networkName: 'Réseau 4' })
+    vi.mocked(userApi.get).mockResolvedValue(two)
+    vi.mocked(userApi.update).mockResolvedValue(referent())
+    const wrapper = await mountPage(user('REGIONAL_ADMIN'), '/comptes/7')
+
+    await wrapper.find('[aria-label="Réseaux choisis"] li:last-child button').trigger('click')
+    await wrapper.find('form').trigger('submit')
+    await flushPromises()
+    expect(userApi.update).toHaveBeenCalledWith(7, { referentNetworkIds: [3] })
+  })
+
+  it('sends the regions of a regional admin only when they change (#454)', async () => {
+    const regional = { ...created('REGIONAL_ADMIN').user, id: 8, regions: [occitanie] }
+    const bretagne = { ...occitanie, id: 6, code: '53', name: 'Bretagne' }
+    vi.mocked(userApi.regions).mockResolvedValue([occitanie, bretagne])
+    vi.mocked(userApi.get).mockResolvedValue(regional)
+    vi.mocked(userApi.update).mockResolvedValue(regional)
+    const wrapper = await mountPage(user('NATIONAL_ADMIN'), '/comptes/8')
+
+    await wrapper.find('form').trigger('submit')
+    await flushPromises()
+    expect(userApi.update).toHaveBeenLastCalledWith(8, {})
+
+    await wrapper.findAll('fieldset input[type=checkbox]')[1]!.setValue(true)
+    await wrapper.find('form').trigger('submit')
+    await flushPromises()
+    expect(userApi.update).toHaveBeenLastCalledWith(8, { regionIds: [5, 6] })
   })
 
   it('shows and sends the phone of an account when editing, and removes it when emptied (parity)', async () => {
