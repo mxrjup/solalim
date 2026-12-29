@@ -166,7 +166,9 @@ describe('useNetworkStore', () => {
       mockedApi.update.mockRejectedValue(axiosError(400, ['name should not be empty', 'x']))
       const store = useNetworkStore()
 
-      await expect(store.addNetwork(new FormData())).rejects.toThrow('Nom : un réseau porte déjà ce nom.')
+      await expect(store.addNetwork(new FormData())).rejects.toThrow(
+        'Nom : un réseau porte déjà ce nom.',
+      )
       // One unknown message: no English text, a generic French one.
       await expect(store.updateNetwork(1, new FormData())).rejects.toThrow(
         'Certaines données sont invalides. Vérifiez le formulaire.',
@@ -215,6 +217,15 @@ describe('useNetworkStore', () => {
 
       await expect(store.deleteNetwork(1)).rejects.toThrow('Ce réseau n’existe plus.')
       expect(store.networks).toEqual([network(1)])
+    })
+
+    it('says why a network with orders stays, and what to do (#433)', async () => {
+      const notEmpty = axiosError(409)
+      Object.assign(notEmpty.response.data, { code: 'NETWORK_NOT_EMPTY' })
+      mockedApi.delete.mockRejectedValue(notEmpty)
+      await expect(useNetworkStore().deleteNetwork(1)).rejects.toThrow(
+        'Ce réseau a des commandes : il ne peut pas être supprimé.',
+      )
     })
   })
 })
