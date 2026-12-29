@@ -219,6 +219,20 @@ describe('auth', () => {
     expect(useAuthStore().user?.mustChangePassword).toBe(false)
   })
 
+  it('says to sign in again when the password was changed meanwhile (#453)', async () => {
+    mockedApi.me.mockResolvedValue(me())
+    mockedApi.changePassword.mockRejectedValue(
+      Object.assign(axiosError(409), {
+        response: { status: 409, data: { code: 'CONCURRENT_CHANGE' } },
+      }),
+    )
+    const { wrapper } = await mountAt('/mot-de-passe', PagePassword)
+
+    await submit(wrapper, ['actuel', 'nouveau mot de passe', 'nouveau mot de passe'])
+
+    expect(wrapper.find('[role="alert"]').text()).toContain('Reconnectez-vous avec le nouveau.')
+  })
+
   it('asks the session again on the next page when the server was down', async () => {
     mockedApi.me.mockRejectedValueOnce(axiosError(503)).mockResolvedValue(me())
     const store = useAuthStore()
