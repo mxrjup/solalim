@@ -416,23 +416,32 @@ export class AuthService {
       ]);
     }
     const passwordHash = await hashPassword(newPassword);
-    await this.prisma.$transaction([
-      this.prisma.user.update({
-        where: { id: user.id },
+    await this.prisma.$transaction(async (tx) => {
+      // The password checked above must still be the stored one: an admin's reset made meanwhile must not be overwritten.
+      const { count } = await tx.user.updateMany({
+        where: { id: user.id, passwordHash: row.passwordHash },
         data: {
           passwordHash,
           mustChangePassword: false,
           temporaryPasswordExpiresAt: null,
         },
-      }),
+      });
+      if (!count) {
+        throw coded(
+          409,
+          'The account changed meanwhile, try again',
+          'Conflict',
+          'CONCURRENT_CHANGE',
+        );
+      }
       // Also the support sessions this account opened: they would otherwise outlive the password.
-      this.prisma.session.deleteMany({
+      await tx.session.deleteMany({
         where: {
           OR: [{ userId: user.id }, { impersonatorId: user.id }],
           id: { not: sessionId },
         },
-      }),
-    ]);
+      });
+    });
     await this.journal.write('PASSWORD_CHANGED', { authorId: user.id });
   }
 
