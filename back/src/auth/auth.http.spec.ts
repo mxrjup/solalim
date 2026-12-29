@@ -729,6 +729,7 @@ describe('Authentication (HTTP)', () => {
     it('keeps the temporary password an admin set while the current one was checked (#453)', async () => {
       prisma.db.users.push(user());
       const mine = session();
+      session();
       const read = prisma.user.findUniqueOrThrow;
       // The account is read, then an admin resets it: the write finds another password.
       prisma.user.findUniqueOrThrow = async (a) => {
@@ -739,16 +740,22 @@ describe('Authentication (HTTP)', () => {
         });
         return found;
       };
-      const res = await change(mine, {
-        currentPassword: PASSWORD,
-        newPassword: 'a brand new password',
-      }).expect(409);
-      prisma.user.findUniqueOrThrow = read;
+      let res;
+      try {
+        res = await change(mine, {
+          currentPassword: PASSWORD,
+          newPassword: 'a brand new password',
+        }).expect(409);
+      } finally {
+        prisma.user.findUniqueOrThrow = read;
+      }
       expect(res.body).toMatchObject({ code: 'CONCURRENT_CHANGE' });
       expect(prisma.db.users[0]).toMatchObject({
         passwordHash: 'scrypt$reset',
         mustChangePassword: true,
       });
+      // The other sessions stay: nothing was written.
+      expect(prisma.db.sessions).toHaveLength(2);
       expect(prisma.db.journal).toEqual([]);
     });
 
