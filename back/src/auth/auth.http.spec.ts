@@ -838,6 +838,21 @@ describe('Authentication (HTTP)', () => {
       expect(prisma.db.resets[0].id).toBe(sha256(sentToken()));
     });
 
+    it.each([{ email: 'new@example.fr' }, { active: false }])(
+      'sends nothing when the account changes during the request: %j (#460)',
+      async (change) => {
+        prisma.db.users.push(user());
+        // What another request commits while this one waits for the lock.
+        prisma.$queryRaw = () => {
+          Object.assign(prisma.db.users[0], change);
+          return Promise.resolve([]);
+        };
+        await forgot('ada@example.fr').expect(204);
+        expect(mail.send).not.toHaveBeenCalled();
+        expect(prisma.db.resets).toEqual([]);
+      },
+    );
+
     it('limits tries like the login and refuses a bad address', async () => {
       await forgot('not an address').expect(400);
       for (let i = 0; i < 5; i++) await forgot('nobody@example.fr').expect(204);

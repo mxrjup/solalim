@@ -464,12 +464,20 @@ export class AuthService {
     });
     if (recent) return;
     const token = randomBytes(32).toString('base64url');
-    await this.prisma.$transaction([
-      // The older links of the account and every expired link end here.
-      this.prisma.passwordResetToken.deleteMany({
+    const created = await this.prisma.$transaction(async (tx) => {
+      // The older links of the account and every expired link end here. Before the lock, like in `resetPassword`:
+      // the same order in both, or they could block each other.
+      await tx.passwordResetToken.deleteMany({
         where: { OR: [{ userId: user.id }, { expiresAt: { lte: now } }] },
-      }),
-      this.prisma.passwordResetToken.create({
+      });
+      // The address changed, or the account was stopped, since the read above: no link for the old address (#460).
+      await this.lockUsers(tx, user.id);
+      const same = await tx.user.findUnique({
+        where: { id: user.id, email, active: true },
+        select: { id: true },
+      });
+      if (!same) return false;
+      await tx.passwordResetToken.create({
         data: {
           id: sha256(token),
           userId: user.id,
@@ -477,8 +485,10 @@ export class AuthService {
           createdAt: now,
           expiresAt: new Date(now.getTime() + RESET_LINK_MS),
         },
-      }),
-    ]);
+      });
+      return true;
+    });
+    if (!created) return;
     void this.mail.send({
       to: user.email,
       subject: 'Nouveau mot de passe',

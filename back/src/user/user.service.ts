@@ -255,7 +255,9 @@ export class UserService {
           dto.email !== (stored?.email ?? target.email);
         await tx.user
           .update({
-            where: { id },
+            // Same role as read: the rights were checked on it. A promotion made meanwhile must not let a regional
+            // admin change the address of the new admin (#460).
+            where: { id, globalRole: target.globalRole },
             data: {
               email: dto.email,
               firstName: dto.firstName,
@@ -266,7 +268,13 @@ export class UserService {
             },
           })
           // The only unique column written here is the address.
-          .catch((error: unknown) => {
+          .catch(async (error: unknown) => {
+            // Not found, but the account is still there: its role changed.
+            if (
+              prismaCode(error) === 'P2025' &&
+              (await tx.user.count({ where: { id } }))
+            )
+              assertWritten(0);
             throw emailTaken(error) ?? error;
           });
         if (roleChanged || regionsChanged) {
