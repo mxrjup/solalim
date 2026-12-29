@@ -41,8 +41,12 @@
   const created = ref<CreatedUserDto | null>(null)
   const resultTitle = ref<HTMLElement>()
 
+  /** The account the fields were filled with. `user` can be newer: an account action reads it again. */
+  let filled: UserDto | null = null
+
   function fill(u: UserDto) {
     user.value = u
+    filled = u
     Object.assign(form, {
       firstName: u.firstName,
       lastName: u.lastName,
@@ -87,7 +91,7 @@
       email: form.email.trim(),
       // Sent only when it changes: an old value would undo a promotion made meanwhile. Never one's own (SELF_ACTION).
       globalRole:
-        national.value && !self.value && form.globalRole !== user.value?.globalRole
+        national.value && !self.value && form.globalRole !== filled?.globalRole
           ? form.globalRole
           : undefined,
       regionIds: regional && !self.value ? regionIds.value : undefined,
@@ -97,10 +101,12 @@
       if (id === null) created.value = await userApi.create(dto)
       else {
         // The phone is changed here only (the creation does not take it). Empty = remove it (A4).
+        // Sent only when it changes: the member may have changed it meanwhile (#442).
+        const phone = form.phone.trim()
         fill(
           await userApi.update(id, {
             ...dto,
-            ...(parityEnabled && { phone: form.phone.trim() || null }),
+            ...(parityEnabled && phone !== (filled?.phone ?? '') && { phone: phone || null }),
           }),
         )
         saved.value = 'Modifications enregistrées.'
@@ -145,7 +151,12 @@
         :submitLabel="id === null ? 'Créer le compte' : 'Enregistrer'"
         :action="save"
       >
-        <ElementForm title="Prénom" v-model="form.firstName" :obligatory="true" autocomplete="off" />
+        <ElementForm
+          title="Prénom"
+          v-model="form.firstName"
+          :obligatory="true"
+          autocomplete="off"
+        />
         <ElementForm title="Nom" v-model="form.lastName" :obligatory="true" autocomplete="off" />
         <ElementForm
           title="Adresse e-mail"
@@ -232,7 +243,6 @@
     flex-direction: column;
     gap: 0.5rem;
   }
-
 
   .error {
     color: #c00000;

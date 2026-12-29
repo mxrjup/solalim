@@ -4,6 +4,7 @@ import { createPinia, setActivePinia } from 'pinia'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import { AxiosError, type AxiosResponse } from 'axios'
 import { userApi } from '../services/user.api'
+import UserActions from '../components/UserActions.vue'
 import PageUserForm from '../views/PageUserForm.vue'
 import { user } from '@/modules/auth/__tests__/fixtures'
 import { useAuthStore } from '@/modules/auth/store'
@@ -241,14 +242,40 @@ describe('PageUserForm, edit', () => {
         .findAll('input')
         .find((i) => (i.element as HTMLInputElement).value === '06 12 34 56 78')!
       expect(wrapper.get(`label[for="${field.attributes('id')}"]`).text()).toContain('Téléphone')
+      // Not touched, not sent: an old number would undo the one the member just wrote (#442).
+      vi.mocked(userApi.update).mockResolvedValueOnce(other)
+      await wrapper.find('form').trigger('submit')
+      await flushPromises()
+      expect(vi.mocked(userApi.update).mock.calls[0]![1]).not.toHaveProperty('phone')
+
       await field.setValue('  ')
       await wrapper.find('form').trigger('submit')
       await flushPromises()
-      expect(vi.mocked(userApi.update).mock.calls[0]![1]).toMatchObject({ phone: null })
+      expect(vi.mocked(userApi.update).mock.calls[1]![1]).toMatchObject({ phone: null })
 
       // A creation never sends it: the back refuses unknown fields.
       const creation = await mountPage(user('NATIONAL_ADMIN'), '/comptes/nouveau')
       expect(creation.text()).not.toContain('Téléphone')
+    } finally {
+      flags.parityEnabled = false
+    }
+  })
+
+  it('sends no old role nor phone after an account action read the account again (#442)', async () => {
+    flags.parityEnabled = true
+    try {
+      const other = { ...created().user, id: 7, phone: '06 12 34 56 78' }
+      vi.mocked(userApi.get).mockResolvedValue(other)
+      vi.mocked(userApi.update).mockResolvedValue(other)
+      const wrapper = await mountPage(user('NATIONAL_ADMIN'), '/comptes/7')
+      // Meanwhile the member changed their number, and another admin their role.
+      const fresh = { ...other, phone: '07 00 00 00 00', globalRole: 'NATIONAL_ADMIN' as const }
+      wrapper.findComponent(UserActions).vm.$emit('changed', fresh)
+      await wrapper.find('form').trigger('submit')
+      await flushPromises()
+      const sent = vi.mocked(userApi.update).mock.calls[0]![1]
+      expect(sent).not.toHaveProperty('phone')
+      expect(sent.globalRole).toBeUndefined()
     } finally {
       flags.parityEnabled = false
     }

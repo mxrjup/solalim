@@ -27,6 +27,8 @@
   const title = ref('')
   const text = ref('')
   const edited = ref<MessageDto | null>(null)
+  /** The new message being written, put aside while another one is edited (#441). */
+  let draft = { title: '', text: '' }
   const toDelete = ref<MessageDto | null>(null)
   const formBox = ref<HTMLElement>()
   const listTitle = ref<HTMLElement>()
@@ -85,10 +87,12 @@
   }
   onMounted(load)
 
+  /** Back to the new message: its draft, or empty fields. */
   function clearForm() {
     edited.value = null
-    title.value = ''
-    text.value = ''
+    title.value = draft.title
+    text.value = draft.text
+    draft = { title: '', text: '' }
   }
 
   const forget = (id: number) => {
@@ -97,6 +101,7 @@
 
   async function edit(message: MessageDto) {
     if (isSaving.value) return
+    if (!edited.value) draft = { title: title.value, text: text.value }
     edited.value = message
     title.value = message.title
     text.value = message.text
