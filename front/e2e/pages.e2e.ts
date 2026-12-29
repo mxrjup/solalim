@@ -63,7 +63,9 @@ test('a national admin writes a page and the home text, a visitor reads and find
     await page.getByLabel('Titre *').fill('Accueil de test')
     await page.getByRole('textbox', { name: 'Texte' }).fill('Bienvenue sur la page de test')
     await page.getByRole('button', { name: 'Enregistrer' }).click()
-    await expect(page).toHaveURL('/')
+    // Signed in, the home page shows the networks: the text has its own address (#440).
+    await expect(page).toHaveURL('/pages/accueil')
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Accueil de test')
 
     // A visitor, without any session.
     const visitor = await (await browser.newContext()).newPage()

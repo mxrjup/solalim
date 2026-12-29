@@ -5,7 +5,7 @@
   import { pageApi } from '../services/page.api'
   import { useAuthStore } from '@/modules/auth/store'
   import { can } from '@/modules/auth/permissions'
-  import { HOME_SLUG, linkOf, type PageSummaryDto } from '../types'
+  import { HOME_SLUG, LEGAL_SLUG, linkOf, type PageSummaryDto } from '../types'
 
   // Inventory V7: free pages, with a search in their titles and texts.
   const pages = ref<PageSummaryDto[]>([])
@@ -52,6 +52,9 @@
       <CustomButton variant="white" :to="`/pages/${HOME_SLUG}/modifier`">
         Modifier le texte d'accueil
       </CustomButton>
+      <CustomButton variant="white" :to="`/pages/${LEGAL_SLUG}/modifier`">
+        Modifier les mentions légales
+      </CustomButton>
     </div>
     <form role="search" aria-label="Pages d'information" class="search" @submit.prevent="load">
       <label for="page-search">Rechercher dans les pages</label>
@@ -70,7 +73,7 @@
     <p v-if="failure" role="alert" class="error">{{ failure }}</p>
     <ul v-if="pages.length">
       <li v-for="page in pages" :key="page.slug">
-        <RouterLink :to="linkOf(page.slug)">{{ page.title }}</RouterLink>
+        <RouterLink :to="linkOf(page.slug, !!auth.user)">{{ page.title }}</RouterLink>
       </li>
     </ul>
   </div>

@@ -8,7 +8,7 @@
   import { apiErrorMessage, isNotFound } from '@/config/axios'
   import { pageApi } from '../services/page.api'
   import { slugOf } from '../slug'
-  import { HOME_SLUG, LEGAL_SLUG, linkOf } from '../types'
+  import { HOME_SLUG, LEGAL_SLUG } from '../types'
 
   // One page for /nouvelle-page (create) and /pages/:slug/modifier (edit, or write a page the site links to).
   const router = useRouter()
@@ -18,6 +18,19 @@
     [HOME_SLUG]: 'Bienvenue !',
     [LEGAL_SLUG]: 'Mentions légales',
   }
+
+  // A new page with one of these titles would replace a text of the site for every visitor (#440).
+  const RESERVED = new Map([
+    // One sentence: the field shows the first one only.
+    [
+      HOME_SLUG,
+      "Titre : réservé à l'accueil, utilisez « Modifier le texte d'accueil » dans « Pages d'information ».",
+    ],
+    [
+      LEGAL_SLUG,
+      "Titre : réservé, utilisez « Modifier les mentions légales » dans « Pages d'information ».",
+    ],
+  ])
 
   const title = ref('')
   const body = ref('')
@@ -50,6 +63,7 @@
     if (!text?.trim()) throw new Error('Texte : champ obligatoire.')
     const target = slug ?? slugOf(title.value)
     if (!target) throw new Error('Titre : il doit contenir au moins une lettre ou un chiffre.')
+    if (slug === null && RESERVED.has(target)) throw new Error(RESERVED.get(target))
     try {
       // The API replaces a page without a word: a new page must not erase another one.
       // shortcut: two admins creating the same title at once still collide; add a create-only route if it happens.
@@ -65,7 +79,8 @@
             }),
       )
     }
-    await router.push(linkOf(target))
+    // Not `/` for the home text: someone signed in sees their networks there.
+    await router.push(`/pages/${target}`)
   }
 
   async function isTaken(target: string) {

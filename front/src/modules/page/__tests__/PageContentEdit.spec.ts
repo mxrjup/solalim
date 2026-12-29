@@ -106,10 +106,33 @@ describe('PageContentEdit', () => {
     expect(router.currentRoute.value.path).toBe('/pages/lancez-votre-reseau')
   })
 
-  it('never replaces another page when it creates one', async () => {
-    vi.mocked(pageApi.get).mockResolvedValue(legal)
+  it.each([
+    ['Accueil', "Modifier le texte d'accueil"],
+    ['Mentions légales', 'Modifier les mentions légales'],
+  ])('refuses the reserved title « %s », even while nobody wrote it (#440)', async (title, way) => {
+    vi.mocked(pageApi.get).mockRejectedValue(httpError(404))
     const { wrapper } = await open('/nouvelle-page')
-    await wrapper.find('input').setValue('Mentions légales')
+    await wrapper.find('input').setValue(title)
+    wrapper.findComponent(RichTextEditor).vm.$emit('update:modelValue', '<p>Bio</p>')
+    await wrapper.find('form').trigger('submit')
+    await flushPromises()
+
+    expect(pageApi.save).not.toHaveBeenCalled()
+    expect(wrapper.find('.field-error').text()).toContain(way)
+  })
+
+  it('shows the home text to its author after the save', async () => {
+    vi.mocked(pageApi.get).mockResolvedValue({ ...legal, slug: 'accueil' })
+    const { wrapper, router } = await open('/pages/accueil/modifier')
+    await wrapper.find('form').trigger('submit')
+    await flushPromises()
+    expect(router.currentRoute.value.path).toBe('/pages/accueil')
+  })
+
+  it('never replaces another page when it creates one', async () => {
+    vi.mocked(pageApi.get).mockResolvedValue({ ...legal, slug: 'lancer', title: 'Lancer' })
+    const { wrapper } = await open('/nouvelle-page')
+    await wrapper.find('input').setValue('Lancer')
     wrapper.findComponent(RichTextEditor).vm.$emit('update:modelValue', '<p>Bio</p>')
     await wrapper.find('form').trigger('submit')
     await flushPromises()

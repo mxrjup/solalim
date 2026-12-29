@@ -13,5 +13,6 @@ export interface PageDto extends PageSummaryDto {
 export const HOME_SLUG = 'accueil'
 export const LEGAL_SLUG = 'mentions-legales'
 
-/** Where a page is read: the home text is on the home page. */
-export const linkOf = (slug: string) => (slug === HOME_SLUG ? '/' : `/pages/${slug}`)
+/** Where a page is read: the home text is on the home page, except for someone signed in, who sees their networks there. */
+export const linkOf = (slug: string, isSignedIn: boolean) =>
+  slug === HOME_SLUG && !isSignedIn ? '/' : `/pages/${slug}`
