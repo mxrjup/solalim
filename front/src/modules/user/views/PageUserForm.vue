@@ -56,10 +56,17 @@
     })
     regionIds.value = u.regions.map((r) => r.id)
     // The form preloads the referent networks (ADR 0005, PUT /user/:id).
-    networks.value = u.memberships
-      .filter((m) => m.roles.includes('REFERENT'))
-      .map((m) => ({ id: m.networkId, name: m.networkName, commune: null }))
+    networks.value = referentNetworks(u).map((m) => ({
+      id: m.networkId,
+      name: m.networkName,
+      commune: null,
+    }))
   }
+
+  const referentNetworks = (u: UserDto) => u.memberships.filter((m) => m.roles.includes('REFERENT'))
+
+  const sameIds = (a: number[], b: number[]) =>
+    a.length === b.length && a.every((id) => b.includes(id))
 
   onMounted(async () => {
     if (id !== null)
@@ -85,28 +92,45 @@
       throw new Error('Régions : choisissez au moins une région.')
     if (!national.value && !networks.value.length)
       throw new Error('Réseaux : choisissez au moins un réseau.')
-    const dto = {
+    const names = {
       firstName: form.firstName.trim(),
       lastName: form.lastName.trim(),
       email: form.email.trim(),
-      // Sent only when it changes: an old value would undo a promotion made meanwhile. Never one's own (SELF_ACTION).
-      globalRole:
-        national.value && !self.value && form.globalRole !== filled?.globalRole
-          ? form.globalRole
-          : undefined,
-      regionIds: regional && !self.value ? regionIds.value : undefined,
-      referentNetworkIds: networks.value.map((n) => n.id),
     }
+    const roleChanged = national.value && !self.value && form.globalRole !== filled?.globalRole
+    const role = {
+      // Never one's own (SELF_ACTION).
+      globalRole: roleChanged ? form.globalRole : undefined,
+      regionIds:
+        regional &&
+        !self.value &&
+        (roleChanged || !sameIds(regionIds.value, filled?.regions.map((r) => r.id) ?? []))
+          ? regionIds.value
+          : undefined,
+    }
+    const referentNetworkIds = networks.value.map((n) => n.id)
     try {
-      if (id === null) created.value = await userApi.create(dto)
+      if (id === null)
+        created.value = await userApi.create({ ...names, ...role, referentNetworkIds })
       else {
+        const old = filled! // The form shows only once filled.
+        // Only what changed: an old value would undo a change made meanwhile (#442, #454).
+        const changed = <T,>(value: T, before: T) => (value === before ? undefined : value)
         // The phone is changed here only (the creation does not take it). Empty = remove it (A4).
-        // Sent only when it changes: the member may have changed it meanwhile (#442).
         const phone = form.phone.trim()
         fill(
           await userApi.update(id, {
-            ...dto,
-            ...(parityEnabled && phone !== (filled?.phone ?? '') && { phone: phone || null }),
+            firstName: changed(names.firstName, old.firstName),
+            lastName: changed(names.lastName, old.lastName),
+            email: changed(names.email, old.email),
+            ...role,
+            referentNetworkIds: sameIds(
+              referentNetworkIds,
+              referentNetworks(old).map((m) => m.networkId),
+            )
+              ? undefined
+              : referentNetworkIds,
+            ...(parityEnabled && phone !== (old.phone ?? '') && { phone: phone || null }),
           }),
         )
         saved.value = 'Modifications enregistrées.'
