@@ -10,7 +10,11 @@ import { purchaseApi } from '../services/purchase.api'
 import type { DeliveryDetailDto, DeliveryState, ProductDto } from '../types'
 import PageMembersPurchases from '../views/PageMembersPurchases.vue'
 
-vi.mock('vue-router', () => ({ useRoute: () => ({ params: { id: '5' } }) }))
+const { leaveRoute } = vi.hoisted(() => ({ leaveRoute: vi.fn() }))
+vi.mock('vue-router', () => ({
+  useRoute: () => ({ params: { id: '5' } }),
+  onBeforeRouteLeave: leaveRoute,
+}))
 vi.mock('../services/delivery.api', () => ({ deliveryApi: { get: vi.fn() } }))
 vi.mock('../services/purchase.api', () => ({ purchaseApi: { grid: vi.fn(), saveFor: vi.fn() } }))
 
@@ -128,6 +132,7 @@ describe('PageMembersPurchases', () => {
     const wrapper = await open()
     const { showModal } = HTMLDialogElement.prototype
     await wrapper.find('#modifier-7').trigger('click')
+    await flushPromises()
     await wrapper.find('#quantite-1').setValue('4')
 
     // Stay: what is typed is kept, the focus goes back to the button.
@@ -155,12 +160,69 @@ describe('PageMembersPurchases', () => {
     expect(showModal).toHaveBeenCalledTimes(4)
   })
 
+  it('asks before the page is left with something typed (#438)', async () => {
+    const wrapper = await open()
+    await wrapper.find('#modifier-7').trigger('click')
+    await flushPromises()
+    const leave = leaveRoute.mock.lastCall![0] as () => Promise<boolean>
+    expect(await leave()).toBe(true)
+    await wrapper.find('#quantite-1').setValue('4')
+    const stay = leave()
+    await flushPromises()
+    await wrapper.findAll('dialog button')[0]!.trigger('click')
+    expect(await stay).toBe(false)
+    const go = leave()
+    await flushPromises()
+    await wrapper.findAll('dialog button')[1]!.trigger('click')
+    expect(await go).toBe(true)
+  })
+
+  it('shows the quantities of now, not those read with the page (#439)', async () => {
+    const wrapper = await open()
+    vi.mocked(purchaseApi.grid).mockResolvedValue(
+      grid([FIRST[0]!, { userId: 8, productId: 1, quantity: '4.000' }]),
+    )
+    await wrapper.find('#modifier-8').trigger('click')
+    await flushPromises()
+    expect((wrapper.find('#quantite-1').element as HTMLInputElement).value).toBe('4')
+    expect(wrapper.findAll('tbody tr')[1]!.text()).toContain('10,00 €')
+  })
+
+  it('takes the old form away while the quantities of another member are read', async () => {
+    const wrapper = await open()
+    await wrapper.find('#modifier-7').trigger('click')
+    await flushPromises()
+    vi.mocked(purchaseApi.grid).mockReturnValue(new Promise(() => {}))
+    await wrapper.find('#modifier-8').trigger('click')
+    await flushPromises()
+    expect(wrapper.find('form').exists()).toBe(false)
+    expect(wrapper.find('.done').text()).toBe('Lecture des achats actuels...')
+  })
+
+  it('opens no form when the quantities cannot be read, or when the person is gone', async () => {
+    const wrapper = await open()
+    vi.mocked(purchaseApi.grid)
+      .mockRejectedValueOnce(new Error('x'))
+      .mockResolvedValue({ ...grid(FIRST.slice(1)), users: [zoe] })
+    await wrapper.find('#modifier-7').trigger('click')
+    await flushPromises()
+    expect(wrapper.find('[role=alert]').text()).toContain('Impossible de lire les achats actuels.')
+    expect(wrapper.find('form').exists()).toBe(false)
+    await wrapper.find('#modifier-7').trigger('click')
+    await flushPromises()
+    expect(wrapper.find('[role=alert]').exists()).toBe(false)
+    expect(wrapper.find('form').exists()).toBe(false)
+    expect(wrapper.find('.done').text()).toContain("n'est plus dans le tableau")
+  })
+
   it('does not ask when nothing changed', async () => {
     const wrapper = await open()
     await wrapper.find('#modifier-7').trigger('click')
+    await flushPromises()
     // The same quantity, written another way.
     await wrapper.find('#quantite-1').setValue('1,50')
     await wrapper.find('#modifier-8').trigger('click')
+    await flushPromises()
     await wrapper.find('#fermer-achats').trigger('click')
     await flushPromises()
     expect(HTMLDialogElement.prototype.showModal).not.toHaveBeenCalled()
@@ -184,6 +246,7 @@ describe('PageMembersPurchases', () => {
   it('stays right when the table cannot be read again', async () => {
     const wrapper = await open()
     await wrapper.find('#modifier-7').trigger('click')
+    await flushPromises()
     vi.mocked(purchaseApi.saveFor).mockResolvedValue([
       { productId: 1, quantity: '2.500', adjusted: false },
     ])
@@ -198,6 +261,7 @@ describe('PageMembersPurchases', () => {
   it('leaves the form of someone who goes out of the table', async () => {
     const wrapper = await open()
     await wrapper.find('#modifier-7').trigger('click')
+    await flushPromises()
     vi.mocked(purchaseApi.saveFor).mockResolvedValue([])
     vi.mocked(purchaseApi.grid).mockResolvedValue({ ...grid(FIRST.slice(1)), users: [zoe] })
     await wrapper.find('#quantite-1').setValue('')
@@ -213,6 +277,7 @@ describe('PageMembersPurchases', () => {
     const wrapper = await open()
     const status = wrapper.find('.done').element
     await wrapper.find('#modifier-7').trigger('click')
+    await flushPromises()
     vi.mocked(purchaseApi.saveFor).mockResolvedValue([])
     vi.mocked(purchaseApi.grid).mockResolvedValue({ ...grid([]), users: [] })
     await wrapper.find('#quantite-1').setValue('')

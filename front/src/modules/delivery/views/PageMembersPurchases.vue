@@ -5,6 +5,7 @@
   import { apiErrorMessage, isForbidden, isNotFound } from '@/config/axios'
   import { useAuthStore } from '@/modules/auth/store'
   import { can } from '@/modules/auth/permissions'
+  import LeaveDialog from '../components/LeaveDialog.vue'
   import PurchaseForm from '../components/PurchaseForm.vue'
   import {
     savedMessage,
@@ -32,10 +33,10 @@
   const title = ref<HTMLElement>()
   const formTitle = ref<HTMLElement>()
   const form = ref<InstanceType<typeof PurchaseForm>>()
-  const leaveDialog = ref<HTMLDialogElement>()
+  const leaveDialog = ref<InstanceType<typeof LeaveDialog>>()
+  const failure = ref('')
   let isWriting = false
-  /** What waits for the answer of the dialog, and the button that asked for it. */
-  let pending: { action: () => void; button: string } | null = null
+  let isOpening = false
 
   /** A regulator has no access to the page of the delivery. */
   const opensDelivery = computed(
@@ -95,35 +96,42 @@
   }
 
   /** Asks first when the typed purchases would be lost. */
-  function leaveForm(button: string, action: () => void) {
+  async function leaveForm(button: string, action: () => void) {
     if (isWriting) return
-    if (!form.value?.hasChanges()) return action()
-    pending = { action, button }
-    leaveDialog.value?.showModal()
-  }
-
-  function confirmLeave() {
-    const action = pending?.action
-    pending = null
-    leaveDialog.value?.close()
-    action?.()
-  }
-
-  /** « Continuer la saisie » or Escape: the focus goes back to the button (RGAA 7.3). */
-  function onDialogClose() {
-    if (pending) document.getElementById(pending.button)?.focus()
-    pending = null
+    if (!leaveDialog.value || (await leaveDialog.value.mayLeave(button))) action()
   }
 
   async function open(userId: number) {
-    if (isWriting) return
+    if (isWriting || isOpening) return
     status.value = ''
-    editedId.value = userId
+    failure.value = ''
+    if (userId !== editedId.value) {
+      // The members order meanwhile: an old quantity shown here would replace theirs (#439).
+      isOpening = true
+      // The form of another member goes now: what is typed in it meanwhile would be lost.
+      editedId.value = null
+      status.value = 'Lecture des achats actuels...'
+      try {
+        grid.value = await purchaseApi.grid(id)
+      } catch (e) {
+        failure.value = apiErrorMessage(e, 'Impossible de lire les achats actuels. Réessayez.')
+        return
+      } finally {
+        status.value = ''
+        isOpening = false
+      }
+      editedId.value = userId
+      if (!edited.value) {
+        editedId.value = null
+        status.value = "Cette personne n'est plus dans le tableau."
+      }
+    }
     await nextTick()
-    formTitle.value?.focus()
+    ;(edited.value ? formTitle : title).value?.focus()
   }
 
   async function close() {
+    failure.value = ''
     const userId = editedId.value
     editedId.value = null
     await nextTick()
@@ -234,6 +242,7 @@
       </template>
       <!-- Outside the branches above: it stays when the last buyer goes out of the table (RGAA 7.5). -->
       <p role="status" class="done">{{ status }}</p>
+      <p v-if="failure" role="alert" class="error">{{ failure }}</p>
 
       <section v-if="editable && edited" aria-labelledby="achats-titre">
         <h2 id="achats-titre" ref="formTitle" tabindex="-1">Achats de {{ fullName(edited) }}</h2>
@@ -258,27 +267,9 @@
           @click="leaveForm('fermer-achats', close)"
           >Fermer</CustomButton
         >
-        <dialog
-          ref="leaveDialog"
-          class="confirm"
-          aria-labelledby="confirm-title"
-          aria-describedby="confirm-text"
-          @close="onDialogClose"
-        >
-          <h2 id="confirm-title">Abandonner les changements ?</h2>
-          <p id="confirm-text">
-            Les achats saisis pour {{ fullName(edited) }} ne sont pas enregistrés. Ils seront
-            perdus.
-          </p>
-          <div class="actions">
-            <CustomButton variant="white" @click="leaveDialog?.close()"
-              >Continuer la saisie</CustomButton
-            >
-            <CustomButton variant="red" @click="confirmLeave"
-              >Abandonner les changements</CustomButton
-            >
-          </div>
-        </dialog>
+        <LeaveDialog ref="leaveDialog" :form="form">
+          Les achats saisis pour {{ fullName(edited) }} ne sont pas enregistrés. Ils seront perdus.
+        </LeaveDialog>
       </section>
     </template>
   </div>
@@ -327,23 +318,6 @@
 
   .close {
     margin-top: var(--space-4);
-  }
-
-  .confirm {
-    border: none;
-    border-radius: 1rem;
-    padding: 1.5rem;
-    max-width: min(32rem, 100% - 2rem);
-  }
-
-  .confirm::backdrop {
-    background: rgba(0, 0, 0, 0.5);
-  }
-
-  .actions {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 1rem;
   }
 
   .done {
