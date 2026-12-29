@@ -5,6 +5,7 @@
   import { apiErrorMessage } from '@/config/axios'
   import { useAuthStore } from '@/modules/auth/store'
   import { can } from '@/modules/auth/permissions'
+  import PageSelector from '@/modules/network/components/PageSelector.vue'
   import { placeOf, statesOf } from '@/modules/network/place'
   import type { NetworkResponseDto } from '@/modules/network/types/NetworkResponseDto'
   import { deliveryApi } from '../services/delivery.api'
@@ -16,24 +17,34 @@
   const auth = useAuthStore()
   const router = useRouter()
   const deliveries = ref<DeliveryPageDto | null>(null)
+  const page = ref(1)
   const failure = ref('')
+  let lastCall = 0
   // A producer sees the network here too, without its management links.
   const manages = computed(() =>
     can(auth.user, 'editNetwork', props.network.id, props.network.commune?.region.code ?? null),
   )
 
-  async function load() {
+  async function load(wanted: number) {
+    const call = ++lastCall
+    page.value = wanted
     failure.value = ''
     try {
       // P1: a producer sees their own deliveries only.
-      deliveries.value = await deliveryApi.list(props.network.id, ACTIVE_STATES, 1, !manages.value)
+      const found = await deliveryApi.list(props.network.id, ACTIVE_STATES, wanted, !manages.value)
+      // A later click on « Suivant » answers for itself.
+      if (call !== lastCall) return
+      // The page emptied meanwhile (orders finished or deleted).
+      if (!found.items.length && wanted > 1) return await load(1)
+      deliveries.value = found
     } catch (e) {
+      if (call !== lastCall) return
       failure.value = apiErrorMessage(e, 'Impossible de charger les commandes. Réessayez.', {
         404: 'Ce réseau est masqué ou inactif : ses commandes ne sont pas accessibles.',
       })
     }
   }
-  onMounted(load)
+  onMounted(() => load(1))
 
   // G5, P2: one click creates an empty delivery, in preparation, then opens it.
   // Not `disabled` on the button: the keyboard focus would be lost after a failure (RGAA 12.8).
@@ -48,7 +59,7 @@
       // The order exists: a page that does not open must not invite to create a second one.
       await router.push(`/commandes/${id}`).catch(async () => {
         creationFailure.value = 'La commande est créée. Ouvrez-la dans la liste.'
-        await load()
+        await load(1)
       })
     } catch (e) {
       creationFailure.value = apiErrorMessage(e, "La commande n'a pas pu être créée. Réessayez.", {
@@ -78,7 +89,7 @@
       <CustomButton
         variant="white"
         :aria-label="`Réessayer de charger les commandes de ${network.name}`"
-        @click="load"
+        @click="load(page)"
         >Réessayer</CustomButton
       >
     </template>
@@ -87,9 +98,9 @@
       {{ manages ? 'Aucune commande en cours.' : "Vous n'avez aucune commande en cours." }}
     </p>
     <template v-else>
-      <p v-if="deliveries.total > deliveries.items.length">
-        {{ manages ? 'Les' : 'Vos' }} {{ deliveries.items.length }} commandes les plus récentes, sur
-        {{ deliveries.total }}.
+      <p v-if="deliveries.total > deliveries.pageSize">
+        {{ manages ? '' : 'Vos ' }}{{ deliveries.total }} commandes en cours, la plus récente
+        d'abord.
       </p>
       <ul>
         <li v-for="d in deliveries.items" :key="d.id">
@@ -107,6 +118,15 @@
         </li>
       </ul>
     </template>
+    <!-- Also after a failure: the way back stays. One page can hold 10 of them: each has its name (RGAA 12.6). -->
+    <PageSelector
+      v-if="deliveries && deliveries.total > deliveries.pageSize"
+      :aria-label="`Pages des commandes de ${network.name}`"
+      :page="page"
+      :has-next="page * deliveries.pageSize < deliveries.total"
+      @prev="load(page - 1)"
+      @next="load(page + 1)"
+    />
     <p v-if="creationFailure" role="alert" class="error">{{ creationFailure }}</p>
     <CustomButton variant="white" class="create" @click="create">
       Créer une commande<span class="visually-hidden"> pour {{ network.name }}</span>

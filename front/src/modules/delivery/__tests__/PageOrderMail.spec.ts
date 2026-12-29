@@ -59,6 +59,17 @@ describe('PageOrderMail', () => {
     expect(wrapper.find('form').exists()).toBe(false)
     expect(document.activeElement?.textContent).toContain("en cours d'envoi à 1 acheteur.")
     expect(wrapper.find('section').text()).toContain('Bonjour {{prenom}}, merci !')
+    expect(wrapper.text()).not.toContain('désactivé')
+  })
+
+  it('says that a deactivated account gets nothing (#443)', async () => {
+    vi.mocked(orderMailApi.send).mockResolvedValue({ recipients: 1 })
+    const wrapper = await open()
+    await wrapper.find('form').trigger('submit')
+    await flushPromises()
+    expect(wrapper.find('[role=status]').text()).toBe(
+      "E-mail en cours d'envoi à 1 acheteur. 1 acheteur ne reçoit rien : son compte est désactivé.",
+    )
   })
 
   it('sends nothing without a buyer', async () => {
